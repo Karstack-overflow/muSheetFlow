@@ -46,7 +46,7 @@ def analyze(rows, ocr=""):
     with TemporaryDirectory() as directory:
         path = Path(directory) / "set.pdf"
         make_pdf(path, rows)
-        with patch("core.voice_split.read_header_ocr", return_value=ocr):
+        with patch("core.voice_split._ocr_margin", return_value=ocr):
             return analyze_pdf_voices(str(path), "English", include_thumbnails=False)
 
 

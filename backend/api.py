@@ -160,7 +160,7 @@ class SplitVoicesRequest(BaseModel):
 
 
 @app.post("/projects/{project_name}/files/{filename}/analyze-voices")
-async def analyze_voices(
+def analyze_voices(  # Sync, so the slow analysis runs in the thread pool, not the event loop.
     project_name: str,
     filename: str,
     target_language: str = "Deutsch",

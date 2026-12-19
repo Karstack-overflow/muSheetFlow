@@ -97,11 +97,11 @@
   "voiceSplit": {
     "needsReview": "Seitenzuordnung prüfen",
     "possibleDuplicate": "Mögliche identische Kopie",
-    "inferredPage": "Folgeseite ohne Kopf und Seitenzahl",
+    "inferredPage": "Ohne eigene Stimmbezeichnung zugeordnet",
     "includeGroup": "PDF für diese Gruppe erstellen",
     "kinds": {"score": "Dirigentenpartitur", "cover": "Deckblatt", "instrument_list": "Instrumentenverzeichnis", "advertisement": "Werbung", "unknown": "Unbekannte Seite"},
     "title": "Nach Stimmen trennen — {{filename}}",
-    "description": "Das PDF wird seitenweise per OCR analysiert. Konsekutive Seiten mit demselben Header werden zu einer Stimm-Gruppe zusammengefasst. Du kannst Seiten zwischen Gruppen verschieben, Gruppen umbenennen oder neue Gruppen anlegen.",
+    "description": "Das PDF wird seitenweise analysiert. Seiten werden anhand von Werktitel, Stimmbezeichnung in Kopf- oder Fußzeile und Seitenzahlen zu Stimm-Gruppen zusammengefasst. Du kannst Seiten zwischen Gruppen verschieben, Gruppen umbenennen oder neue Gruppen anlegen.",
     "analyzing": "Analysiere Seiten…",
     "noGroups": "Keine Stimmen erkannt.",
     "groupNamePlaceholder": "Stimmname",

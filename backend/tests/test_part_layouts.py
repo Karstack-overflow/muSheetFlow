@@ -1,0 +1,160 @@
+"""Group synthetic sets laid out like real band sets.
+
+Publishers head the first page of each part with the work title, composer and part
+label. Continuation pages repeat only the label, in the footer or at the top, or
+nothing at all. Sets are digital, have an unusable text layer or are phone scans.
+"""
+import shutil
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+import fitz
+
+from core.voice_split import analyze_pdf_voices
+
+A4 = fitz.paper_rect("a4")
+
+
+def draw(page, header=(), footer=(), fontsize=16):
+    for index, line in enumerate(header):
+        page.insert_text((50, 40 + index * 22), line, fontsize=fontsize)
+    for index, line in enumerate(reversed(footer)):
+        page.insert_text((50, page.rect.height - 20 - index * 18), line, fontsize=11)
+    for system in range(6):
+        y0 = 160 + system * 100
+        for line in range(5):
+            y = y0 + line * 8
+            page.draw_line((50, y), (page.rect.width - 50, y), width=0.8)
+
+
+def make_set(path, rows):
+    """rows: dicts with header, footer, layer ('text', 'scan' or 'garbled') and size."""
+    with fitz.open() as pdf:
+        for row in rows:
+            width, height = row.get("size", (A4.width, A4.height))
+            page = pdf.new_page(width=width, height=height)
+            if row.get("layer", "text") == "text":
+                draw(page, row.get("header", ()), row.get("footer", ()))
+                continue
+            with fitz.open() as scratch:
+                source = scratch.new_page(width=width, height=height)
+                draw(source, row.get("header", ()), row.get("footer", ()), fontsize=22)
+                pixmap = source.get_pixmap(dpi=150, colorspace=fitz.csGRAY)
+            page.insert_image(page.rect, pixmap=pixmap)
+            if row["layer"] == "garbled":
+                # Fonts embedded without a character map yield control codes only.
+                page.insert_text((50, 40), "\x01\x02\x03\x04 \x05\x06\x07\x08", fontsize=16, render_mode=3)
+        pdf.save(path)
+
+
+def analyze(rows, ocr=None):
+    with TemporaryDirectory() as directory:
+        path = Path(directory) / "set.pdf"
+        make_set(path, rows)
+        if ocr is None:
+            return analyze_pdf_voices(str(path), "English", include_thumbnails=False)
+        with patch("core.voice_split._ocr_margin", return_value=ocr) as reader:
+            result = analyze_pdf_voices(str(path), "English", include_thumbnails=False)
+            result["ocr_calls"] = reader.call_count
+            return result
+
+
+def labels(result):
+    return [(g["pages"], g["instrument"], g["voice"], g["key"], g["needs_review"]) for g in result["groups"]]
+
+
+def first(label, title="Harbour Parade"):
+    return {"header": [title, label, "Music: A. Example"], "footer": ["(c) Example Music"]}
+
+
+class PartLayoutTests(unittest.TestCase):
+    def test_label_in_the_footer_of_continuation_pages(self):
+        result = analyze([
+            first("Flute 1"), {"header": ["Misterioso"], "footer": ["Flute 1"]},
+            first("Bb Clarinet 2"), {"footer": ["Bb Clarinet 2"]},
+            first("Bb Bass 2 (2. Tuba in Bb)"), {"footer": ["Bb Bass 2"]},
+        ])
+        self.assertEqual(labels(result), [
+            ([0, 1], "Flute", "1", "", False),
+            ([2, 3], "Clarinet", "2", "Bb", False),
+            ([4, 5], "Tuba", "2", "Bb", False),
+        ])
+        self.assertEqual([g["inferred_pages"] for g in result["groups"]], [[], [], []])
+
+    def test_pages_without_the_title_continue_the_part(self):
+        result = analyze([
+            first("Horn F I & III"), {"header": ["Horn F I&II", "repeat freely"]},
+            first("Oboe"), {},
+            first("Trumpet 1"), first("Trumpet 2"),
+        ])
+        self.assertEqual(labels(result), [
+            ([0, 1], "Horn", "1+3", "F", False),
+            ([2, 3], "Oboe", "", "", False),
+            ([4], "Trumpet", "1", "", False),
+            ([5], "Trumpet", "2", "", False),
+        ])
+        self.assertEqual(result["groups"][1]["inferred_pages"], [3])
+
+    def test_unreadable_first_label_and_conflicting_footer_need_review(self):
+        result = analyze([
+            first("Flute 1"), {"footer": ["Trombone 1"]},
+            {"header": ["Harbour Parade", "Music: A. Example"]}, {"footer": ["Bassoon"]},
+            first("Oboe"),
+        ])
+        self.assertEqual(labels(result), [
+            ([0, 1], "Flute", "1", "", True),
+            ([2, 3], "Bassoon", "", "", True),
+            ([4], "Oboe", "", "", False),
+        ])
+        # The first page of the bassoon part has no label of its own.
+        self.assertEqual(result["groups"][1]["inferred_pages"], [2])
+
+    def test_parts_without_the_title_start_with_their_heading(self):
+        result = analyze([
+            first("Flute 1"), {},
+            {"header": ["Trombone 1"]}, {},
+            {"header": ["Clarinet 1 in Bb", "Page 1/2"]}, {"header": ["Page 2/2"]},
+            first("Oboe"),
+        ])
+        self.assertEqual(labels(result), [
+            ([0, 1], "Flute", "1", "", False),
+            ([2, 3], "Trombone", "1", "", False),
+            ([4, 5], "Clarinet", "1", "Bb", False),
+            ([6], "Oboe", "", "", False),
+        ])
+
+    def test_repeated_or_guessed_labels_need_review(self):
+        result = analyze([first("Trombone 1"), first("Oboe 1"), first("Trombone 1"),
+                          first("Trumpet I u. I in Bb")])
+        self.assertEqual([g["needs_review"] for g in result["groups"]], [True, False, True, True])
+
+    def test_unusable_text_layer_is_read_by_ocr(self):
+        result = analyze([{"layer": "garbled", "header": ["Flute I & II"]}], ocr="Flute I & II\nTHANK YOU")
+        self.assertEqual(labels(result), [([0], "Flute", "1+2", "", False)])
+        self.assertEqual(result["ocr_calls"], 1)
+
+    def test_phone_scans_of_slightly_different_size_continue(self):
+        for height, pages in ((868, [[0, 1]]), (920, [[0], [1]])):
+            with self.subTest(height=height):
+                result = analyze([{"header": ["Flute 1"]}, {"layer": "scan", "size": (A4.width, height)}], ocr="")
+                self.assertEqual([g["pages"] for g in result["groups"]], pages)
+
+
+@unittest.skipUnless(shutil.which("tesseract"), "Tesseract is not installed")
+class ScannedSetTests(unittest.TestCase):
+    def test_reads_title_labels_and_footer_labels_from_scans(self):
+        result = analyze([
+            {"layer": "scan", **first("Clarinet 2 in Bb", "Festival March")},
+            {"layer": "scan", "size": (A4.width, 860), "footer": ["Clarinet 2 in Bb"]},
+            {"layer": "scan", **first("Trombone 1", "Festival March")},
+        ])
+        self.assertEqual(labels(result), [
+            ([0, 1], "Clarinet", "2", "Bb", False),
+            ([2], "Trombone", "1", "", False),
+        ])
+
+
+if __name__ == "__main__":
+    unittest.main()

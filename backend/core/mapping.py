@@ -12,13 +12,13 @@ DEFAULT_MAPPING = [
         "Deutsch": "Altklarinette",
     },
     {
-        "Term": "altsaxophon, sax alto, alto sax, alto saxophone,alt-saxophon",
+        "Term": "altsaxophon, sax alto, alto sax, alto saxophone,alt-saxophon, altsax",
         "English": "Alto Saxophone",
         "Deutsch": "Altsaxophon",
     },
     {"Term": "bariton, baritone", "English": "Baritone", "Deutsch": "Bariton"},
     {
-        "Term": "baritonsaxophon, baritone sax, bariton saxophon, baritone saxophone, baritone saxophon, bariton-saxophon",
+        "Term": "baritonsaxophon, baritone sax, bariton saxophon, baritone saxophone, baritone saxophon, bariton-saxophon, baritonsax",
         "English": "Baritone Saxophone",
         "Deutsch": "Baritonsaxophon",
     },
@@ -48,14 +48,16 @@ DEFAULT_MAPPING = [
         "Deutsch": "Flügelhorn",
     },
     {"Term": "glockenspiel, chimes", "English": "Chimes", "Deutsch": "Glockenspiel"},
-    {"Term": "guitar, guitarre", "English": "Guitar", "Deutsch": "Gitarre"},
-    {"Term": "horn, hn., corno, cor", "English": "Horn", "Deutsch": "Horn"},
+    {"Term": "guitar, guitarre, gitarre", "English": "Guitar", "Deutsch": "Gitarre"},
+    {"Term": "horn, hn., corno, cor, hörner, horns", "English": "Horn", "Deutsch": "Horn"},
+    {"Term": "keyboard, keyboards", "English": "Keyboard", "Deutsch": "Keyboard"},
     {
         "Term": "klarinette, klar., clarinetto, clarinet, clarinette, cl.",
         "English": "Clarinet",
         "Deutsch": "Klarinette",
     },
     {"Term": "kornett, cornet", "English": "Cornet", "Deutsch": "Kornett"},
+    {"Term": "lead sheet, leadsheet", "English": "Lead Sheet", "Deutsch": "Lead Sheet"},
     {"Term": "mallets, stabspiele", "English": "Mallets", "Deutsch": "Mallets"},
     {"Term": "oboe", "English": "Oboe", "Deutsch": "Oboe"},
     {"Term": "pauken, timpani", "English": "Timpani", "Deutsch": "Pauken"},
@@ -72,14 +74,17 @@ DEFAULT_MAPPING = [
         "English": "Drum Set",
         "Deutsch": "Schlagzeug",
     },
+    {"Term": "tamburin, tambourine", "English": "Tambourine", "Deutsch": "Tamburin"},
     {"Term": "tenorhorn", "English": "Tenorhorn", "Deutsch": "Tenorhorn"},
     {
-        "Term": "tenorsaxophon, tenor sax, tenor saxophon, tenor saxophone,tenor-saxophon",
+        "Term": "tenorsaxophon, tenor sax, tenor saxophon, tenor saxophone,tenor-saxophon, tenorsax",
         "English": "Tenor Saxophone",
         "Deutsch": "Tenorsaxophon",
     },
     {"Term": "trompete, trp., tromba, trumpet, tpt., trompette", "English": "Trumpet", "Deutsch": "Trompete"},
-    {"Term": "tuba, bass", "English": "Tuba", "Deutsch": "Tuba"},
+    {"Term": "tuba, bass, bässe, basse", "English": "Tuba", "Deutsch": "Tuba"},
+    {"Term": "vocals, vocal, gesang", "English": "Vocals", "Deutsch": "Gesang"},
+    {"Term": "xylophon, xylophone", "English": "Xylophone", "Deutsch": "Xylophon"},
 ]
 
 def load_mapping():
@@ -192,41 +197,3 @@ def standardize_name(filename, target_language="English"):
         key_found = found_val.title()
 
     return {"instrument": recognized_instrument, "voice": voice, "key": key_found}
-
-
-# Require a complete instrument heading. Nearby text and page numbers alone
-# are too ambiguous to infer a part number or transposition.
-_PITCHES = {"c": "C", "ut": "C", "do": "C", "b": "Bb", "bb": "Bb", "si b": "Bb",
-            "sib": "Bb", "eb": "Eb", "es": "Eb", "mib": "Eb", "mi b": "Eb", "f": "F", "fa": "F"}
-_NUMBER_RE = re.compile(r"(?<!\w)(iv|iii|ii|i|[1-9]\d?)(?!\w)")
-_PITCH_RE = re.compile(r"(?<!\w)(?:(?:in|en|di)\s+)?(" + "|".join(
-    re.escape(pitch) for pitch in sorted(_PITCHES, key=len, reverse=True)
-) + r")(?!\w)")
-
-
-def standardize_header(line, target_language, mapping):
-    line = " ".join(line.casefold().replace("♭", "b").split())
-    terms = [
-        (term.strip().casefold(), entry.get(target_language) or entry.get("English"))
-        for entry in mapping for term in entry.get("Term", "").split(",")
-        if term.strip()
-    ]
-    matches = set()
-    for term, instrument in terms:
-        match = re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", line)
-        if not match or not instrument:
-            continue
-        tail = f"{line[:match.start()]} {line[match.end():]}"
-        pitches = _PITCH_RE.findall(tail)
-        tail = _PITCH_RE.sub(" ", tail)
-        numbers = _NUMBER_RE.findall(tail)
-        tail = _NUMBER_RE.sub(" ", tail)
-        if len(pitches) > 1 or len(numbers) > 1 or tail.strip(" .:-()"):
-            continue
-        voice = numbers[0] if numbers else ""
-        voice = {"i": "1", "ii": "2", "iii": "3", "iv": "4"}.get(voice, voice)
-        key = _PITCHES[pitches[0]] if pitches else ""
-        matches.add((instrument, voice, key))
-    if len(matches) == 1:
-        return matches.pop()
-    return None

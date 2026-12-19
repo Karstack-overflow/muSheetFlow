@@ -5,7 +5,8 @@ from unittest.mock import patch
 
 import fitz
 
-from core.mapping import DEFAULT_MAPPING, standardize_header
+from core.mapping import DEFAULT_MAPPING
+from core.part_labels import part_label
 from core.voice_split import analyze_pdf_voices
 
 
@@ -17,11 +18,10 @@ class VoiceAnalysisTests(unittest.TestCase):
             ("Clarinette 3 en Sib", ("Clarinet", "3", "Bb")),
             ("F Horn 1", ("Horn", "1", "F")),
             ("Klarinette 1", ("Clarinet", "1", "")),
-            ("Clarinet 3 page 2", None),
             ("Flute / Piccolo", None),
         ):
             with self.subTest(text=text):
-                self.assertEqual(standardize_header(text, "English", DEFAULT_MAPPING), label)
+                self.assertEqual(part_label([text], "English", DEFAULT_MAPPING), label)
 
     def test_groups_numbered_continuations_and_finds_only_matching_copies(self):
         with TemporaryDirectory() as directory:
@@ -48,7 +48,7 @@ class VoiceAnalysisTests(unittest.TestCase):
                 pixmap = pdf[10].get_pixmap(dpi=60)
                 page.insert_image(page.rect, pixmap=pixmap)
                 pdf.save(path)
-            with patch("core.voice_split.read_header_ocr", return_value="Trompette 3 en Sib") as ocr:
+            with patch("core.voice_split._ocr_margin", return_value="Trompette 3 en Sib") as ocr:
                 result = analyze_pdf_voices(str(path), "English", include_thumbnails=False)
                 ocr.assert_called_once()
 

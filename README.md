@@ -123,7 +123,9 @@ muSheetFlow/
 │   ├── api_jobs.py             # Job processing endpoints
 │   ├── core/
 │   │   ├── processor.py        # PDF/image transformation pipeline
-│   │   └── mapping.py          # Instrument name standardization
+│   │   ├── mapping.py          # Instrument name standardization
+│   │   ├── part_labels.py      # Part labels in headers and OCR text
+│   │   └── voice_split.py      # Page grouping and splitting of full sets
 │   └── requirements.txt
 ├── frontend/
 │   ├── src/
@@ -164,17 +166,42 @@ Without a reference, the correction count is `null`.
 
 Keep real score PDFs and their evaluation files outside the repository.
 
-Voice analysis uses the PDF header text when available and falls back to local
-Tesseract for image-based pages. A continuation without an instrument heading
-joins the previous part or conductor score in two cases. In the first, it carries
-the next page number and agrees with any explicit page total. In the second, it
-has no page number and nothing in its header area except short OCR fragments or
-common performance directions such as *a tempo*, *rit.* or *Più mosso*. The page
-must also not be blank, must have the same format as the previous page, and must
-not follow a part whose numbering is already complete. The split dialog marks
-these unnumbered continuations on each page. A work title, a composer name or any
-other header text keeps the page separate for review, because it may be a new
-part whose instrument name was not recognized.
+Voice analysis reads the part label from the header and, when the header has
+none, from the footer. It uses the PDF text layer when it is readable and local
+Tesseract otherwise, also for PDFs whose embedded fonts yield only control codes.
+The label may share its line with the work title, a tempo marking or the composer.
+Combined parts such as *Horn F I & III*, a key before or after the instrument and
+typical OCR errors such as *Flügelhom* or *Posaunein8b* are recognized; a label in
+parentheses only names an alternative part. Pages are read in parallel, by up to
+four Tesseract processes with one thread each.
+
+Pages join the previous part or conductor score as follows:
+
+- A page that carries the next page number and agrees with any explicit page total
+  continues the part.
+- Many sets head the first page of every part with the work title, composer or
+  arranger. These words are recognized because they recur in the headers of many
+  pages. A page without them continues the previous part if its own label is
+  missing, matches, or differs only in the footer; a different label in the
+  footer is flagged for review. A different label in the header starts a new
+  part, which covers sets that mix parts with and without the title. A first page
+  without a readable label takes the label of its continuation and is flagged.
+- Without such title words, a page joins only if it has no page number and
+  nothing in its header area except short OCR fragments or common performance
+  directions such as *a tempo*, *rit.* or *Più mosso*, or if its footer repeats
+  the label of the part.
+
+In every case the page must not be blank, must have the format and orientation
+of the previous page within 6 % (phone scans of one set differ slightly in size),
+and must not follow a part whose numbering is already complete. The split dialog
+marks pages that joined a part without a label of their own. Labels whose part
+numbers were guessed from OCR errors, labels that contradict each other on one
+page, and labels that occur in more than one group are flagged for review.
+
+The recognized instruments come from the instrument mapping. A saved
+`instrument_mapping.json` replaces the built-in defaults completely, so terms
+added to the defaults later, such as *Keyboard*, *Lead Sheet*, *Altsax* or
+*Hörner*, must be added to a saved mapping by hand.
 Ambiguous pages and visually identical groups are flagged for review. The
 review also distinguishes explicitly labelled covers, conductor scores,
 instrument lists and advertisements.

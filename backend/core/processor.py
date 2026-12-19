@@ -1,3 +1,9 @@
+import os
+
+# Tesseract starts one OpenMP thread per core for every call. Parallel calls then compete
+# for the cores and run many times slower than with one thread each.
+os.environ.setdefault("OMP_THREAD_LIMIT", "1")
+
 from core.score_metadata import read_score_metadata, write_score_metadata
 import PIL.Image
 
