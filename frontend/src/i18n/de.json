@@ -97,6 +97,7 @@
   "voiceSplit": {
     "needsReview": "Seitenzuordnung prüfen",
     "possibleDuplicate": "Mögliche identische Kopie",
+    "inferredPage": "Folgeseite ohne Kopf und Seitenzahl",
     "includeGroup": "PDF für diese Gruppe erstellen",
     "kinds": {"score": "Dirigentenpartitur", "cover": "Deckblatt", "instrument_list": "Instrumentenverzeichnis", "advertisement": "Werbung", "unknown": "Unbekannte Seite"},
     "title": "Nach Stimmen trennen — {{filename}}",

@@ -23,6 +23,8 @@ import type { VoiceAssignment, VoiceGroup } from "@/lib/types";
 type LocalPage = {
   page: number;
   thumbnail?: string;
+  // Attached without a heading or page number; shown so it can be checked.
+  inferred?: boolean;
 };
 
 type LocalGroup = {
@@ -59,6 +61,7 @@ function toLocalGroups(groups: VoiceGroup[], duplicateGroups: Set<number>): Loca
     pages: g.pages.map((p, idx) => ({
       page: p,
       thumbnail: g.thumbnails[idx],
+      inferred: g.inferred_pages?.includes(p),
     })),
   }));
 }
@@ -292,6 +295,11 @@ export default function SplitByVoicesDialog({
                         <span className="text-xs text-muted-foreground">
                           {t("voiceSplit.page", { n: p.page + 1 })}
                         </span>
+                        {p.inferred && (
+                          <span className="text-center text-xs text-muted-foreground">
+                            {t("voiceSplit.inferredPage")}
+                          </span>
+                        )}
                         <div className="flex gap-0.5">
                           <Button
                             variant="ghost"

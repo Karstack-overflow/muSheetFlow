@@ -49,6 +49,7 @@ export type FileInfo = {
 export type VoiceGroup = {
   kind?: "part" | "score" | "cover" | "instrument_list" | "advertisement" | "unknown"
   needs_review?: boolean
+  inferred_pages?: number[]
   name: string
   instrument: string
   voice: string

@@ -97,6 +97,7 @@
   "voiceSplit": {
     "needsReview": "Check page assignment",
     "possibleDuplicate": "Possible identical copy",
+    "inferredPage": "Continuation without heading or page number",
     "includeGroup": "Create PDF for this group",
     "kinds": {"score": "Conductor score", "cover": "Cover", "instrument_list": "Instrument list", "advertisement": "Advertisement", "unknown": "Unidentified page"},
     "title": "Split by voices — {{filename}}",

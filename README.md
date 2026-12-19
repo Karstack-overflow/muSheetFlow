@@ -157,7 +157,7 @@ muSheetFlow/
 
 From `backend/`, run `python benchmark_voices.py /path/to/score.pdf --language English`.
 The command prints JSON with the page count, detected parts and groups, unknown
-pages, possible duplicates and processing time. Page indices are zero-based.
+pages, unnumbered continuation pages, possible duplicates and processing time. Page indices are zero-based.
 
 Use `--expected /path/to/reference.json` to count pages requiring a correction.
 The reference must assign every page exactly once, using the same labels as the
@@ -172,7 +172,15 @@ Keep real score PDFs and their evaluation files outside the repository.
 
 Voice analysis uses the PDF header text when available and falls back to local
 Tesseract for image-based pages. A continuation without an instrument heading
-requires consecutive page numbering and agreement with any explicit page total.
+joins the previous part or conductor score in two cases. In the first, it carries
+the next page number and agrees with any explicit page total. In the second, it
+has no page number and nothing in its header area except short OCR fragments or
+common performance directions such as *a tempo*, *rit.* or *Più mosso*. The page
+must also not be blank, must have the same format as the previous page, and must
+not follow a part whose numbering is already complete. The split dialog marks
+these unnumbered continuations on each page. A work title, a composer name or any
+other header text keeps the page separate for review, because it may be a new
+part whose instrument name was not recognized.
 Ambiguous pages and visually identical groups are flagged for review. The
 review also distinguishes explicitly labelled covers, conductor scores,
 instrument lists and advertisements.

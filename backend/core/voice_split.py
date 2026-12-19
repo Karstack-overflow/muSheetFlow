@@ -2,13 +2,14 @@ import base64
 import io
 import os
 import re
+import unicodedata
 from collections import Counter
 from hashlib import sha256
 
 import fitz
 
 from core.mapping import load_mapping, standardize_header
-from core.processor import pdf_page_to_image, read_header_ocr
+from core.processor import is_blank_page, pdf_page_to_image, read_header_ocr
 from core.score_metadata import read_score_metadata, write_score_metadata
 from core.voice_assignments import save_confirmed_assignment
 
@@ -47,6 +48,16 @@ _PAGE_ROLES = {
     "advertisement": {"advertisement", "werbung", "publicité", "pubblicità"},
 }
 _UNKNOWN = ("Unknown_Instrument", "", "")
+# Header words of four or more letters; shorter OCR fragments are treated as noise.
+_HEADER_WORD = re.compile(r"[^\W\d_]{4,}")
+# Performance directions that often sit above the first system of a continuation page.
+_DIRECTIONS = set("""
+    tempo allegro allegretto andante andantino adagio largo larghetto lento moderato presto
+    vivace maestoso grave ritard ritardando ritenuto rall rallentando accel accelerando
+    cresc crescendo decresc decrescendo diminuendo poco molto meno mosso assai sempre
+    subito solo soli tutti unis fine coda segno dolce espr espressivo marcato legato
+    staccato sostenuto cantabile rubato tacet attacca opt optional
+""".split())
 
 
 def _pagination(text):
@@ -80,6 +91,10 @@ def _header_identity(text, target_language, mapping):
     return "unknown", _UNKNOWN
 
 
+def _fold(word):
+    return "".join(c for c in unicodedata.normalize("NFKD", word.casefold()) if not unicodedata.combining(c))
+
+
 def _margin_text(page, top, bottom):
     # Text coordinates are unrotated, while the header is relative to the visible page.
     rect = page.rect
@@ -110,7 +125,13 @@ def _page_evidence(page, target_language, mapping, want_thumbnail):
     number_only = all(
         _PAGE_NUMBER.fullmatch(line.strip()) for line in header.splitlines() if line.strip()
     )
-    return kind, identity, number, total, number_only, " ".join(header.split()), thumbnail
+    # A page without header words, apart from performance directions, may continue a part.
+    bare = (
+        kind == "unknown" and number is None
+        and all(_fold(word) in _DIRECTIONS for word in _HEADER_WORD.findall(header))
+        and not (image is not None and is_blank_page(image))
+    )
+    return kind, identity, number, total, number_only, bare, " ".join(header.split()), thumbnail
 
 
 def _page_fingerprint(page):
@@ -143,16 +164,23 @@ def analyze_pdf_voices(
     target_language: str = "Deutsch",
     include_thumbnails: bool = True,
 ) -> dict:
-    """Group ordered, explicitly numbered continuations and flag ambiguous pages."""
+    """Group ordered continuations and flag ambiguous pages.
+
+    A continuation either carries the next page number or, as an unnumbered
+    continuation, has a non-blank page with no header text in the format of the
+    previous page. Unnumbered continuations are listed in ``inferred_pages``.
+    """
     groups = []
     mapping = load_mapping()
     previous_number = None
     previous_total = None
+    previous_size = None
     with fitz.open(pdf_path) as doc:
         for page in doc:
-            kind, identity, number, total, number_only, raw_text, thumbnail = _page_evidence(
+            kind, identity, number, total, number_only, bare, raw_text, thumbnail = _page_evidence(
                 page, target_language, mapping, include_thumbnails
             )
+            size = (round(page.rect.width), round(page.rect.height))
             previous = groups[-1] if groups else None
             same_label = previous and identity == tuple(
                 previous[field] for field in ("instrument", "voice", "key")
@@ -164,7 +192,19 @@ def analyze_pdf_voices(
                 and (previous_total is None or (number <= previous_total and total in (None, previous_total)))
                 and ((kind == previous["kind"] and same_label) or (kind == "unknown" and number_only))
             )
-            if continuation:
+            inferred = (
+                not continuation and bare
+                and previous and previous["kind"] in ("part", "score")
+                and size == previous_size
+                # A complete numbered part has no further pages.
+                and (previous_number is None or previous_total is None or previous_number < previous_total)
+            )
+            if inferred:
+                group = previous
+                group["inferred_pages"].append(page.number)
+                number = previous_number + 1 if previous_number is not None else None
+                total = previous_total
+            elif continuation:
                 group = previous
             else:
                 instrument, voice, key = identity
@@ -177,6 +217,7 @@ def analyze_pdf_voices(
                     "pages": [],
                     "raw_ocr": [],
                     "thumbnails": [],
+                    "inferred_pages": [],
                     "needs_review": kind == "unknown" or bool(
                         kind in ("part", "score") and ((same_label and number != 1) or (number or 0) > 1)
                     ),
@@ -189,6 +230,7 @@ def analyze_pdf_voices(
                 group["thumbnails"].append(thumbnail)
             previous_number = number
             previous_total = total or (previous_total if continuation else None)
+            previous_size = size
 
         return {
             "groups": groups,

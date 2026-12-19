@@ -42,6 +42,8 @@ def benchmark(pdf, language, expected=None):
         "unknown_pages": unknown,
         "review_pages": [page for group in analysis["groups"] if group.get("needs_review")
                          for page in group["pages"]],
+        "inferred_continuation_pages": [page for group in analysis["groups"]
+                                        for page in group.get("inferred_pages", [])],
         "potential_duplicates": analysis.get("duplicate_candidates", [
             {**dict(zip(("instrument", "voice", "key"), label)), "group_count": count}
             for label, count in labels.items() if count > 1
