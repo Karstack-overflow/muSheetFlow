@@ -4,6 +4,7 @@ Publishers head the first page of each part with the work title, composer and pa
 label. Continuation pages repeat only the label, in the footer or at the top, or
 nothing at all. Sets are digital, have an unusable text layer or are phone scans.
 """
+import random
 import shutil
 import unittest
 from pathlib import Path
@@ -17,7 +18,7 @@ from core.voice_split import analyze_pdf_voices
 A4 = fitz.paper_rect("a4")
 
 
-def draw(page, header=(), footer=(), fontsize=16):
+def draw(page, header=(), footer=(), fontsize=16, notes=0):
     for index, line in enumerate(header):
         page.insert_text((50, 40 + index * 22), line, fontsize=fontsize)
     for index, line in enumerate(reversed(footer)):
@@ -27,10 +28,23 @@ def draw(page, header=(), footer=(), fontsize=16):
         for line in range(5):
             y = y0 + line * 8
             page.draw_line((50, y), (page.rect.width - 50, y), width=0.8)
+    # Note heads that differ between parts: one melody per seed.
+    melody = random.Random(notes)
+    heads, stems = page.new_shape(), page.new_shape()
+    for system in range(6):
+        for x in range(70, int(page.rect.width) - 60, 14):
+            y = 152 + system * 100 + melody.randrange(13) * 4
+            heads.draw_circle((x, y), 4)
+            stems.draw_line((x + 4, y), (x + 4, y - 26))
+    heads.finish(fill=(0, 0, 0), color=None)
+    stems.finish(width=1.2)
+    heads.commit()
+    stems.commit()
 
 
 def make_set(path, rows):
-    """rows: dicts with header, footer, layer ('text', 'scan' or 'garbled'), size and turn."""
+    """rows: dicts with header, footer, notes (a melody seed), layer ('text', 'scan' or
+    'garbled'), size, turn and shift (the offset of a scan in points)."""
     with fitz.open() as pdf:
         for row in rows:
             width, height = row.get("size", (A4.width, A4.height))
@@ -38,13 +52,15 @@ def make_set(path, rows):
             # A card scanned sideways lies on a page of swapped size.
             page = pdf.new_page(width=height, height=width) if turn else pdf.new_page(width=width, height=height)
             if row.get("layer", "text") == "text":
-                draw(page, row.get("header", ()), row.get("footer", ()))
+                draw(page, row.get("header", ()), row.get("footer", ()), notes=row.get("notes", 0))
                 continue
             with fitz.open() as scratch:
                 source = scratch.new_page(width=width, height=height)
-                draw(source, row.get("header", ()), row.get("footer", ()), fontsize=22)
+                draw(source, row.get("header", ()), row.get("footer", ()), fontsize=22,
+                     notes=row.get("notes", 0))
                 pixmap = source.get_pixmap(dpi=150, colorspace=fitz.csGRAY)
-            page.insert_image(page.rect, pixmap=pixmap, rotate=turn)
+            dx, dy = row.get("shift", (0, 0))
+            page.insert_image(page.rect + (dx, dy, dx, dy), pixmap=pixmap, rotate=turn)
             if row["layer"] == "garbled":
                 # Fonts embedded without a character map yield control codes only.
                 page.insert_text((50, 40), "\x01\x02\x03\x04 \x05\x06\x07\x08", fontsize=16, render_mode=3)
@@ -152,9 +168,27 @@ class PartLayoutTests(unittest.TestCase):
         ])
 
     def test_repeated_or_guessed_labels_need_review(self):
-        result = analyze([first("Trombone 1"), first("Oboe 1"), first("Trombone 1"),
+        # Two prints with one label: a misread part number or, say, treble and bass clef.
+        result = analyze([first("Trombone 1"), first("Oboe 1"), {**first("Trombone 1"), "notes": 1},
                           first("Trumpet I u. I in Bb")])
         self.assertEqual([g["needs_review"] for g in result["groups"]], [True, False, True, True])
+        self.assertEqual([g["copy"] for g in result["groups"]], [None] * 4)
+
+    def test_copies_of_one_print_are_grouped(self):
+        part = [first("Clarinet 1 in Bb"), {"footer": ["Clarinet 1 in Bb"], "notes": 2}]
+        result = analyze([*part, *part, *part, first("Clarinet 2 in Bb")])
+        self.assertEqual([g["pages"] for g in result["groups"]], [[0, 1], [2, 3], [4, 5], [6]])
+        self.assertEqual([g["needs_review"] for g in result["groups"]], [False] * 4)
+        self.assertEqual([g["copy"] for g in result["groups"]], [
+            {"of": 0, "number": 1, "count": 3},
+            {"of": 0, "number": 2, "count": 3},
+            {"of": 0, "number": 3, "count": 3},
+            None,
+        ])
+        self.assertEqual(result["duplicate_candidates"], [
+            {"groups": [0, 1], "reason": "identical_rendering"},
+            {"groups": [0, 2], "reason": "identical_rendering"},
+        ])
 
     def test_unusable_text_layer_is_read_by_ocr(self):
         result = analyze([{"layer": "garbled", "header": ["Flute I & II"]}], ocr="Flute I & II\nTHANK YOU")
@@ -193,6 +227,17 @@ class ScannedSetTests(unittest.TestCase):
             ([1], "Trombone", "2", "", False),
             ([2], "Oboe", "", "", False),
         ])
+
+    def test_scans_of_one_print_are_copies(self):
+        part = {"layer": "scan", **first("Trombone 1", "Festival March")}
+        result = analyze([part, {**part, "shift": (3, -2)}, {**part, "notes": 5}])
+        self.assertEqual([g["copy"] for g in result["groups"]], [
+            {"of": 0, "number": 1, "count": 2},
+            {"of": 0, "number": 2, "count": 2},
+            None,
+        ])
+        self.assertEqual(result["duplicate_candidates"], [{"groups": [0, 1], "reason": "same_print"}])
+        self.assertEqual([g["needs_review"] for g in result["groups"]], [True, True, True])
 
 
 if __name__ == "__main__":

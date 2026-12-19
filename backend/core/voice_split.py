@@ -353,24 +353,75 @@ def _label(group):
     return group["instrument"], group["voice"], group["key"]
 
 
-def _duplicate_candidates(doc, groups):
-    labels = Counter((g["instrument"], g["voice"], g["key"]) for g in groups if g["kind"] == "part")
-    seen = {}
+# Ink of a page that a copy of the same print covers after alignment. Scans of one print
+# reach about 0.94 and more, while parts that differ only in their clef stay below 0.87.
+_SAME_PRINT = 0.92
+
+
+def _page_ink(page):
+    pixmap = page.get_pixmap(dpi=75, colorspace=fitz.csGRAY, annots=False)
+    image = np.frombuffer(pixmap.samples, np.uint8).reshape(pixmap.height, pixmap.width)
+    return (image < 160).astype(np.uint8)
+
+
+def _same_print(ink, other):
+    """True if two pages show the same print, scanned with a small offset."""
+    height, width = min(ink.shape[0], other.shape[0]), min(ink.shape[1], other.shape[1])
+    ink, other = ink[:height, :width], other[:height, :width]
+    if not ink.any() or not other.any():
+        return False
+    (dx, dy), _ = cv2.phaseCorrelate(ink.astype(np.float32), other.astype(np.float32))
+    ink = cv2.warpAffine(ink, np.float32([[1, 0, dx], [0, 1, dy]]), (width, height))
+    kernel = np.ones((5, 5), np.uint8)
+
+    def covered(first, second):
+        return np.count_nonzero(first & cv2.dilate(second, kernel)) / np.count_nonzero(first)
+
+    return min(covered(ink, other), covered(other, ink)) >= _SAME_PRINT
+
+
+def _copies(doc, groups):
+    """Find parts that occur as several copies of one print.
+
+    Returns ({group index: {"of": first copy, "number": n, "count": copies}}, candidates):
+    the copies of every print that occurs more than once, and the pairs of copies.
+    """
+    labels = Counter(_label(group) for group in groups if group["kind"] == "part")
+    inks = {}
+    fingerprints = {}
+
+    def same(first, second):
+        for a, b in zip(groups[first]["pages"], groups[second]["pages"]):
+            for page in (a, b):
+                if page not in inks:
+                    fingerprints[page] = _page_fingerprint(doc[page])
+                    inks[page] = _page_ink(doc[page])
+            if fingerprints[a] != fingerprints[b] and not _same_print(inks[a], inks[b]):
+                return False
+        return True
+
+    prints = []  # [first index, [member indices]]
     candidates = []
     for index, group in enumerate(groups):
-        label = (group["instrument"], group["voice"], group["key"])
-        if group["kind"] != "part" or labels[label] < 2:
+        if group["kind"] != "part" or labels[_label(group)] < 2:
             continue
-        fingerprints = tuple(
-            _page_fingerprint(doc[p])
-            for p in group["pages"]
-        )
-        signature = (label, fingerprints)
-        if signature in seen:
-            candidates.append({"groups": [seen[signature], index], "reason": "identical_rendering"})
+        for first, members in prints:
+            if (_label(groups[first]) == _label(group)
+                    and len(groups[first]["pages"]) == len(group["pages"]) and same(first, index)):
+                members.append(index)
+                identical = all(fingerprints[a] == fingerprints[b]
+                                for a, b in zip(groups[first]["pages"], group["pages"]))
+                candidates.append({"groups": [first, index],
+                                   "reason": "identical_rendering" if identical else "same_print"})
+                break
         else:
-            seen[signature] = index
-    return candidates
+            prints.append((index, [index]))
+    copies = {
+        member: {"of": first, "number": number, "count": len(members)}
+        for first, members in prints if len(members) > 1
+        for number, member in enumerate(members, 1)
+    }
+    return copies, candidates
 
 
 def analyze_pdf_voices(
@@ -477,16 +528,28 @@ def analyze_pdf_voices(
             previous_total = total or (previous_total if continuation else None)
             previous_size = page["size"]
 
-        # The same label twice is a second copy or a misread part number.
-        labels = Counter(_label(group) for group in groups if group["kind"] == "part")
-        for group in groups:
-            if group["kind"] == "part" and labels[_label(group)] > 1:
+        copies, candidates = _copies(doc, groups)
+        # The same label on different prints is a misread part number or a version that
+        # differs in what OCR cannot see, such as the clef. Copies of one print are fine.
+        prints = Counter(
+            _label(group) for index, group in enumerate(groups)
+            if group["kind"] == "part" and index not in copies or copies.get(index, {}).get("number") == 1
+        )
+        for index, group in enumerate(groups):
+            copy = copies.get(index)
+            if copy and copy["number"] > 1:
+                # A further copy starts with the label of the part before it, which alone
+                # would flag it; the pages are the same as those of its first copy.
+                group["needs_review"] = groups[copy["of"]]["needs_review"]
+        for index, group in enumerate(groups):
+            if group["kind"] == "part" and prints[_label(group)] > 1:
                 group["needs_review"] = True
+            group["copy"] = copies.get(index)
 
         return {
             "groups": groups,
             "page_count": doc.page_count,
-            "duplicate_candidates": _duplicate_candidates(doc, groups),
+            "duplicate_candidates": candidates,
         }
 
 
