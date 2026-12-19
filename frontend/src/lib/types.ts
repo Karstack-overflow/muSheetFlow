@@ -50,6 +50,8 @@ export type VoiceGroup = {
   kind?: "part" | "score" | "cover" | "instrument_list" | "advertisement" | "unknown"
   needs_review?: boolean
   inferred_pages?: number[]
+  // Copies of one print: the first copy's group index, this copy's number and their count.
+  copy?: { of: number; number: number; count: number } | null
   name: string
   instrument: string
   voice: string

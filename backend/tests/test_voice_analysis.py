@@ -1,3 +1,4 @@
+import random
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -68,10 +69,16 @@ class VoiceAnalysisTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "two-versions.pdf"
             with fitz.open() as pdf:
-                for body in ("Version A", "Version B"):
+                for version in range(2):
                     page = pdf.new_page()
                     page.insert_text((50, 50), "Flute 1")
-                    page.insert_text((50, 200), body)
+                    # Different music under the same label.
+                    notes = random.Random(version)
+                    shape = page.new_shape()
+                    for _ in range(300):
+                        shape.draw_circle((notes.uniform(60, 540), notes.uniform(150, 780)), 4)
+                    shape.finish(fill=(0, 0, 0), color=None)
+                    shape.commit()
                 pdf.save(path)
             result = analyze_pdf_voices(str(path), "English", include_thumbnails=False)
         self.assertEqual([g["pages"] for g in result["groups"]], [[0], [1]])

@@ -32,7 +32,9 @@ type LocalGroup = {
   assignment: VoiceAssignment;
   kind?: VoiceGroup['kind'];
   review?: boolean;
-  duplicate?: boolean;
+  // Copies of one print share copySet; further copies start excluded from the export.
+  copySet?: number;
+  copy?: { number: number; count: number };
   excluded?: boolean;
   pages: LocalPage[];
 };
@@ -44,8 +46,8 @@ function assignmentName(a: VoiceAssignment) {
   return [a.instrument, a.voice, a.key].filter(Boolean).join(" ");
 }
 
-function toLocalGroups(groups: VoiceGroup[], duplicateGroups: Set<number>): LocalGroup[] {
-  return groups.map((g, index) => ({
+function toLocalGroups(groups: VoiceGroup[]): LocalGroup[] {
+  return groups.map((g) => ({
     name: g.name,
     // Unresolved pages start without an instrument, so they are not sent as confirmed.
     assignment: {
@@ -56,8 +58,10 @@ function toLocalGroups(groups: VoiceGroup[], duplicateGroups: Set<number>): Loca
     },
     kind: g.kind,
     review: g.needs_review,
-    duplicate: duplicateGroups.has(index),
-    excluded: g.kind === 'cover' || g.kind === 'instrument_list' || g.kind === 'advertisement',
+    copySet: g.copy?.of,
+    copy: g.copy ? { number: g.copy.number, count: g.copy.count } : undefined,
+    excluded: g.kind === 'cover' || g.kind === 'instrument_list' || g.kind === 'advertisement'
+      || (g.copy?.number ?? 1) > 1,
     pages: g.pages.map((p, idx) => ({
       page: p,
       thumbnail: g.thumbnails[idx],
@@ -101,7 +105,7 @@ export default function SplitByVoicesDialog({
       { projectName: project, filename, targetLanguage },
       {
         onSuccess: (data) => {
-          setGroups(toLocalGroups(data.groups, new Set(data.duplicate_candidates?.flatMap((pair) => pair.groups))));
+          setGroups(toLocalGroups(data.groups));
           setPageCount(data.page_count);
         },
       },
@@ -118,6 +122,17 @@ export default function SplitByVoicesDialog({
       next[target].pages.push(moved);
       next[target].pages.sort((a, b) => a.page - b.page);
       return next;
+    });
+  };
+
+  // Export all copies of a print, or again only the first one.
+  const toggleCopies = (copySet: number | undefined) => {
+    setGroups((prev) => {
+      const extras = prev.filter((g) => g.copySet === copySet && (g.copy?.number ?? 1) > 1);
+      const exclude = !extras.some((g) => g.excluded);
+      return prev.map((g) =>
+        g.copySet === copySet && (g.copy?.number ?? 1) > 1 ? { ...g, excluded: exclude } : g,
+      );
     });
   };
 
@@ -264,7 +279,16 @@ export default function SplitByVoicesDialog({
                     )}
                     {group.kind && group.kind !== "part" && <span>{t(`voiceSplit.kinds.${group.kind}`)}</span>}
                     {group.review && <span>{t("voiceSplit.needsReview")}</span>}
-                    {group.duplicate && <span>{t("voiceSplit.possibleDuplicate")}</span>}
+                    {group.copy && (
+                      <span>{t("voiceSplit.copy", { number: group.copy.number, count: group.copy.count })}</span>
+                    )}
+                    {group.copy?.number === 1 && (
+                      <Button variant="outline" size="sm" onClick={() => toggleCopies(group.copySet)}>
+                        {groups.some((g) => g.copySet === group.copySet && g.excluded)
+                          ? t("voiceSplit.exportAllCopies")
+                          : t("voiceSplit.exportOneCopy")}
+                      </Button>
+                    )}
                     <Label>
                       <Checkbox
                         checked={!group.excluded}

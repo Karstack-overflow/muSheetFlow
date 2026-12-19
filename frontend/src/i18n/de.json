@@ -100,7 +100,9 @@
   },
   "voiceSplit": {
     "needsReview": "Seitenzuordnung prüfen",
-    "possibleDuplicate": "Mögliche identische Kopie",
+    "copy": "Exemplar {{number}} von {{count}} (gleicher Druck)",
+    "exportAllCopies": "Alle Exemplare exportieren",
+    "exportOneCopy": "Nur ein Exemplar exportieren",
     "inferredPage": "Ohne eigene Stimmbezeichnung zugeordnet",
     "includeGroup": "PDF für diese Gruppe erstellen",
     "kinds": {"score": "Dirigentenpartitur", "cover": "Deckblatt", "instrument_list": "Instrumentenverzeichnis", "advertisement": "Werbung", "unknown": "Unbekannte Seite"},

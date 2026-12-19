@@ -208,14 +208,20 @@ of the previous page within 6 % (phone scans of one set differ slightly in size)
 and must not follow a part whose numbering is already complete. The split dialog
 marks pages that joined a part without a label of their own. Labels whose part
 numbers were guessed from OCR errors, labels that contradict each other on one
-page, and labels that occur in more than one group are flagged for review.
+page, and labels that occur on more than one print are flagged for review.
+
+Sets often contain several printed copies of a part. Groups with the same label
+and page count are compared page by page: after aligning the scans, the ink of
+each page must lie on the ink of the other. Scans of one print match closely,
+pencil marks included, while parts that differ only in their clef do not. The
+split dialog shows such groups as *copy 1 of 3*, exports only the first copy by
+default and offers to export all of them.
 
 The recognized instruments come from the instrument mapping. A saved
 `instrument_mapping.json` replaces the built-in defaults completely, so terms
 added to the defaults later, such as *Keyboard*, *Lead Sheet*, *Altsax*, *Bassposaune*, *Sopransaxophon* or
 *Hörner*, must be added to a saved mapping by hand.
-Ambiguous pages and visually identical groups are flagged for review. The
-review also distinguishes explicitly labelled covers, conductor scores,
+Ambiguous pages are flagged for review. The review also distinguishes explicitly labelled covers, conductor scores,
 instrument lists and advertisements.
 
 Each group in the split dialog has fields for instrument, part number, key and
