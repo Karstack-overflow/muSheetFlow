@@ -21,21 +21,32 @@ _ROMAN = {"i": "1", "ii": "2", "iii": "3", "iv": "4", "v": "5"}
 _CONNECTORS = {"&", "+", "/", "-", "u", "und", "and", "e", "et", "y"}
 _KEY_PREFIX = {"in", "en", "di"}
 _CREDITS = {"arr", "arrangement", "bearb", "bearbeitung"}
+_PLURALS = ("s", "es", "n", "en")
 _OPEN, _CLOSE = set("([{"), set(")]}")
-_TOKEN = re.compile(r"[()\[\]{}&+/]|[^\s()\[\]{}&+/,;:|\"“”„«»]+")
+_TOKEN = re.compile(r"[()\[\]{}&+/|]|[^\s()\[\]{}&+/,;:|\"“”„«»]+")
 _GLUED_KEY = re.compile(r"(?:in|en)?(8b|bb|b|8|c|es|eb|f)")
+# A superscript flat after the key letter is often read as >, e or a quote: "in E>", "in Be".
+_FLAT_KEY = re.compile(r"([b8e])[>»°º'’e]")
+# Publisher names in copyright lines resemble instruments: "Edition Hohner" and Hörner.
+_COPYRIGHT = re.compile(r"©|\(c\)|copyright|verlag|edition|gmbh|rights|rechte")
+# Letters that OCR swaps in short words such as Flöte read as "Fiöte".
+_CONFUSABLE = {frozenset("il"), frozenset("l1"), frozenset("lt"), frozenset("o0")}
 
 
 def fold(text):
     """Casefold and drop accents so that OCR variants like Flote and Flöte compare equal."""
-    text = unicodedata.normalize("NFKD", text.casefold().replace("♭", "b"))
+    text = unicodedata.normalize("NFKD", text.casefold().replace("♭", "b").replace("ı", "i"))
     return "".join(c for c in text if not unicodedata.combining(c))
 
 
 def _normalize(line):
     line = fold(line)
     line = re.sub(r"\.(?=[^\W\d_])", ". ", line)  # 1.Trompete, I u.II
-    return re.sub(r"hom(?=in|\b)", "horn", line)  # OCR reads "rn" as "m": Flügelhom
+    line = re.sub(r"(?<=[^\W\d_]):(?=[^\W\d_])", "-", line)  # Alt:Saxophon read for Alt-Saxophon
+    line = re.sub(r"(?<![^\W\d_])(b|bb|es|eb|f|c)-(?=[^\W\d_]{4})", r"\1 ", line)  # B-Klarinette
+    line = re.sub(r"\b(\d)(b|es) ", r"\1 \2 ", line)  # "1B-Klarinette"
+    line = re.sub(r"\bbab\b", "bass", line)  # OCR reads ß as B: "BaB"
+    return re.sub(r"(?<=[^\W\d_])hom(?=in|\b)", "horn", line)  # OCR reads "rn" as "m": Flügelhom
 
 
 def edit_distance(a, b, limit):
@@ -86,6 +97,10 @@ def _tokens(line, terms):
         dotted = raw.endswith(".")
         if not text and raw not in ("-",):
             continue
+        # OCR glues a roman I to the instrument: "ITROMPETE".
+        if text[:1] in ("i", "1") and len(text) >= 7 and text[1:] in terms.single:
+            tokens += [("1", False), (text[1:], dotted)]
+            continue
         # OCR glues the key to the instrument: Posaunein8b, Tubainc.
         for word in sorted(terms.single, key=len, reverse=True):
             rest = text[len(word):]
@@ -102,9 +117,30 @@ def _tokens(line, terms):
     return tokens
 
 
+def _key_after_prefix(token):
+    if token in _PITCHES:
+        return _PITCHES[token]
+    if token == "8":
+        return "Bb"
+    flat = _FLAT_KEY.fullmatch(token)
+    return {"b": "Bb", "8": "Bb", "e": "Eb"}[flat.group(1)] if flat else None
+
+
+def _confusable(word, term):
+    """True if the words differ in one letter that OCR commonly confuses."""
+    differences = [(a, b) for a, b in zip(word, term) if a != b]
+    return (len(word) == len(term) and len(differences) == 1
+            and frozenset(differences[0]) in _CONFUSABLE)
+
+
+_ORDINAL = re.compile(r"([1-9])(?:st|nd|rd|th|er|e|o|º)")
+
+
 def _number(token):
     if token.isdigit() and 1 <= int(token) <= 9:
         return token
+    if _ORDINAL.fullmatch(token):  # 1st, 2nd, 1er, 2e
+        return token[0]
     return _ROMAN.get(token)
 
 
@@ -132,6 +168,18 @@ def _suffix(words):
     return tokens
 
 
+def _plural_of(word, singular):
+    return any(word == singular + end for end in _PLURALS) and len(singular) >= 4
+
+
+def _same_term(words, term):
+    """Words name the term, the last of several words also in plural: "Alto Saxophones"."""
+    if tuple(words) == term:
+        return True
+    return (len(term) > 1 and tuple(words[:-1]) == term[:-1]
+            and _plural_of(words[-1], term[-1]))
+
+
 def _matches(tokens, terms):
     found = []
     used = set()
@@ -140,18 +188,28 @@ def _matches(tokens, terms):
         size = len(term)
         for start in range(len(words) - size + 1):
             span = set(range(start, start + size))
-            if span & used or tuple(words[start:start + size]) != term:
+            if span & used or not _same_term(words[start:start + size], term):
                 continue
             if abbreviation and not tokens[start + size - 1][1]:
                 continue
             found.append((start, start + size, instrument, False))
             used |= span
     for index, word in enumerate(words):
+        if index in used:
+            continue
+        # Plurals name a part for several players: Flutes, Oboes, Flöten, Klarinetten.
+        stem = next((term for term in (word[:-len(end)] for end in _PLURALS if word.endswith(end))
+                     if term in terms.single and _plural_of(word, term)), None)
+        if stem:
+            found.append((index, index + 1, terms.single[stem], False))
+            used.add(index)
+    for index, word in enumerate(words):
         if index in used or len(word) < 5 or not word.isalpha():
             continue
         for term, instrument in terms.single.items():
             limit = 2 if len(term) >= 9 else 1
-            if len(term) >= 6 and edit_distance(word, term, limit) <= limit:
+            if ((len(term) >= 6 and edit_distance(word, term, limit) <= limit)
+                    or _confusable(word, term)):
                 found.append((index, index + 1, instrument, True))
                 used.add(index)
                 break
@@ -166,20 +224,29 @@ def _read_label(words, start, end):
     key = ""
     numbers = []
     guessed = False
-    before = words[start - 1] if start else ""
-    if before in _KEY_BEFORE:
-        key = _PITCHES[before]
-        before = words[start - 2] if start > 1 else ""
-    if _number(before):
-        numbers.append(_number(before))
+    if start and words[start - 1] in _KEY_BEFORE:
+        key = _PITCHES[words[start - 1]]
+        start -= 1
+    # Numbers before the instrument, also joined ones as in "1/2. Horn" or "2./3. Tenorhorn".
+    index = start - 1
+    while index >= 0 and _number(words[index]):
+        numbers.append(_number(words[index]))
+        if index >= 2 and words[index - 1] in _CONNECTORS and _number(words[index - 2]):
+            index -= 2
+        else:
+            break
+    if not numbers and start == 1 and words[0] in _OCR_NUMBERS:
+        # A roman numeral at the start of the line, read as l or |: "L FLUGELHORN".
+        numbers.append(_OCR_NUMBERS[words[0]])
+        guessed = True
     tokens = _suffix(words[end:end + 8])
     index = 0
     while index < len(tokens):
         word, glued = tokens[index]
         following = tokens[index + 1][0] if index + 1 < len(tokens) else ""
         number = _number(word) or (_OCR_NUMBERS.get(word) if index == 0 or numbers else None)
-        if word in _KEY_PREFIX and not key and (following in _PITCHES or following == "8"):
-            key = _PITCHES.get(following, "Bb")
+        if word in _KEY_PREFIX and not key and _key_after_prefix(following):
+            key = _key_after_prefix(following)
             index += 2
         elif word in _PITCHES and not key and (word not in _SHORT_PITCHES or index == 0):
             key = _PITCHES[word]
@@ -205,17 +272,21 @@ def _read_label(words, start, end):
     if index < len(tokens) and tokens[index][0] in _CREDITS:
         return None
     voice = "+".join(sorted(set(numbers), key=int))
+    # Band parts rarely go beyond a 4th voice: a higher number is most likely misread.
+    guessed = guessed or any(int(n) > 4 for n in numbers)
     return voice, key, guessed
 
 
 Label = namedtuple("Label", "instrument voice key nested fuzzy guessed")
 
 
-def find_labels(lines, target_language, mapping):
-    """Return every Label found in the lines."""
+def find_labels(lines, target_language, mapping, ignore=frozenset()):
+    """Return every Label found in the lines, skipping terms read from words in ignore."""
     terms = _Terms(mapping, target_language)
     labels = []
     for line in lines:
+        if _COPYRIGHT.search(fold(line)):
+            continue
         tokens = _tokens(line, terms)
         words = [text for text, _ in tokens]
         depth = []
@@ -225,6 +296,8 @@ def find_labels(lines, target_language, mapping):
             level = max(0, level - (word in _CLOSE))
             depth.append(level)
         for start, end, instrument, fuzzy in _matches(tokens, terms):
+            if ignore & set(words[start:end]):
+                continue
             parsed = _read_label(words, start, end)
             if parsed is None:
                 continue
@@ -236,14 +309,15 @@ def find_labels(lines, target_language, mapping):
     return labels
 
 
-def read_label(lines, target_language, mapping):
+def read_label(lines, target_language, mapping, ignore=frozenset()):
     """Return ((instrument, voice, key), doubtful) for the lines, or None when absent or ambiguous.
 
     Labels in parentheses name an alternative part and count only without another label.
     A label is doubtful when part numbers were guessed from OCR errors or when several
-    copies of the label disagree, as on two-up sheets.
+    copies of the label disagree, as on two-up sheets. Words in ignore, such as the
+    work title "Trompeten-Echo", never name the instrument.
     """
-    labels = find_labels(lines, target_language, mapping)
+    labels = find_labels(lines, target_language, mapping, ignore)
     for weaker in ("nested", "fuzzy"):
         if any(not getattr(label, weaker) for label in labels):
             labels = [label for label in labels if not getattr(label, weaker)]

@@ -7,13 +7,14 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 
+import cv2
 import fitz
 import numpy as np
 import pytesseract
 from PIL import Image
 
 from core.mapping import load_mapping
-from core.part_labels import SCORE_NAMES, edit_distance, fold, read_label, vocabulary
+from core.part_labels import SCORE_NAMES, edit_distance, find_labels, fold, read_label, vocabulary
 from core.processor import pdf_page_to_image
 from core.score_metadata import read_score_metadata, write_score_metadata
 from core.voice_assignments import save_confirmed_assignment
@@ -91,17 +92,36 @@ def _pagination(text):
     return (None, None) if total is not None and number > total else (number, total)
 
 
-def _header_identity(text, target_language, mapping):
+def _header_identity(text, target_language, mapping, ignore=frozenset()):
     """Return (kind, identity, doubtful) for the text of one margin."""
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     for kind, headings in _PAGE_ROLES.items():
         if any(line.casefold().strip(" :.") in headings for line in lines[:2]):
             return kind, _UNKNOWN, False
-    found = read_label(lines, target_language, mapping)
+    found = read_label(lines, target_language, mapping, ignore)
     if found:
         identity, doubtful = found
         return ("score" if identity[0] in SCORE_NAMES else "part"), identity, doubtful
+    if _staff_names(lines, target_language, mapping, ignore):
+        # Several instruments named on lines of their own label the staves of a score.
+        # A saved mapping may lack the score entry.
+        score = next((entry for entry in mapping if entry.get("English") == "Full Score"),
+                     {"English": "Full Score", "Deutsch": "Partitur"})
+        return "score", (score.get(target_language) or score["English"], "", ""), True
     return "unknown", _UNKNOWN, False
+
+
+def _staff_names(lines, target_language, mapping, ignore):
+    # A part often opens with its instrument, alternatives such as "Piano" and "Keyboard"
+    # included, while a score opens with the title above the staff names.
+    instruments = set()
+    for line in lines[1:]:
+        if len(line.split()) > 2:
+            continue
+        labels = find_labels([line], target_language, mapping, ignore)
+        if len(labels) == 1 and not labels[0].fuzzy and not (labels[0].voice or labels[0].key):
+            instruments.add(labels[0].instrument)
+    return len(instruments) >= 2
 
 
 def _readable(text):
@@ -127,71 +147,141 @@ def _ocr_margin(image):
     return pytesseract.image_to_string(image, lang="eng+deu+ita+fra", config="--psm 11")
 
 
-def _read_scan(header_image, footer_image, target_language, mapping):
-    # Read the footer only when the heading has no label, so each page usually costs one OCR run.
-    header = _ocr_margin(header_image)
-    footer = ""
-    if footer_image is not None and _header_identity(header, target_language, mapping)[0] == "unknown":
-        footer = _ocr_margin(footer_image)
-    return header, footer
+def _ocr_upright(image):
+    """OCR a margin and score how confidently it reads as upright text."""
+    data = pytesseract.image_to_data(
+        image, lang="eng+deu+ita+fra", config="--psm 11", output_type=pytesseract.Output.DICT
+    )
+    lines = {}
+    score = 0
+    for index, word in enumerate(data["text"]):
+        word = word.strip()
+        if not word:
+            continue
+        key = (data["block_num"][index], data["par_num"][index], data["line_num"][index])
+        lines.setdefault(key, []).append(word)
+        # Text read upside down yields many words, but few with high confidence.
+        if len(word) >= 3 and float(data["conf"][index]) >= 80:
+            score += len(word)
+    return "\n".join(" ".join(words) for words in lines.values()), score
+
+
+def _read_headers(margins):
+    """OCR the header of each possible upright orientation, with a confidence score."""
+    if len(margins) == 1:
+        return [(_ocr_margin(margins[0][0]), 0)]
+    return [_ocr_upright(header) for header, _ in margins]
+
+
+def _choose_orientations(readings):
+    """Pick the orientation of each turned page; undecided pages follow the set's majority.
+
+    readings maps a page to its [(header text, score), ...] for both turns.
+    """
+    def decided(scores):
+        best = max(range(len(scores)), key=scores.__getitem__)
+        rest = max(score for index, score in enumerate(scores) if index != best)
+        return best if scores[best] >= 2 * rest + 5 else None
+
+    votes = Counter()
+    choices = {}
+    for page, reading in readings.items():
+        scores = [score for _, score in reading]
+        choices[page] = decided(scores) if len(reading) > 1 else 0
+        if len(reading) > 1 and choices[page] is not None:
+            votes[choices[page]] += 1
+    majority = votes.most_common(1)[0][0] if votes else None
+    for page, reading in readings.items():
+        if choices[page] is None:
+            scores = [score for _, score in reading]
+            choices[page] = majority if majority is not None else max(range(len(scores)), key=scores.__getitem__)
+    return choices
+
+
+def _staves_run_vertically(image):
+    """Marching cards are often scanned turned by 90 degrees: their staff lines run vertically."""
+    # A coarse image keeps slightly skewed staff lines connected.
+    small = cv2.resize(image, (image.shape[1] // 6, image.shape[0] // 6), interpolation=cv2.INTER_AREA)
+    _, ink = cv2.threshold(small, 200, 255, cv2.THRESH_BINARY_INV)
+    length = max(small.shape) // 10
+    lines = [
+        np.count_nonzero(cv2.morphologyEx(ink, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, shape)))
+        for shape in ((length, 1), (1, length))
+    ]
+    return lines[1] > 3 * lines[0] and lines[1] > 0.002 * small.size
 
 
 def _render_scan(page):
     pixmap = page.get_pixmap(dpi=_OCR_DPI, colorspace=fitz.csGRAY, annots=False)
     image = np.frombuffer(pixmap.samples, np.uint8).reshape(pixmap.height, pixmap.width)
     blank = np.count_nonzero(image < 220) < 0.005 * image.size
-    header = np.ascontiguousarray(image[: int(image.shape[0] * _HEADER_SHARE)])
-    footer = np.ascontiguousarray(image[int(image.shape[0] * (1 - _FOOTER_SHARE)):])
-    return header, None if blank else footer, blank, Image.fromarray(image)
+    # A turned page is read both ways, and upright in case the staff lines misled.
+    turns = (-1, 1, 0) if not blank and _staves_run_vertically(image) else (0,)
+    margins = []
+    for turn in turns:
+        upright = np.rot90(image, turn)
+        header = np.ascontiguousarray(upright[: int(upright.shape[0] * _HEADER_SHARE)])
+        footer = np.ascontiguousarray(upright[int(upright.shape[0] * (1 - _FOOTER_SHARE)):])
+        margins.append((header, None if blank else footer))
+    return margins, blank, Image.fromarray(image)
 
 
 def _page_evidence(doc, target_language, mapping, want_thumbnail):
     """Read header and footer of every page; scanned margins are OCRed in parallel."""
     pages = []
+    margins = {}
     with ThreadPoolExecutor(max_workers=_OCR_WORKERS) as pool:
+        headers = {}
         for page in doc:
             header = _margin_text(page, 0, _HEADER_SHARE)
             footer = _margin_text(page, 1 - _FOOTER_SHARE, 1)
             if not _readable(header + footer):
                 header = footer = ""
-            evidence = {"header": header, "footer": footer, "blank": False, "scan": None,
+            evidence = {"header": header, "footer": footer, "blank": False,
                         "size": (page.rect.width, page.rect.height), "thumbnail": None}
             kind = _header_identity(header, target_language, mapping)[0]
             image = None
             if kind == "unknown" and (not header.strip() or page.get_images()):
-                header_image, footer_image, evidence["blank"], image = _render_scan(page)
-                evidence["scan"] = pool.submit(
-                    _read_scan, header_image, footer_image, target_language, mapping
-                )
+                margins[page.number], evidence["blank"], image = _render_scan(page)
+                headers[page.number] = pool.submit(_read_headers, margins[page.number])
             if want_thumbnail:
                 if image is None:
                     image = pdf_page_to_image(page, dpi=100)
                 evidence["thumbnail"] = _make_thumbnail_b64(image)
             pages.append(evidence)
+        readings = {number: future.result() for number, future in headers.items()}
+        footers = {}
+        for number, turn in _choose_orientations(readings).items():
+            header = readings[number][turn][0]
+            pages[number]["header"] = header or pages[number]["header"]
+            footer_image = margins[number][turn][1]
+            # Read the footer only when the heading has no label: usually one OCR run per page.
+            if footer_image is not None and _header_identity(header, target_language, mapping)[0] == "unknown":
+                footers[number] = pool.submit(_ocr_margin, footer_image)
+        for number, future in footers.items():
+            pages[number]["footer"] = future.result() + "\n" + pages[number]["footer"]
     for evidence in pages:
-        if evidence["scan"] is not None:
-            header, footer = evidence["scan"].result()
-            evidence["header"] = header or evidence["header"]
-            evidence["footer"] = footer + "\n" + evidence["footer"]
-        _classify(evidence, target_language, mapping)
+        evidence["words"] = {fold(word) for word in _HEADER_WORD.findall(evidence["header"])}
     return pages
 
 
-def _classify(evidence, target_language, mapping):
-    header, footer = evidence["header"], evidence["footer"]
-    kind, identity, doubtful = _header_identity(header, target_language, mapping)
+def _classify(evidence, target_language, mapping, title_words):
+    # Title words never name the instrument: "Trompeten-Echo" is no trumpet part.
+    header, footer, words = evidence["header"], evidence["footer"], evidence["words"]
+    kind, identity, doubtful = _header_identity(header, target_language, mapping, title_words)
     source = "header"
     if kind == "unknown" and not evidence["blank"]:
-        footer_kind, footer_identity, footer_doubtful = _header_identity(footer, target_language, mapping)
+        footer_kind, footer_identity, footer_doubtful = _header_identity(
+            footer, target_language, mapping, title_words
+        )
         if footer_kind in ("part", "score"):
             kind, identity, doubtful, source = footer_kind, footer_identity, footer_doubtful, "footer"
     if kind == "unknown":
         source = None
     number, total = _pagination(header + "\n" + footer)
-    words = {fold(word) for word in _HEADER_WORD.findall(header)}
     evidence.update(
         kind=kind, identity=identity, doubtful=doubtful, source=source,
-        number=number, total=total, words=words,
+        number=number, total=total,
         number_only=all(
             _PAGE_NUMBER.fullmatch(line.strip()) for line in header.splitlines() if line.strip()
         ),
@@ -218,12 +308,23 @@ def _title_words(pages, metadata_title, mapping):
     return words
 
 
-def _starts_part(words, title_words):
-    return any(
+def _title_count(words, title_words):
+    return sum(
         word in title_words
         or (len(word) >= 6 and any(edit_distance(word, title, 1) <= 1 for title in title_words))
         for word in words
     )
+
+
+def _title_threshold(pages, title_words):
+    """Title words a first page needs.
+
+    Movement titles such as "Vienna Woods" recur on later pages of a part, so a page
+    needs a good part of the full title block, and at least two words of it.
+    """
+    counts = sorted(count for count in (_title_count(page["words"], title_words) for page in pages) if count)
+    typical = counts[int(0.9 * (len(counts) - 1))] if counts else 0
+    return max(min(2, len(title_words)), round(0.4 * typical))
 
 
 def _similar_format(size, other):
@@ -290,13 +391,16 @@ def analyze_pdf_voices(
     with fitz.open(pdf_path) as doc:
         pages = _page_evidence(doc, target_language, mapping, include_thumbnails)
         title_words = _title_words(pages, (read_score_metadata(doc) or {}).get("title"), mapping)
+        for page in pages:
+            _classify(page, target_language, mapping, title_words)
+        needed = _title_threshold(pages, title_words)
         previous_number = None
         previous_total = None
         previous_size = None
         for index, page in enumerate(pages):
             kind, identity, number, total = page["kind"], page["identity"], page["number"], page["total"]
             # When titles head the first page of every part, a page without one continues a part.
-            untitled = bool(title_words) and not _starts_part(page["words"], title_words)
+            untitled = bool(title_words) and _title_count(page["words"], title_words) < needed
             previous = groups[-1] if groups else None
             open_part = (
                 previous is not None

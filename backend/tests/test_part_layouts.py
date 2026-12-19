@@ -30,11 +30,13 @@ def draw(page, header=(), footer=(), fontsize=16):
 
 
 def make_set(path, rows):
-    """rows: dicts with header, footer, layer ('text', 'scan' or 'garbled') and size."""
+    """rows: dicts with header, footer, layer ('text', 'scan' or 'garbled'), size and turn."""
     with fitz.open() as pdf:
         for row in rows:
             width, height = row.get("size", (A4.width, A4.height))
-            page = pdf.new_page(width=width, height=height)
+            turn = row.get("turn", 0)
+            # A card scanned sideways lies on a page of swapped size.
+            page = pdf.new_page(width=height, height=width) if turn else pdf.new_page(width=width, height=height)
             if row.get("layer", "text") == "text":
                 draw(page, row.get("header", ()), row.get("footer", ()))
                 continue
@@ -42,7 +44,7 @@ def make_set(path, rows):
                 source = scratch.new_page(width=width, height=height)
                 draw(source, row.get("header", ()), row.get("footer", ()), fontsize=22)
                 pixmap = source.get_pixmap(dpi=150, colorspace=fitz.csGRAY)
-            page.insert_image(page.rect, pixmap=pixmap)
+            page.insert_image(page.rect, pixmap=pixmap, rotate=turn)
             if row["layer"] == "garbled":
                 # Fonts embedded without a character map yield control codes only.
                 page.insert_text((50, 40), "\x01\x02\x03\x04 \x05\x06\x07\x08", fontsize=16, render_mode=3)
@@ -111,6 +113,30 @@ class PartLayoutTests(unittest.TestCase):
         # The first page of the bassoon part has no label of its own.
         self.assertEqual(result["groups"][1]["inferred_pages"], [2])
 
+    def test_movement_titles_on_later_pages_do_not_start_a_part(self):
+        def opening(label):
+            return {"header": ["Dedicated to the Example Wind Band", label,
+                               "HARBOUR SUITE Postcards from the Harbour", "Andrea Example"]}
+
+        def later(label):
+            return {"header": [label, "Harbour Lights", "Example Waltz"]}
+
+        result = analyze([
+            opening("Bb Trumpet 1"), {}, later("Bb Trumpet 1"), {},
+            opening("Bb Trumpet 1"), opening("Bb Trumpet 2"), later("Bb Trumpet 2"),
+        ])
+        self.assertEqual([g["pages"] for g in result["groups"]], [[0, 1, 2, 3], [4], [5, 6]])
+
+    def test_staff_names_mark_a_score_page(self):
+        result = analyze([
+            {"header": ["Harbour Parade", "Flutes", "Oboes", "Bassoons"]},
+            {"header": ["Fl.", "Ob."]},
+            first("Flute 1"),
+        ])
+        self.assertEqual([(g["pages"], g["kind"], g["instrument"]) for g in result["groups"]],
+                         [([0, 1], "score", "Full Score"), ([2], "part", "Flute")])
+        self.assertTrue(result["groups"][0]["needs_review"])
+
     def test_parts_without_the_title_start_with_their_heading(self):
         result = analyze([
             first("Flute 1"), {},
@@ -153,6 +179,19 @@ class ScannedSetTests(unittest.TestCase):
         self.assertEqual(labels(result), [
             ([0, 1], "Clarinet", "2", "Bb", False),
             ([2], "Trombone", "1", "", False),
+        ])
+
+    def test_reads_march_cards_scanned_sideways(self):
+        march = {"size": (420, 595), "layer": "scan"}
+        result = analyze([
+            {**march, "turn": 90, **first("Flute 1", "Festival March")},
+            {**march, "turn": 270, **first("Trombone 2", "Festival March")},
+            {**march, **first("Oboe", "Festival March")},
+        ])
+        self.assertEqual(labels(result), [
+            ([0], "Flute", "1", "", False),
+            ([1], "Trombone", "2", "", False),
+            ([2], "Oboe", "", "", False),
         ])
 
 
