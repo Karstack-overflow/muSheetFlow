@@ -11,7 +11,6 @@ import {
 
 import { createFileRoute } from "@tanstack/react-router";
 import {
-  Car,
   Download,
   Loader2,
   Save,
@@ -66,7 +65,6 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field";
-import { Label } from "@/components/ui/label";
 
 export const Route = createFileRoute("/jobs/$jobid")({
   component: RouteComponent,

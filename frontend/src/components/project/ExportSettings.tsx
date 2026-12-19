@@ -17,7 +17,6 @@ import {
   FieldTitle,
 } from "../ui/field";
 import { Checkbox } from "../ui/checkbox";
-import { Label } from "../ui/label";
 import { Slider } from "../ui/slider";
 import {
   Select,

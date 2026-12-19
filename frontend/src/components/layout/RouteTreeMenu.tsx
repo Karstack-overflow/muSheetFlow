@@ -11,11 +11,12 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
-  useSidebar,
 } from "@/components/ui/sidebar";
 import { useState } from "react";
 
 export function RouteTreeMenu({ routes }: { routes: Route[] }) {
+  const [isOpen, setIsOpen] = useState(true);
+
   if (!routes || routes.length === 0) {
     return null;
   }
@@ -27,8 +28,6 @@ export function RouteTreeMenu({ routes }: { routes: Route[] }) {
       route.id.indexOf("/(") === -1 &&
       route.id.indexOf("/$") === -1,
   );
-
-  const [isOpen, setIsOpen] = useState(true);
 
   const filterChildren = (route: Route) => {
     if (!route.children || !Array.isArray(route.children)) return route;
@@ -91,8 +90,6 @@ function RouteTreeMenuItem({
   const navigate = useNavigate();
   const { t } = useTranslation();
   const isActive = normalizedFullPath === pathname;
-
-  const { isMobile, toggleSidebar } = useSidebar();
 
   return (
     <SidebarMenuButton
