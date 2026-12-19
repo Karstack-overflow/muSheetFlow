@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Package } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
 import { windBandPreset } from "@/lib/registerPreset";
+import { readSettingsFile, settingsFile } from "@/lib/exportSettingsFile";
 import type { JobResult } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -99,6 +100,7 @@ export default function ScoreExportDialog({
   const [excluded, setExcluded] = useState<string[]>([]);
   const [preview, setPreview] = useState<{ data: Preview; payload: Payload } | null>(null);
   const [error, setError] = useState("");
+  const settingsInput = useRef<HTMLInputElement>(null);
   const jobUrl = `/jobs/${encodeURIComponent(jobId)}`;
   const defaults = useQuery({
     queryKey: ["jobs", jobId, "export-defaults"],
@@ -225,12 +227,47 @@ export default function ScoreExportDialog({
               />
             </Label>
             {!registers && <p role="alert" className="text-sm text-destructive">{t("scoreExport.invalidRegisters")}</p>}
-            <Button type="button" variant="outline" size="sm" onClick={() => {
-              setPreferences({ ...preferences, ...windBandPreset(i18n.language) });
-              clearPreview();
-            }}>
-              {t("scoreExport.windBandPreset")}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => {
+                setPreferences({ ...preferences, ...windBandPreset(i18n.language) });
+                clearPreview();
+              }}>
+                {t("scoreExport.windBandPreset")}
+              </Button>
+              <Button type="button" variant="outline" size="sm" disabled={!registers} onClick={() => {
+                if (!registers) return;
+                const link = document.createElement("a");
+                link.href = URL.createObjectURL(settingsFile(preferences, registers));
+                link.download = "musheetflow-export-settings.json";
+                link.click();
+                URL.revokeObjectURL(link.href);
+              }}>
+                {t("scoreExport.saveSettings")}
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => settingsInput.current?.click()}>
+                {t("scoreExport.loadSettings")}
+              </Button>
+              <input ref={settingsInput} type="file" accept="application/json,.json" hidden
+                onChange={async (event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (!file) return;
+                  const loaded = readSettingsFile(await file.text());
+                  if (!loaded) {
+                    setError(t("scoreExport.invalidSettings"));
+                    return;
+                  }
+                  setError("");
+                  setPreferences(loaded);
+                  clearPreview();
+                  try {
+                    localStorage.setItem(storageKey, JSON.stringify(loaded));
+                  } catch {
+                    // The loaded settings still apply to this export.
+                  }
+                }}
+              />
+            </div>
           </details>
           <Label className="grid gap-1">
             {t("scoreExport.original")}
