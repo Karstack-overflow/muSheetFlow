@@ -253,7 +253,9 @@ register folders in score order (*0 Partitur*, *1 Flöte-Oboe*, *2 Klarinette*,
 *7 Weitere Instrumente*) and sends unmapped parts to *Sonstige*. Folder names
 follow the interface language, and every built-in instrument is listed under its
 German and English name. The preset applies while no mapping has been saved, and
-a button restores it. Template preferences are saved in the current browser.
+a button restores it. Template preferences are saved in the current browser;
+*Save settings* downloads them with the register mapping as a JSON file, and
+*Load settings* reads such a file in another browser or installation.
 Filename placeholders are `title`, `composer`, `arranger`, `instrument`,
 `register`, `voice`, `key`, `clef`, and `archive_id`. Include the instrument
 and either the title or a populated archive ID. Folder templates accept
