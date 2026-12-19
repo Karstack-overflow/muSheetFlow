@@ -28,12 +28,6 @@ A full-stack application for processing and organizing music sheet documents. It
 - Docker & Docker Compose **or**
 - Python 3.x + Node.js 18+ + Tesseract OCR (`apt install tesseract-ocr tesseract-ocr-deu tesseract-ocr-ita tesseract-ocr-fra`)
 
-### Native installation on Debian 13
-
-An optional installation for an unprivileged Proxmox LXC uses the built frontend,
-a Python virtual environment and systemd. See the [Debian 13 installation guide](deploy/native/README.md)
-for installation, updates from the GitHub fork, backup and recovery.
-
 ### Run with Docker (production)
 
 The app ships as a single image: FastAPI serves the API under `/api` and the built frontend.
