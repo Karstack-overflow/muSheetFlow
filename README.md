@@ -247,7 +247,13 @@ use the configurable default register. Each register has one folder, and the
 default folder template is `{register}`.
 
 Enter register mappings as `Instrument = Register`, one per line, using the
-edited instrument name. Template preferences are saved in the current browser.
+edited instrument name. A wind band preset fills the mapping with numbered
+register folders in score order (*0 Partitur*, *1 Flöte-Oboe*, *2 Klarinette*,
+*3 Fagott-Saxophon*, *4 Trompete-Horn*, *5 Tiefes Blech*, *6 Schlagzeug*,
+*7 Weitere Instrumente*) and sends unmapped parts to *Sonstige*. Folder names
+follow the interface language, and every built-in instrument is listed under its
+German and English name. The preset applies while no mapping has been saved, and
+a button restores it. Template preferences are saved in the current browser.
 Filename placeholders are `title`, `composer`, `arranger`, `instrument`,
 `register`, `voice`, `key`, `clef`, and `archive_id`. Include the instrument
 and either the title or a populated archive ID. Folder templates accept

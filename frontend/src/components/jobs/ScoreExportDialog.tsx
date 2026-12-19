@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Package } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
+import { windBandPreset } from "@/lib/registerPreset";
 import type { JobResult } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -42,16 +43,18 @@ type Preview = {
   manifest: { voices: { path: string; source: string }[]; original: { path: string } | null };
 };
 
-function readPreferences(): Preferences {
+function readPreferences(language: string): Preferences {
   const defaults = {
     filename_template: "{title} - {instrument} {voice}.pdf",
     folder_template: "{register}",
-    default_register: "Unassigned",
-    registerLines: "",
+    ...windBandPreset(language),
   };
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
-    for (const key of Object.keys(defaults) as (keyof Preferences)[]) {
+    // Settings saved without any register mapping get the wind band preset.
+    const keys = (Object.keys(defaults) as (keyof Preferences)[]).filter((key) =>
+      saved?.registerLines?.trim() || (key !== "registerLines" && key !== "default_register"));
+    for (const key of keys) {
       if (typeof saved?.[key] === "string") defaults[key] = saved[key];
     }
   } catch {
@@ -87,9 +90,9 @@ export default function ScoreExportDialog({
   results: JobResult[];
   onComplete: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
-  const [preferences, setPreferences] = useState(readPreferences);
+  const [preferences, setPreferences] = useState(() => readPreferences(i18n.language));
   const [metadata, setMetadata] = useState<Partial<Metadata>>({});
   const [archiveId, setArchiveId] = useState("");
   const [original, setOriginal] = useState("");
@@ -214,7 +217,7 @@ export default function ScoreExportDialog({
             </p>
             <Label className="grid gap-1">
               {t("scoreExport.registers")}
-              <Textarea value={preferences.registerLines} placeholder={t("scoreExport.registerExample")}
+              <Textarea rows={8} value={preferences.registerLines} placeholder={t("scoreExport.registerExample")}
                 onChange={(event) => {
                   setPreferences({ ...preferences, registerLines: event.target.value });
                   clearPreview();
@@ -222,6 +225,12 @@ export default function ScoreExportDialog({
               />
             </Label>
             {!registers && <p role="alert" className="text-sm text-destructive">{t("scoreExport.invalidRegisters")}</p>}
+            <Button type="button" variant="outline" size="sm" onClick={() => {
+              setPreferences({ ...preferences, ...windBandPreset(i18n.language) });
+              clearPreview();
+            }}>
+              {t("scoreExport.windBandPreset")}
+            </Button>
           </details>
           <Label className="grid gap-1">
             {t("scoreExport.original")}
