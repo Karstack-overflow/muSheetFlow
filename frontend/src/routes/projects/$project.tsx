@@ -13,7 +13,6 @@ import {
   projectSettingsMutationOptions,
 } from "@/lib/queries";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
-import { useTranslation } from "react-i18next";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { JobTabs } from "@/components/project/JobTabs";
 import { queryClient } from "@/main";
@@ -68,8 +67,6 @@ function RouteComponent() {
     width: settings.crop_w,
     height: settings.crop_h,
   };
-
-  const { t } = useTranslation();
 
   return (
     <div className="flex flex-col gap-2">
