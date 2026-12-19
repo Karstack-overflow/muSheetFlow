@@ -85,6 +85,7 @@
     "registers": "Register mapping (instrument = register)",
     "registerExample": "Clarinet = Woodwind\nTrumpet = Brass",
     "invalidRegisters": "Use one unique instrument and one register name per line.",
+    "windBandPreset": "Use wind band registers",
     "original": "Include the unchanged original in the ZIP",
     "selected": "Select files ({{count}} of {{total}})",
     "preview": "Preview destinations",

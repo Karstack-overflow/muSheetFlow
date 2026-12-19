@@ -85,6 +85,7 @@
     "registers": "Registerzuordnung (Instrument = Register)",
     "registerExample": "Klarinette = Holzbläser\nTrompete = Blechbläser",
     "invalidRegisters": "Je Zeile ein eindeutiges Instrument mit einem Registernamen angeben.",
+    "windBandPreset": "Blasorchester-Register einsetzen",
     "original": "Unverändertes Original ins ZIP aufnehmen",
     "selected": "Dateien auswählen ({{count}} von {{total}})",
     "preview": "Zielpfade anzeigen",
