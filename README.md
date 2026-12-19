@@ -171,9 +171,19 @@ none, from the footer. It uses the PDF text layer when it is readable and local
 Tesseract otherwise, also for PDFs whose embedded fonts yield only control codes.
 The label may share its line with the work title, a tempo marking or the composer.
 Combined parts such as *Horn F I & III*, a key before or after the instrument and
-typical OCR errors such as *Flügelhom* or *Posaunein8b* are recognized; a label in
-parentheses only names an alternative part. Pages are read in parallel, by up to
+typical OCR errors such as *Flügelhom*, *Posaunein8b*, *ITROMPETE* or a flat read
+as *Be* are recognized, as are ordinals (*1st Bb Clarinets*), plurals (*Flutes*,
+*Klarinetten*) and joined numbers (*1/2. Horn*); a label in parentheses only names
+an alternative part. Words of the work title never name the instrument, so
+*Trompeten-Echo* is no trumpet part, and copyright lines such as *Edition Hohner*
+are skipped. A page whose header names several instruments on lines of their own
+is taken as a conductor score and flagged. Pages are read in parallel, by up to
 four Tesseract processes with one thread each.
+
+Scanned march cards often lie sideways in the PDF. When the staff lines of a
+scanned page run vertically, its header is read in both turns and the turn with
+more confidently read text wins; pages without a clear result follow the
+orientation of most pages in the set.
 
 Pages join the previous part or conductor score as follows:
 
@@ -181,6 +191,8 @@ Pages join the previous part or conductor score as follows:
   continues the part.
 - Many sets head the first page of every part with the work title, composer or
   arranger. These words are recognized because they recur in the headers of many
+  pages. A first page needs at least two of them and about 40 % of a typical
+  title block, because movement titles such as *Vienna Woods* recur on later
   pages. A page without them continues the previous part if its own label is
   missing, matches, or differs only in the footer; a different label in the
   footer is flagged for review. A different label in the header starts a new
@@ -200,7 +212,7 @@ page, and labels that occur in more than one group are flagged for review.
 
 The recognized instruments come from the instrument mapping. A saved
 `instrument_mapping.json` replaces the built-in defaults completely, so terms
-added to the defaults later, such as *Keyboard*, *Lead Sheet*, *Altsax* or
+added to the defaults later, such as *Keyboard*, *Lead Sheet*, *Altsax*, *Bassposaune*, *Sopransaxophon* or
 *Hörner*, must be added to a saved mapping by hand.
 Ambiguous pages and visually identical groups are flagged for review. The
 review also distinguishes explicitly labelled covers, conductor scores,

@@ -18,6 +18,11 @@ DEFAULT_MAPPING = [
     },
     {"Term": "bariton, baritone", "English": "Baritone", "Deutsch": "Bariton"},
     {
+        "Term": "sopransaxophon, soprano sax, soprano saxophone, sopran-saxophon, sopransax",
+        "English": "Soprano Saxophone",
+        "Deutsch": "Sopransaxophon",
+    },
+    {
         "Term": "baritonsaxophon, baritone sax, bariton saxophon, baritone saxophone, baritone saxophon, bariton-saxophon, baritonsax",
         "English": "Baritone Saxophone",
         "Deutsch": "Baritonsaxophon",
@@ -68,6 +73,11 @@ DEFAULT_MAPPING = [
     },
     {"Term": "piano, klavier", "English": "Piano", "Deutsch": "Klavier"},
     {"Term": "piccolo, pikkolo, ottavino, petite flûte", "English": "Piccolo", "Deutsch": "Piccolo"},
+    {
+        "Term": "bassposaune, bass posaune, bass-posaune, bass trombone, bass-trombone, trombone basse",
+        "English": "Bass Trombone",
+        "Deutsch": "Bassposaune",
+    },
     {"Term": "posaune, pos., trombone, trb.", "English": "Trombone", "Deutsch": "Posaune"},
     {
         "Term": "schlagzeug, drum set, drums",
@@ -81,7 +91,7 @@ DEFAULT_MAPPING = [
         "English": "Tenor Saxophone",
         "Deutsch": "Tenorsaxophon",
     },
-    {"Term": "trompete, trp., tromba, trumpet, tpt., trompette", "English": "Trumpet", "Deutsch": "Trompete"},
+    {"Term": "trompete, trp., tromp., tromba, trumpet, tpt., trompette", "English": "Trumpet", "Deutsch": "Trompete"},
     {"Term": "tuba, bass, bässe, basse", "English": "Tuba", "Deutsch": "Tuba"},
     {"Term": "vocals, vocal, gesang", "English": "Vocals", "Deutsch": "Gesang"},
     {"Term": "xylophon, xylophone", "English": "Xylophone", "Deutsch": "Xylophon"},

@@ -41,6 +41,41 @@ class PartLabelTests(unittest.TestCase):
             (["Horn FI & III"], ("Horn", "1+3", "F")),
         ])
 
+    def test_reads_ordinals_plurals_and_numbers_before_the_instrument(self):
+        self.assertLabels([
+            (["1st Bb CLARINETS"], ("Klarinette", "1", "Bb")),
+            (["FLUTES"], ("Flöte", "", "")),
+            (["Eb ALTO SAXOPHONES"], ("Altsaxophon", "", "Eb")),
+            (["Bb SOPRANO SAXOPHONE"], ("Sopransaxophon", "", "Bb")),
+            (["Posaunen 1/2"], ("Posaune", "1+2", "")),
+            (["1/2. Horn in F"], ("Horn", "1+2", "F")),
+            (["2./3. Tenorhorn in B"], ("Tenorhorn", "2+3", "Bb")),
+            (["B-Klarinette 1"], ("Klarinette", "1", "Bb")),
+        ])
+
+    def test_reads_flat_glyphs_and_glued_characters(self):
+        self.assertLabels([
+            (["1. Klarinette in Be"], ("Klarinette", "1", "Bb")),
+            (["Altsaxophon in E>"], ("Altsaxophon", "", "Eb")),
+            (["2.ALT-SAXOPHON ın Es"], ("Altsaxophon", "2", "Eb")),
+            (["1B-KLARINETTE"], ("Klarinette", "1", "Bb")),
+            (["ITROMPETE in B"], ("Trompete", "1", "Bb")),
+            (["1. BaB in C"], ("Tuba", "1", "C")),
+            (["2. Fiöte"], ("Flöte", "2", "")),
+        ])
+
+    def test_skips_copyright_lines_and_title_words(self):
+        self.assertLabels([
+            (["© Edition Hohner", "2. Trompete in B"], ("Trompete", "2", "Bb")),
+            (["Copyright by Musikverlag Posaune"], None),
+        ])
+        lines = ["Trompeten Echo", "1. Klarinette in B"]
+        self.assertIsNone(read_label(lines, "Deutsch", DEFAULT_MAPPING))
+        self.assertEqual(
+            read_label(lines, "Deutsch", DEFAULT_MAPPING, ignore=frozenset({"trompeten"})),
+            (("Klarinette", "1", "Bb"), False),
+        )
+
     def test_rejects_noise_credits_and_ambiguous_lines(self):
         self.assertLabels([
             (["~ =- f p"], None),
@@ -58,6 +93,8 @@ class PartLabelTests(unittest.TestCase):
             (["Oboe Iu. IT", "Oboe Iu.I"], ("Oboe", "1+2", ""), True),
             (["Posaune 1", "Posaune 2"], ("Posaune", "1+2", ""), True),
             (["Trompete I in B", "Trompete in B"], ("Trompete", "1", "Bb"), False),
+            (["L FLUGELHORN in Bb"], ("Flügelhorn", "1", "Bb"), True),
+            (["9 /4 HORN"], ("Horn", "4+9", ""), True),
         ):
             with self.subTest(lines=lines):
                 self.assertEqual(read_label(lines, "Deutsch", DEFAULT_MAPPING), (label, doubtful))
