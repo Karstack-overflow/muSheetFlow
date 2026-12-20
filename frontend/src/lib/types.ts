@@ -56,6 +56,8 @@ export type VoiceGroup = {
   instrument: string
   voice: string
   key: string
+  // Clef read from the first staff ("Violinschlüssel", "Bassschlüssel"), empty when unclear.
+  clef?: string
   pages: number[]
   raw_ocr: string[]
   thumbnails: string[]

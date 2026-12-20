@@ -3,7 +3,7 @@ import io
 import os
 import re
 import unicodedata
-from collections import Counter
+from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 
@@ -13,6 +13,7 @@ import numpy as np
 import pytesseract
 from PIL import Image
 
+from core.clefs import CLEF_NAMES, detect_clef
 from core.mapping import load_mapping
 from core.part_labels import SCORE_NAMES, edit_distance, find_labels, fold, read_label, vocabulary
 from core.processor import pdf_page_to_image
@@ -254,6 +255,7 @@ def _page_evidence(doc, target_language, mapping, want_thumbnail):
         for number, turn in _choose_orientations(readings).items():
             header = readings[number][turn][0]
             pages[number]["header"] = header or pages[number]["header"]
+            pages[number]["turn"] = (-1, 1, 0)[turn] if len(readings[number]) > 1 else 0
             footer_image = margins[number][turn][1]
             # Read the footer only when the heading has no label: usually one OCR run per page.
             if footer_image is not None and _header_identity(header, target_language, mapping)[0] == "unknown":
@@ -507,6 +509,7 @@ def analyze_pdf_voices(
                     "instrument": instrument,
                     "voice": voice,
                     "key": key,
+                    "clef": "",
                     "pages": [],
                     "raw_ocr": [],
                     "thumbnails": [],
@@ -528,13 +531,23 @@ def analyze_pdf_voices(
             previous_total = total or (previous_total if continuation else None)
             previous_size = page["size"]
 
+        clef_names = CLEF_NAMES.get(target_language, CLEF_NAMES["English"])
+        for group in groups:
+            if group["kind"] == "part":
+                first = group["pages"][0]
+                clef = detect_clef(doc[first], pages[first].get("turn", 0))
+                group["clef"] = clef_names[clef] if clef else ""
         copies, candidates = _copies(doc, groups)
+        for index, copy in copies.items():
+            # Copies of one print share its clef, even where a scan hides it.
+            groups[index]["clef"] = groups[copy["of"]]["clef"] or groups[index]["clef"]
         # The same label on different prints is a misread part number or a version that
-        # differs in what OCR cannot see, such as the clef. Copies of one print are fine.
-        prints = Counter(
-            _label(group) for index, group in enumerate(groups)
-            if group["kind"] == "part" and index not in copies or copies.get(index, {}).get("number") == 1
-        )
+        # differs in what OCR cannot see. Copies of one print are fine, and so are versions
+        # whose clefs were all read and all differ.
+        prints = defaultdict(list)
+        for index, group in enumerate(groups):
+            if group["kind"] == "part" and copies.get(index, {}).get("number", 1) == 1:
+                prints[_label(group)].append(group["clef"])
         for index, group in enumerate(groups):
             copy = copies.get(index)
             if copy and copy["number"] > 1:
@@ -542,7 +555,8 @@ def analyze_pdf_voices(
                 # would flag it; the pages are the same as those of its first copy.
                 group["needs_review"] = groups[copy["of"]]["needs_review"]
         for index, group in enumerate(groups):
-            if group["kind"] == "part" and prints[_label(group)] > 1:
+            clefs = prints[_label(group)] if group["kind"] == "part" else []
+            if len(clefs) > 1 and not (all(clefs) and len(set(clefs)) == len(clefs)):
                 group["needs_review"] = True
             group["copy"] = copies.get(index)
 

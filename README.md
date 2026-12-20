@@ -217,6 +217,13 @@ pencil marks included, while parts that differ only in their clef do not. The
 split dialog shows such groups as *copy 1 of 3*, exports only the first copy by
 default and offers to export all of them.
 
+The clef of each part is read from the start of its first staff: a treble clef
+reaches well above and below the staff, a bass clef sits in its upper half. The
+split dialog fills the clef field with it (*Violinschlüssel* or *Bassschlüssel*),
+and leaves it empty for percussion, unusual clefs or pages without a clear staff.
+Treble and bass clef versions of one part, such as *Posaune 1* in both, are then
+no longer flagged as the same label occurring twice.
+
 The recognized instruments come from the instrument mapping. A saved
 `instrument_mapping.json` replaces the built-in defaults completely, so terms
 added to the defaults later, such as *Keyboard*, *Lead Sheet*, *Altsax*, *Bassposaune*, *Sopransaxophon* or

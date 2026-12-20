@@ -54,7 +54,7 @@ function toLocalGroups(groups: VoiceGroup[]): LocalGroup[] {
       instrument: g.instrument === "Unknown_Instrument" ? "" : g.instrument,
       voice: g.voice,
       key: g.key,
-      clef: "",
+      clef: g.clef ?? "",
     },
     kind: g.kind,
     review: g.needs_review,
