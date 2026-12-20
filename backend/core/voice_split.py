@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 
 import cv2
-import fitz
+import pymupdf as fitz
 import numpy as np
 import pytesseract
 from PIL import Image
@@ -18,7 +18,7 @@ from core.mapping import load_mapping
 from core.part_labels import SCORE_NAMES, edit_distance, find_labels, fold, read_label, vocabulary
 from core.processor import pdf_page_to_image
 from core.score_metadata import read_score_metadata, write_score_metadata
-from core.voice_assignments import save_confirmed_assignment
+from core.voice_assignments import file_digest, save_confirmed_assignment
 
 
 def _format_group_name(instrument: str, voice: str, key: str) -> str:
@@ -640,6 +640,7 @@ def split_pdf_by_groups(
     output_dir: str,
     base_filename: str,
     *,
+    source_revision: str | None = None,
     reserved_filenames: set[str] | None = None,
 ) -> list[str]:
     """
@@ -651,6 +652,7 @@ def split_pdf_by_groups(
     """
     stem, _ = os.path.splitext(base_filename)
     created: list[str] = []
+    source_revision = source_revision or file_digest(pdf_path)
     reserved = reserved_filenames or set()
     src = fitz.open(pdf_path)
     try:
@@ -675,7 +677,7 @@ def split_pdf_by_groups(
                 out.save(os.path.join(output_dir, target))
                 save_confirmed_assignment(
                     output_dir, target, g.get("assignment"),
-                    source=os.path.basename(pdf_path), pages=list(pages),
+                    source=os.path.basename(pdf_path), pages=list(pages), source_revision=source_revision,
                 )
                 created.append(target)
             finally:

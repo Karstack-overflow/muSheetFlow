@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-import fitz
+import pymupdf as fitz
 
 from core.mapping import DEFAULT_MAPPING
 from core.part_labels import part_label

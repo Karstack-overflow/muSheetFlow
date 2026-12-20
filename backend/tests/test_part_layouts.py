@@ -11,7 +11,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-import fitz
+import pymupdf as fitz
 
 from core.voice_split import analyze_pdf_voices
 

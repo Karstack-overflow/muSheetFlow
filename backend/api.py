@@ -1,25 +1,36 @@
-import PIL.Image
-
-PIL.Image.MAX_IMAGE_PIXELS = None
-from fastapi import FastAPI, File, UploadFile, Form, Body, HTTPException
-from pathlib import Path
-from core.export_package import PackageRequest, build_export_plan, metadata_defaults, write_export_zip
-from core.project_files import pdf_filename, save_uploaded_pdf, split_source_marker
-from core.voice_assignments import ConfirmedAssignment, delete_confirmed_assignment, file_digest
-from fastapi.staticfiles import StaticFiles
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
-from typing import List, Optional
+import asyncio
+import io
+import json
 import os
 import shutil
-import uvicorn
-import io
-from pydantic import BaseModel, field_validator
+import uuid
 from datetime import datetime
+from pathlib import Path
+from typing import Any, List, Optional
+from urllib.parse import quote
 
-# Wir importieren hier die existierende Logik für das Overlay
-from core.processor import generate_overlay
-from api_jobs import jobs_db, OUTPUT_DIR, background_export_task, load_jobs, save_job_meta, write_job_json
+import pymupdf as fitz
+import uvicorn
+from fastapi import BackgroundTasks, Body, Depends, FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, field_validator
+
+from api_jobs import ExportJobRequest, background_export_task, jobs_db, load_jobs, save_job_meta, write_job_json
+from core.export_package import PackageRequest, build_export_plan, metadata_defaults, write_export_zip
+from core.export_settings import ExportSettings, load_export_settings, save_export_settings
+from core.mapping import load_mapping, save_mapping, standardize_name
+from core.processor import (
+    deskew_image,
+    extract_instrument_name_ocr,
+    generate_overlay,
+    is_landscape_pil,
+    pdf_page_to_image,
+    split_image_vertically,
+)
+from core.project_files import pdf_filename, save_uploaded_pdf, split_source_marker
+from core.voice_assignments import ConfirmedAssignment, delete_confirmed_assignment, file_digest
+from core.voice_drafts import VoiceReviewDraft, load_voice_draft, voice_draft_path
 
 DATA_DIR = os.getenv("DATA_DIR", "../data")
 OUTPUT_DIR = os.path.join(DATA_DIR, "exports")
@@ -27,14 +38,25 @@ UPLOAD_DIR = os.path.join(DATA_DIR, "uploads")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
-# Monkey patch load
-import json, os
-
 
 load_jobs(recover_interrupted=True)
 
 
-app = FastAPI(title="muSheetFlow API")
+def validate_project_name(name: str) -> str:
+    if not name.strip() or name in (".", "..") or any(c in name for c in "/\\\x00"):
+        raise ValueError("A single project folder name is required")
+    return name
+
+
+async def check_project_path(request: Request):
+    if "project_name" in request.path_params:
+        try:
+            validate_project_name(request.path_params["project_name"])
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+
+app = FastAPI(title="muSheetFlow API", dependencies=[Depends(check_project_path)])
 app.mount("/exports", StaticFiles(directory=OUTPUT_DIR), name="exports")
 
 class ProjectCreate(BaseModel):
@@ -43,10 +65,7 @@ class ProjectCreate(BaseModel):
     @field_validator("name")
     @classmethod
     def strip_name(cls, v: str) -> str:
-        v = v.strip()
-        if not v:
-            raise ValueError("Project name must not be empty")
-        return v
+        return validate_project_name(v.strip())
 
 
 class ProjectSettings(BaseModel):
@@ -160,25 +179,6 @@ class SplitVoicesRequest(BaseModel):
     delete_original: bool = False  # Accepted for compatibility with existing clients.
 
 
-class VoiceReviewDraft(BaseModel):
-    source_revision: str
-    page_count: int
-    groups: list[dict]
-    separate_sets: list[int]
-
-
-def _voice_draft_path(pdf_path):
-    return pdf_path.parent / ".voice-drafts" / f"{pdf_path.name}.json"
-
-
-def _load_voice_draft(pdf_path, revision):
-    try:
-        draft = VoiceReviewDraft.model_validate_json(_voice_draft_path(pdf_path).read_text(encoding="utf-8"))
-        return draft.model_dump() if draft.source_revision == revision else None
-    except (OSError, ValueError):
-        return None
-
-
 @app.put("/projects/{project_name}/files/{filename}/voice-draft")
 async def save_voice_draft(project_name: str, filename: str, draft: VoiceReviewDraft):
     pdf_path = Path(UPLOAD_DIR) / project_name / filename
@@ -186,7 +186,7 @@ async def save_voice_draft(project_name: str, filename: str, draft: VoiceReviewD
         raise HTTPException(404, "PDF not found")
     if draft.source_revision != file_digest(pdf_path):
         raise HTTPException(409, "The PDF changed. Reopen the voice review.")
-    write_job_json(_voice_draft_path(pdf_path), draft.model_dump())
+    write_job_json(voice_draft_path(pdf_path), draft.model_dump(exclude_unset=True, by_alias=True))
     return {"status": "success"}
 
 
@@ -206,7 +206,7 @@ def analyze_voices(  # Sync, so the slow analysis runs in the thread pool, not t
     try:
         revision = file_digest(pdf_path)
         if resume_draft:
-            draft = _load_voice_draft(pdf_path, revision)
+            draft = load_voice_draft(pdf_path, revision)
             if draft is not None:
                 return {"draft": draft}
         result = analyze_pdf_voices(str(pdf_path), target_language=target_language)
@@ -234,14 +234,15 @@ async def split_voices(
         return Response(status_code=404)
 
     source = Path(pdf_path)
-    if req.source_revision is not None and req.source_revision != file_digest(source):
+    revision = file_digest(source)
+    if req.source_revision is not None and req.source_revision != revision:
         raise HTTPException(409, "The PDF changed. Reopen the voice review.")
 
     try:
         groups_payload = [g.model_dump() for g in req.groups]
-        created = replace_voice_split(project_path, filename, groups_payload)
+        created = replace_voice_split(project_path, filename, groups_payload, source_revision=revision)
         if created:
-            _voice_draft_path(source).unlink(missing_ok=True)
+            voice_draft_path(source).unlink(missing_ok=True)
         return {"status": "success", "created_files": created}
     except BlockingIOError:
         return Response(status_code=409, content="Wait for the current export or split before replacing the voices.")
@@ -257,15 +258,16 @@ async def delete_files(project_name: str, files: List[str] = Body(...)):
     if not os.path.exists(project_path):
         return {"error": "Project not found"}
 
+    if not all(pdf_filename(file) for file in files):
+        raise HTTPException(400, "Only project PDF filenames can be deleted")
     deleted_files = []
     for file in files:
         file_path = os.path.join(project_path, file)
         if os.path.exists(file_path):
             os.remove(file_path)
-            if pdf_filename(file):
-                split_source_marker(project_path, file).unlink(missing_ok=True)
-                delete_confirmed_assignment(project_path, file)
-                _voice_draft_path(Path(file_path)).unlink(missing_ok=True)
+            split_source_marker(project_path, file).unlink(missing_ok=True)
+            delete_confirmed_assignment(project_path, file)
+            voice_draft_path(Path(file_path)).unlink(missing_ok=True)
             deleted_files.append(file)
 
     return {"status": "success", "deleted_files": deleted_files}
@@ -302,7 +304,7 @@ async def get_overlay(
         overlay_img = overlay_img.convert("RGB")
     overlay_img.save(img_byte_arr, format="JPEG", quality=80)
 
-    return Response(content=img_byte_arr.getvalue(), media_type="image/jpeg")
+    return Response(content=img_byte_arr.getvalue(), media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
 
 class CropConfig(BaseModel):
@@ -318,17 +320,6 @@ class BatchPreviewRequest(BaseModel):
     do_split: bool = False
     crop: CropConfig
     target_language: str = "English"
-
-
-# We need fitz and some processor functions, so import them
-import fitz
-from core.processor import (
-    pdf_page_to_image,
-    deskew_image,
-    split_image_vertically,
-    is_landscape_pil,
-    extract_instrument_name_ocr,
-)
 
 
 @app.post("/projects/{project_name}/batch_preview")
@@ -389,11 +380,6 @@ async def batch_preview(project_name: str, req: BatchPreviewRequest):
 
 
 # --- JOBS API ---
-from fastapi import BackgroundTasks
-from fastapi.responses import FileResponse
-from api_jobs import ExportJobRequest, background_export_task, jobs_db, OUTPUT_DIR
-import uuid
-
 
 @app.post("/projects/{project_name}/export")
 async def start_export(
@@ -413,10 +399,6 @@ async def start_export(
     return {"job_id": job_id}
 
 
-from fastapi import Request
-from fastapi.responses import StreamingResponse
-import asyncio
-
 
 @app.get("/jobs/stream")
 async def jobs_stream(request: Request):
@@ -427,8 +409,6 @@ async def jobs_stream(request: Request):
             try:
                 # convert dict values to list
                 jobs_list = list(jobs_db.values())
-                import json
-
                 yield f"data: {json.dumps(jobs_list)}\n\n"
             except Exception:
                 pass
@@ -471,15 +451,14 @@ async def download_job(job_id: str):
 
 @app.get("/jobs/{job_id}/download_single")
 async def download_single_job_file(job_id: str, temp_file: str, instrument: str):
-    from urllib.parse import quote
-    from core.mapping import standardize_name
-    
     if job_id not in jobs_db:
         return Response(status_code=404)
 
     job_dir = os.path.join(OUTPUT_DIR, job_id)
     project_name = jobs_db[job_id]["project"]
 
+    if not pdf_filename(temp_file):
+        raise HTTPException(400, "A PDF filename is required")
     src_pdf = os.path.join(job_dir, temp_file)
     if not os.path.exists(src_pdf):
         return Response(status_code=404)
@@ -513,8 +492,6 @@ async def download_single_job_file(job_id: str, temp_file: str, instrument: str)
 
 
 # -- EXPORT SETTINGS API --
-from core.export_settings import ExportSettings, load_export_settings, save_export_settings
-
 
 @app.get("/export-settings")
 async def get_export_settings():
@@ -529,9 +506,6 @@ async def update_export_settings(settings: ExportSettings):
 
 
 # -- MAPPING API --
-from core.mapping import load_mapping, save_mapping
-from typing import Any
-
 
 @app.get("/mapping")
 async def get_mapping():
@@ -545,8 +519,6 @@ async def update_mapping(mapping: list[Any]):
 
 
 # -- CROP PREVIEW API --
-import io
-
 
 @app.get("/projects/{project_name}/preview_crop")
 async def preview_crop(
@@ -559,6 +531,8 @@ async def preview_crop(
     cw: float = 0,
     ch: float = 0,
 ):
+    if not pdf_filename(filename):
+        raise HTTPException(400, "A PDF filename is required")
     project_path = os.path.join(UPLOAD_DIR, project_name)
     pdf_path = os.path.join(project_path, filename)
     if not os.path.exists(pdf_path):
@@ -603,7 +577,6 @@ async def preview_crop(
 
 @app.delete("/projects/{project_name}")
 async def delete_project(project_name: str):
-    import shutil
 
     project_path = os.path.join(UPLOAD_DIR, project_name)
     if not os.path.isdir(project_path) and os.path.isdir(UPLOAD_DIR):
@@ -633,17 +606,10 @@ async def list_projects():
     return projects
 
 
-if __name__ == "__main__":
-    uvicorn.run("api:app", host="0.0.0.0", port=8000, reload=True)
-
-
 @app.post("/jobs/{job_id}/language")
 async def update_job_language(job_id: str, payload: dict = Body(...)):
     # payload: {"language": "English"}
     lang = payload.get("language", "Deutsch")
-    from api_jobs import OUTPUT_DIR, jobs_db
-    import os, json
-
     if job_id not in jobs_db:
         return Response(status_code=404)
 
@@ -656,7 +622,6 @@ async def update_job_language(job_id: str, payload: dict = Body(...)):
         with open(res_path, "r") as mf:
             try:
                 results = json.load(mf)
-                from core.mapping import standardize_name
 
                 # Only remap OCR suggestions. Confirmed assignments stay as confirmed.
                 for r in results:
@@ -674,9 +639,6 @@ async def update_job_language(job_id: str, payload: dict = Body(...)):
 
 @app.post("/jobs/{job_id}/results")
 async def save_job_results(job_id: str, payload: list = Body(...)):
-    from api_jobs import OUTPUT_DIR, jobs_db
-    import os, json
-
     if job_id not in jobs_db:
         return Response(status_code=404)
     res_path = os.path.join(OUTPUT_DIR, job_id, "results.json")
@@ -686,9 +648,6 @@ async def save_job_results(job_id: str, payload: list = Body(...)):
 
 @app.get("/jobs/{job_id}/results")
 async def get_job_results(job_id: str):
-    from api_jobs import OUTPUT_DIR, jobs_db
-    import os, json
-
     if job_id not in jobs_db:
         return Response(status_code=404)
 
@@ -760,19 +719,21 @@ async def finalize_job(job_id: str, request: PackageRequest):
 
 @app.delete("/jobs/{job_id}")
 async def delete_job(job_id: str):
-    if job_id in jobs_db:
-        del jobs_db[job_id]
+    job = jobs_db.get(job_id)
+    if job is None:
+        raise HTTPException(404, "Job not found")
+    if job["status"] in {"processing", "pending"}:
+        raise HTTPException(409, "Wait for the job to finish before deleting it")
 
-    job_dir = os.path.join(OUTPUT_DIR, job_id)
-    if os.path.exists(job_dir):
+    job_dir = Path(OUTPUT_DIR) / job_id
+    if job_dir.is_dir():
         shutil.rmtree(job_dir)
-
-    # try to delete zip
-    for f in os.listdir(OUTPUT_DIR):
-        if f == f"export-{job_id}.zip" or f.endswith(f"{job_id[:8]}.zip"):
-            try:
-                os.remove(os.path.join(OUTPUT_DIR, f))
-            except:
-                pass
-
+    result = job.get("result_file") or f"export-{job_id}.zip"
+    if Path(result).name == result and result.endswith(".zip"):
+        (Path(OUTPUT_DIR) / result).unlink(missing_ok=True)
+    del jobs_db[job_id]
     return {"status": "success"}
+
+
+if __name__ == "__main__":
+    uvicorn.run("api:app", host="0.0.0.0", port=8000, reload=True)

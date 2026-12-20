@@ -47,7 +47,7 @@ def file_digest(path):
     return digest.hexdigest()
 
 
-def save_confirmed_assignment(project_path, filename, assignment, source=None, pages=None):
+def save_confirmed_assignment(project_path, filename, assignment, source=None, pages=None, *, source_revision=None):
     fields = normalize_assignment(assignment)
     target = voice_assignment_path(project_path, filename)
     record = {
@@ -55,6 +55,7 @@ def save_confirmed_assignment(project_path, filename, assignment, source=None, p
         "assignment": fields,
         "sha256": file_digest(Path(project_path) / filename),
         "source": source,
+        "source_revision": source_revision,
         "pages": pages,
     }
     target.parent.mkdir(exist_ok=True)

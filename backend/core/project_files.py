@@ -6,7 +6,7 @@ from pathlib import Path
 import shutil
 from tempfile import NamedTemporaryFile
 
-import fitz
+import pymupdf as fitz
 
 
 def pdf_filename(filename):

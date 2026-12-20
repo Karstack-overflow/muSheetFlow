@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-import fitz
+import pymupdf as fitz
 
 from core.voice_split import _ocr_upright, analyze_pdf_voices
 

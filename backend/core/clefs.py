@@ -6,7 +6,7 @@ clef reaches well above and below its staff, a bass clef starts at the top line 
 stays within the upper part of the staff.
 """
 import cv2
-import fitz
+import pymupdf as fitz
 import numpy as np
 
 CLEF_NAMES = {

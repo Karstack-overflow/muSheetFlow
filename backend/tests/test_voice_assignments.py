@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
-import fitz
+import pymupdf as fitz
 from fastapi.testclient import TestClient
 
 import api
@@ -195,6 +195,57 @@ class ConfirmedAssignmentFlowTests(unittest.TestCase):
         self.assertTrue(any(name.endswith("Klarinette 2.pdf") for name in names))
         self.assertFalse(any(name.endswith("Klarinette 1.pdf") for name in names))
 
+    def test_different_source_with_same_name_preserves_previous_parts(self):
+        self.upload("set.pdf", ["Horn"])
+        split = "/projects/Serenade/files/set.pdf/split-voices"
+        payload = {"groups": [{"name": "Part", "pages": [0]}]}
+        self.assertEqual(self.client.post(split, json=payload).status_code, 200)
+        previous = self.project / "set_Part.pdf"
+        contents = previous.read_bytes()
+        make_score(self.project / "set.pdf", ["Tuba"])
+        self.assertEqual(self.client.post(split, json=payload).json()["created_files"], ["set_Part (2).pdf"])
+        self.assertEqual(previous.read_bytes(), contents)
+
+    def test_nested_split_cannot_silently_orphan_parts(self):
+        self.upload("set.pdf", ["Horn"])
+        payload = {"groups": [{"name": "Part", "pages": [0]}]}
+        path = "/projects/Serenade/files/{}/split-voices"
+        for filename in ("set.pdf", "set_Part.pdf"):
+            self.assertEqual(self.client.post(path.format(filename), json=payload).status_code, 200)
+        self.assertEqual(self.client.post(path.format("set.pdf"), json=payload).status_code, 400)
+        self.assertTrue((self.project / "set_Part_Part.pdf").exists())
+
+    def test_file_deletion_validates_entire_selection_before_removing_any_pdf(self):
+        self.upload("set.pdf", ["Horn"])
+        response = self.client.request("DELETE", "/projects/Serenade/files", json=["set.pdf", ".voice-split.lock"])
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue((self.project / "set.pdf").exists())
+        self.assertEqual(self.client.post("/projects/", json={"name": "one/two"}).status_code, 422)
+
+    def test_job_deletion_only_removes_its_own_zip(self):
+        self.upload("set.pdf", ["Horn"])
+        job_id, results = self.run_job()
+        self.finalize(job_id, results)
+        unrelated = self.exports / f"other-{job_id[:8]}.zip"
+        unrelated.touch()
+        self.assertEqual(self.client.delete(f"/jobs/{job_id}").status_code, 200)
+        self.assertTrue(unrelated.exists())
+        self.assertFalse((self.exports / f"export-{job_id}.zip").exists())
+        self.assertFalse((self.exports / job_id).exists())
+        self.assertEqual(self.client.delete(f"/jobs/{job_id}").status_code, 404)
+
+    def test_invalid_draft_cannot_break_review(self):
+        self.upload("set.pdf", ["Horn"])
+        path = "/projects/Serenade/files/set.pdf"
+        with patch("core.voice_split.analyze_pdf_voices", return_value={"groups": [], "page_count": 1}):
+            fresh = self.client.post(path + "/analyze-voices").json()
+            draft = {**fresh, "groups": [{"name": "Incomplete"}], "separate_sets": []}
+            self.assertEqual(self.client.put(path + "/voice-draft", json=draft).status_code, 422)
+            target = self.project / ".voice-drafts" / "set.pdf.json"
+            target.parent.mkdir()
+            target.write_text(json.dumps(draft))
+            self.assertEqual(self.client.post(path + "/analyze-voices?resume_draft=true").json(), fresh)
+
     def test_failed_publish_restores_previous_pdf_and_sidecar(self):
         self.upload("set.pdf", ["Horn"])
         split = "/projects/Serenade/files/set.pdf/split-voices"
@@ -226,8 +277,11 @@ class ConfirmedAssignmentFlowTests(unittest.TestCase):
         with patch("core.voice_split.analyze_pdf_voices", return_value=analyzed) as analyze:
             fresh = self.client.post(path + "/analyze-voices?resume_draft=true").json()
             draft = {"source_revision": fresh["source_revision"], "page_count": 1,
-                     "groups": [{"name": "Horn 2", "pages": [{"page": 0}], "reviewed": True}],
+                     "groups": [{"name": "Horn 2", "pages": [{"page": 0}], "reviewed": True,
+                                 "assignment": {"instrument": "Horn", "voice": "2", "key": "", "clef": ""}}],
                      "separate_sets": []}
+            duplicate = {**draft, "page_count": 2, "groups": draft["groups"] * 2}
+            self.assertEqual(self.client.put(path + "/voice-draft", json=duplicate).status_code, 422)
             saved = self.client.put(path + "/voice-draft", json=draft)
             self.assertEqual(saved.status_code, 200, saved.text)
             self.assertEqual(self.client.post(path + "/analyze-voices?resume_draft=true").json(), {"draft": draft})

@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 import unicodedata
 from zipfile import ZIP_DEFLATED, ZipFile
 
-import fitz
+import pymupdf as fitz
 from pydantic import BaseModel, Field
 
 from core.project_files import pdf_filename
