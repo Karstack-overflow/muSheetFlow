@@ -64,6 +64,15 @@ class ScoreImportTests(TestCase):
             self.assertEqual(self.upload([("too-big.pdf", pdf())]).status_code, 400)
         self.assertEqual(self.upload([("info.txt", b"no score")]).status_code, 400)
 
+    def test_folder_only_uses_ocr_for_voice_but_never_overrides_conflicts(self):
+        self.upload([("Klarinetten/Part.pdf", pdf())])
+        path = self.project / "Part.pdf"
+        record = read_source(self.project, path.name)
+        part = suggest_part(path, record, "Deutsch", read_scan=lambda: "Clarinet 3 in Bb")
+        self.assertEqual((part["instrument"], part["voice"], part["key"]), ("Klarinette", "3", "Bb"))
+        conflict = suggest_part(path, record, "Deutsch", read_scan=lambda: "Flute 1")
+        self.assertEqual(conflict["assignment_source"], "conflict")
+
     def test_evidence_and_conflicts(self):
         self.upload([("Klarinetten/Serenade - Klarinette 2.pdf", pdf("Clarinet 2", "Clarinette Sib")),
                      ("Horn/Flöte 1.pdf", pdf("Horn 2"))])

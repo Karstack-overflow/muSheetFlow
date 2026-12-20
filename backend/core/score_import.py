@@ -1,9 +1,9 @@
 """Import pre-sorted parts without extracting archive paths into the project."""
-import zlib
 import json
 import os
 import re
 import stat
+import zlib
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED, ZIP_STORED
@@ -115,14 +115,14 @@ def import_files(project, uploads):
         return sorted(names)
 
 
-def suggest_part(pdf, source, language):
+def suggest_part(pdf, source, language, *, read_scan=None):
     """Combine compatible evidence only. Never infer a part number from a register index."""
     path = PurePosixPath(source["path"])
     with fitz.open(pdf) as doc:
         page = doc[0]
         header = page.get_text(clip=page.rect * fitz.Matrix(1, 0.22))
         evidence = [
-            ("metadata", doc.metadata.get("subject") or ""),
+            ("metadata", doc.metadata.get("subject") or doc.metadata.get("keywords") or ""),
             ("text", header),
             ("filename", re.split(r"\s+[-–—]\s+", path.stem.replace("_", " "))[-1]),
             ("folder", re.sub(r"^\d+[ ._-]+", "", path.parent.name)),
@@ -130,14 +130,24 @@ def suggest_part(pdf, source, language):
 
     mapping = load_mapping()
     found = []
-    for origin, text in evidence:
+
+    def add_label(origin, text):
         label = read_label(text.splitlines(), language, mapping)
         if label:
             fields, doubtful = label
             found.append({"origin": origin, "label": " ".join(filter(None, fields)),
                           "fields": fields, "doubtful": doubtful})
-    result = {"zip_path": source["path"], "archive": source["archive"],
-              "evidence": found, "label_text": evidence[2][1]}
+
+    for origin, text in evidence:
+        add_label(origin, text)
+    # A register folder alone cannot tell us which part is on a scanned page.
+    raw = ""
+    if read_scan and not any(item["origin"] in ("metadata", "text") or item["fields"][1] for item in found):
+        raw = read_scan()
+        add_label("ocr", raw)
+    result = {"zip_path": source["path"], "archive": source["archive"], "raw_ocr": raw,
+              "evidence": found, "label_text": evidence[2][1], "assignment_source": "ocr",
+              "instrument": "", "voice": "", "key": ""}
     if found:
         conflict = any(item["doubtful"] for item in found)
         for index, field in enumerate(("instrument", "voice", "key")):

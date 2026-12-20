@@ -84,7 +84,7 @@ def _process_single_file(filename, project_path, job_dir, req):
     A voice confirmed in the split dialog keeps its confirmed fields, including
     intentionally empty ones. OCR only suggests assignments for other PDFs.
     """
-    from core.processor import process_pdf_document_pct, extract_instrument_name_ocr
+    from core.processor import process_pdf_document_pct, extract_instrument_name_ocr, read_header_ocr
     import io
 
     source_path = os.path.join(project_path, filename)
@@ -116,9 +116,13 @@ def _process_single_file(filename, project_path, job_dir, req):
     confirmed = load_confirmed_assignment(project_path, filename)
 
     source = read_source(project_path, filename) if confirmed is None else None
-    suggestion = suggest_part(source_path, source, req.target_language) if source else {}
+    if source:
+        suggestion = suggest_part(
+            source_path, source, req.target_language,
+            read_scan=(lambda: read_header_ocr(first_page_cropped)) if first_page_cropped is not None else None,
+        )
     if first_page_cropped is not None:
-        if confirmed is None and not suggestion.get("evidence"):
+        if confirmed is None and not source:
             mapped_info, raw_text = extract_instrument_name_ocr(
                 first_page_cropped, target_language=req.target_language
             )
