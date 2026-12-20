@@ -49,7 +49,7 @@ class VoiceAnalysisTests(unittest.TestCase):
                 pixmap = pdf[10].get_pixmap(dpi=60)
                 page.insert_image(page.rect, pixmap=pixmap)
                 pdf.save(path)
-            with patch("core.voice_split._ocr_margin", return_value="Trompette 3 en Sib") as ocr:
+            with patch("core.voice_split._ocr_margin", return_value=("Trompette 3 en Sib",) * 2) as ocr:
                 result = analyze_pdf_voices(str(path), "English", include_thumbnails=False)
                 ocr.assert_called_once()
 

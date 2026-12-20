@@ -215,7 +215,9 @@ Pages join the previous part or conductor score as follows:
 - Without such title words, a page joins only if it has no page number and
   nothing in its header area except short OCR fragments or common performance
   directions such as *a tempo*, *rit.* or *Più mosso*, or if its footer repeats
-  the label of the part.
+  the label of the part. On scans this decision only counts words that Tesseract
+  read with confidence, so notes, slurs and handwritten marks that OCR turns into
+  stray letters do not split a part. Footers of scans are read the same way.
 
 In every case the page must not be blank, must have the format and orientation
 of the previous page within 6 % (phone scans of one set differ slightly in size),

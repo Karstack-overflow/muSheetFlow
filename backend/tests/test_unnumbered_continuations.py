@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import fitz
 
-from core.voice_split import analyze_pdf_voices
+from core.voice_split import _ocr_upright, analyze_pdf_voices
 
 A4 = fitz.paper_rect("a4")
 
@@ -46,7 +46,7 @@ def analyze(rows, ocr=""):
     with TemporaryDirectory() as directory:
         path = Path(directory) / "set.pdf"
         make_pdf(path, rows)
-        with patch("core.voice_split._ocr_margin", return_value=ocr):
+        with patch("core.voice_split._ocr_margin", return_value=(ocr, ocr)):
             return analyze_pdf_voices(str(path), "English", include_thumbnails=False)
 
 
@@ -73,6 +73,28 @@ class UnnumberedContinuationTests(unittest.TestCase):
                 self.assertEqual([g["pages"] for g in result["groups"]], [[0, 1]])
         result = analyze([("Horn 1 in F", "staves"), ("Allegro moderato", "staves")])
         self.assertEqual([g["pages"] for g in result["groups"]], [[0, 1]])
+        result = analyze([("Horn 1 in F", "staves"), (None, "scan")], ocr="Allegretto brilliante")
+        self.assertEqual([g["pages"] for g in result["groups"]], [[0, 1]])
+
+    def test_ocr_leaves_out_notation_read_as_words(self):
+        # Tesseract output for a margin: a label whose key it is unsure of, notation read
+        # as letters (including something like an instrument), and a tempo marking.
+        words = [
+            ("Klarinette", 95, 1), ("1", 70, 1), ("B", 40, 1),
+            ("SY", 26, 2), ("CORNE", 37, 2), ("ARR", 13, 2),
+            ("meme", 35, 3), ("Pl", 88, 3),
+            ("Allegretto", 92, 4),
+        ]
+        data = {
+            "text": [word for word, _, _ in words], "conf": [str(conf) for _, conf, _ in words],
+            "block_num": [1] * len(words), "par_num": [1] * len(words),
+            "line_num": [line for _, _, line in words],
+        }
+        with patch("core.voice_split.pytesseract.image_to_data", return_value=data):
+            text, confident, score = _ocr_upright(None)
+        self.assertEqual(text, "Klarinette 1 B\nSY CORNE ARR\nmeme Pl\nAllegretto")
+        self.assertEqual(confident, "Klarinette 1 B\nPl\nAllegretto")
+        self.assertEqual(score, len("Klarinette") + len("Allegretto"))
 
     def test_scanned_title_or_name_without_instrument_needs_review(self):
         for ocr in ("Serenade am See", "Andreas Muster"):
