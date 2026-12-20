@@ -156,6 +156,8 @@
     "unconfirmed": "Ohne Instrument keine bestätigte Zuordnung – der Exportjob schlägt sie per OCR vor."
   },
   "review": {
+    "include": "Ins ZIP aufnehmen",
+    "excluded": "Ausgeschlossen",
     "remember": "Schreibweise merken",
     "termHelp": "Nur den Instrumentennamen eintragen. Die Regel gilt für künftige Analysen aller Projekte und kann in der Instrumentenzuordnung geändert werden.",
     "term": "Neue Schreibweise",

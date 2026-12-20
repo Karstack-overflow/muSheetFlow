@@ -317,8 +317,8 @@ export default function SplitByVoicesDialog({
           <div className="flex flex-wrap gap-4 text-sm">
             {t("review.summary", { pages: pageCount, parts, duplicates })}
             <Label className="flex gap-2">
-            <Checkbox checked={onlyOpen} onCheckedChange={(checked) => setOnlyOpen(checked === true)} />
-            {t("voiceSplit.onlyOpen", { count: openGroups })}
+              <Checkbox checked={onlyOpen} onCheckedChange={(checked) => setOnlyOpen(checked === true)} />
+              {t("voiceSplit.onlyOpen", { count: openGroups })}
             </Label>
           </div>
         )}

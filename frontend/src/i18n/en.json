@@ -156,6 +156,8 @@
     "unconfirmed": "No instrument, so nothing is confirmed – the export job will suggest one by OCR."
   },
   "review": {
+    "include": "Include in ZIP",
+    "excluded": "Excluded",
     "remember": "Remember spelling",
     "termHelp": "Enter only the instrument name. This applies to future analyses of all projects. Edit it in the instrument mapping.",
     "term": "New spelling",

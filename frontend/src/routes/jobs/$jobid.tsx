@@ -91,7 +91,7 @@ function hasInstrument(result: JobResult) {
 }
 
 function needsReview(result: JobResult) {
-  return !hasInstrument(result) || !(result.reviewed ?? result.assignment_source === "confirmed");
+  return !result.excluded && (!hasInstrument(result) || !(result.reviewed ?? result.assignment_source === "confirmed"));
 }
 
 function JobEditor({ jobid }: { jobid: string }) {
@@ -264,6 +264,7 @@ function JobEditor({ jobid }: { jobid: string }) {
           <ScoreExportDialog
             jobId={jobid}
             results={results}
+            onInclude={(index, include) => updatePart(index, { excluded: !include })}
             onComplete={() => {
               queryClient.invalidateQueries({ queryKey: ["jobs"], refetchType: "all" });
               toast.success(t("jobDetail.finalized"));
@@ -322,7 +323,7 @@ function JobEditor({ jobid }: { jobid: string }) {
                 </CardTitle>
                 {r.zip_path && <p className="break-all text-xs">{r.archive} / {r.zip_path}</p>}
                 <p className={needsReview(r) ? "text-sm text-amber-700" : "text-sm text-muted-foreground"}>
-                  {needsReview(r) ? t("review.check") : t("review.checked")}
+                  {r.excluded ? t("review.excluded") : needsReview(r) ? t("review.check") : t("review.checked")}
                   {" · "}{t(`review.origin.${r.assignment_source || "ocr"}`)}
                 </p>
                 {r.evidence?.map(({ origin, label }) => (
@@ -349,7 +350,12 @@ function JobEditor({ jobid }: { jobid: string }) {
                   <RememberTerm language={jobDetails.target_language} instrument={r.instrument}
                     hint={r.raw_ocr || r.label_text || ""} />
                 )}
-                <Button variant="outline" size="sm" disabled={!hasInstrument(r)}
+                <Label className="flex gap-2">
+                  <Checkbox checked={!r.excluded}
+                    onCheckedChange={(checked) => updatePart(idx, { excluded: checked !== true })} />
+                  {t("review.include")}
+                </Label>
+                <Button variant="outline" size="sm" disabled={!hasInstrument(r) || r.excluded}
                   onClick={() => updatePart(idx, { reviewed: needsReview(r) })}>
                   {t(needsReview(r) ? "voiceSplit.markReviewed" : "voiceSplit.reopenReview")}
                 </Button>

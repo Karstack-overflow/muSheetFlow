@@ -31,6 +31,7 @@ export interface JobResult {
   label_text?: string
   evidence?: { origin: string; label: string }[]
   duplicate_of?: string
+  excluded?: boolean
 }
 
 export type VoiceAssignment = {
