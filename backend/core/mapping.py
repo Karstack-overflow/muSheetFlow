@@ -97,25 +97,61 @@ DEFAULT_MAPPING = [
     {"Term": "xylophon, xylophone", "English": "Xylophone", "Deutsch": "Xylophon"},
 ]
 
-def load_mapping():
-    if os.path.exists(MAPPING_FILE):
-        try:
-            with open(MAPPING_FILE, "r", encoding="utf-8") as f:
-                mapping = json.load(f)
-                mapping.sort(key=lambda x: x.get("Term", "").lower())
-                return mapping
-        except Exception:
-            pass
+# The saved mapping holds only what differs from the built-in list: own and changed
+# entries, and the built-in instruments that were deleted. Entries are told apart by
+# their English name, so an instrument the defaults gain later, or a term added to an
+# unchanged default, reaches saved mappings too.
+_FIELDS = ("Term", "English", "Deutsch")
 
-    mapping = DEFAULT_MAPPING.copy()
-    mapping.sort(key=lambda x: x.get("Term", "").lower())
-    return mapping
+
+def _entry(entry):
+    return {field: str(entry.get(field, "") or "").strip() for field in _FIELDS}
+
+
+def _name(entry):
+    return (entry["English"] or entry["Deutsch"] or entry["Term"]).lower()
+
+
+def _sorted(mapping):
+    return sorted(mapping, key=lambda x: x.get("Term", "").lower())
+
+
+def _read_saved():
+    """Return (own entries, names of deleted defaults) from the mapping file."""
+    if not os.path.exists(MAPPING_FILE):
+        return [], set()
+    try:
+        with open(MAPPING_FILE, "r", encoding="utf-8") as f:
+            saved = json.load(f)
+    except Exception:
+        return [], set()
+    if isinstance(saved, list):
+        # Before version 2 the file held the whole list, defaults included.
+        return [_entry(e) for e in saved if isinstance(e, dict)], set()
+    entries = [_entry(e) for e in saved.get("mapping", []) if isinstance(e, dict)]
+    return entries, {str(name).lower() for name in saved.get("removed_defaults", [])}
+
+
+def load_mapping():
+    own, removed = _read_saved()
+    names = {_name(entry) for entry in own}
+    defaults = [
+        _entry(entry) for entry in DEFAULT_MAPPING
+        if _name(_entry(entry)) not in names and _name(_entry(entry)) not in removed
+    ]
+    return _sorted(own + defaults)
 
 
 def save_mapping(mapping):
-    mapping.sort(key=lambda x: x.get("Term", "").lower())
+    rows = [_entry(entry) for entry in mapping if isinstance(entry, dict)]
+    rows = [entry for entry in rows if any(entry.values())]
+    defaults = {_name(_entry(entry)): _entry(entry) for entry in DEFAULT_MAPPING}
+    names = {_name(entry) for entry in rows}
+    own = [entry for entry in rows if defaults.get(_name(entry)) != entry]
+    removed = sorted(name for name in defaults if name not in names)
     with open(MAPPING_FILE, "w", encoding="utf-8") as f:
-        json.dump(mapping, f, indent=4, ensure_ascii=False)
+        json.dump({"version": 2, "mapping": _sorted(own), "removed_defaults": removed},
+                  f, indent=4, ensure_ascii=False)
 
 
 def standardize_name(filename, target_language="English"):
