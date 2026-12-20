@@ -104,6 +104,8 @@
     "draftSaved": "Prüfentwurf gespeichert.",
     "draftResumed": "Prüfentwurf fortgesetzt.",
     "draftError": "Der Prüfentwurf konnte nicht gespeichert werden. Öffne die Prüfung neu, wenn sich das PDF geändert hat.",
+    "showAllToMove": "Zum Verschieben von Seiten oder Entfernen einer Gruppe zuerst alle Gruppen anzeigen.",
+    "closeUnsaved": "Ohne Speichern schliessen",
     "onlyOpen": "Nur offene Fälle ({{count}})",
     "noOpen": "Keine offenen Fälle.",
     "markReviewed": "Als geprüft markieren",

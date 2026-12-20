@@ -15,7 +15,7 @@ import {
   Loader2,
   Save,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   jobDetailsQueryOptions,
   jobResultsQueryOptions,
@@ -88,6 +88,10 @@ export const Route = createFileRoute("/jobs/$jobid")({
 
 function RouteComponent() {
   const { jobid } = Route.useParams();
+  return <JobEditor key={jobid} jobid={jobid} />;
+}
+
+function JobEditor({ jobid }: { jobid: string }) {
   const { data: jobDetails, isLoading: isLoadingJobDetails } = useSuspenseQuery(
     jobDetailsQueryOptions(jobid),
   );
@@ -101,7 +105,8 @@ function RouteComponent() {
   const [topPlacement, setTopPlacement] = useState<number>(0);
   const [leftPlacement, setLeftPlacement] = useState<number>(0);
 
-  const [results, setResults] = useState(jobResults);
+  const [edits, setEdits] = useState<JobResult[] | null>(null);
+  const results = edits ?? jobResults;
   const mutateJobLanguage = useMutation(jobLanguageMutationOptions());
   const mutateJobResults = useMutation(jobResultsMutationOptions());
 
@@ -115,11 +120,10 @@ function RouteComponent() {
   );
 
   const [selectedResult, setSelectedResult] = useState<JobResult | null>(null);
-  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const { t } = useTranslation();
 
-  const changeLanguage = async (newLang: string) => {
-    mutateJobLanguage.mutate({ newLang, jobId: jobid });
+  const changeLanguage = (newLang: string) => {
+    mutateJobLanguage.mutate({ newLang, jobId: jobid }, { onSuccess: () => setEdits(null) });
   };
 
   const showLoader =
@@ -134,8 +138,8 @@ function RouteComponent() {
     field: "instrument" | "voice" | "key" | "clef",
     val: string,
   ) => {
-    setResults((prev) => {
-      const copy = [...prev];
+    setEdits((prev) => {
+      const copy = [...(prev ?? jobResults)];
       copy[index] = { ...copy[index], [field]: val };
       return copy;
     });
@@ -146,14 +150,6 @@ function RouteComponent() {
     const params = new URLSearchParams({ temp_file: result.temp_file, instrument });
     return `${API_BASE_URL}/jobs/${jobid}/download_single?${params}`;
   };
-
-  useEffect(() => {
-    setIsPreviewOpen(selectedResult !== null);
-  }, [selectedResult]);
-
-  useEffect(() => {
-    setResults(jobResults);
-  }, [jobResults]);
 
   return (
     <div className="flex flex-col gap-2 h-[calc(100vh-96px)]">
@@ -246,7 +242,7 @@ function RouteComponent() {
           <Button
             variant="outline"
             size="lg"
-            onClick={() => mutateJobResults.mutate({ jobId: jobid, results })}
+            onClick={() => mutateJobResults.mutate({ jobId: jobid, results }, { onSuccess: () => setEdits(null) })}
             disabled={mutateJobResults.isPending}
           >
             {mutateJobResults.isPending ? (
@@ -455,11 +451,8 @@ function RouteComponent() {
         </div>
       </ScrollArea>
       <Sheet
-        open={isPreviewOpen}
-        onOpenChange={() => {
-          setIsPreviewOpen(false);
-        }}
-        onOpenChangeComplete={(open) => {
+        open={selectedResult !== null}
+        onOpenChange={(open) => {
           if (!open) setSelectedResult(null);
         }}
       >

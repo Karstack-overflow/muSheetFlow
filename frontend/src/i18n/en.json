@@ -104,6 +104,8 @@
     "draftSaved": "Review draft saved.",
     "draftResumed": "Review draft resumed.",
     "draftError": "Could not save the review draft. Reopen the review if the PDF changed.",
+    "showAllToMove": "Show all groups before moving pages or removing a group.",
+    "closeUnsaved": "Close without saving",
     "onlyOpen": "Only open items ({{count}})",
     "noOpen": "No open items.",
     "markReviewed": "Mark as reviewed",

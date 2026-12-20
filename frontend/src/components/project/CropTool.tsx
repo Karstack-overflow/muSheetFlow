@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import ReactCrop, { type Crop } from "react-image-crop";
 import "react-image-crop/dist/ReactCrop.css";
 import { Card, CardDescription, CardHeader } from "../ui/card";
@@ -16,28 +16,13 @@ export default function CropTool({
   project: string;
   rotation: number;
   doSplit: boolean;
-  cropValue: Crop | null;
+  cropValue: Crop;
   onCropChange: (crop: Crop) => void;
 }) {
-  const [crop, setCrop] = useState<Crop>(
-    cropValue || {
-      unit: "%",
-      x: 5,
-      y: 5,
-      width: 90,
-      height: 90,
-    },
-  );
   const [loading, setLoading] = useState(true);
   const { t } = useTranslation();
 
-  useEffect(() => {
-    onCropChange(crop);
-  }, [crop]);
-
-  const imageUrl = useMemo(() => {
-    return `${API_BASE_URL}/projects/${encodeURIComponent(project)}/overlay?base_rotation=${rotation}&do_split=${doSplit}&single_file=false`;
-  }, [project, rotation, doSplit]);
+  const imageUrl = `${API_BASE_URL}/projects/${encodeURIComponent(project)}/overlay?base_rotation=${rotation}&do_split=${doSplit}&single_file=false`;
 
   return (
     <div className="space-y-4">
@@ -65,8 +50,8 @@ export default function CropTool({
         )}
 
         <ReactCrop
-          crop={crop}
-          onChange={(c, percentCrop) => setCrop(percentCrop)}
+          crop={cropValue}
+          onChange={(_, percentCrop) => onCropChange(percentCrop)}
           disabled={loading}
         >
           <img

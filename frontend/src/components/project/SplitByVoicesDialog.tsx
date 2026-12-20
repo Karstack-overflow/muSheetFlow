@@ -177,6 +177,7 @@ export default function SplitByVoicesDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, project, filename, targetLanguage]);
 
+  // Show the full sequence before moving pages or merging a removed group.
   const movePage = (groupIdx: number, pageIdx: number, direction: -1 | 1) => {
     const target = visibleNeighbour(groupIdx, direction);
     if (target < 0) return;
@@ -184,8 +185,10 @@ export default function SplitByVoicesDialog({
       const next = prev.map((g) => ({ ...g, pages: [...g.pages] }));
       const [moved] = next[groupIdx].pages.splice(pageIdx, 1);
       next[target].pages.push(moved);
-      next[target].reviewed = false;
-      next[groupIdx].reviewed = false;
+      for (const index of [target, groupIdx]) {
+        next[index].review = true;
+        next[index].reviewed = false;
+      }
       next[target].pages.sort((a, b) => a.page - b.page);
       return next;
     });
@@ -213,16 +216,17 @@ export default function SplitByVoicesDialog({
     setGroups((prev) => {
       const targets = withHiddenCopies(groupIdx, prev);
       return prev.map((g, i) => {
-      if (!targets.has(i)) return g;
-      const assignment = { ...g.assignment, [field]: value };
-      // Keep a generated name in step with the fields; a custom name stays as typed.
-      const followsFields = g.name === assignmentName(g.assignment) || g.name === "Unknown" || !g.name.trim();
-      return { ...g, reviewed: false, assignment, name: followsFields ? assignmentName(assignment) || g.name : g.name };
+        if (!targets.has(i)) return g;
+        const assignment = { ...g.assignment, [field]: value };
+        // Keep a generated name in step with the fields; a custom name stays as typed.
+        const followsFields = g.name === assignmentName(g.assignment) || g.name === "Unknown" || !g.name.trim();
+        return { ...g, reviewed: false, assignment, name: followsFields ? assignmentName(assignment) || g.name : g.name };
       });
     });
   };
 
   const addGroup = () => {
+    setOnlyOpen(false);
     setGroups((prev) => [...prev, { name: `Voice ${prev.length + 1}`, assignment: EMPTY_ASSIGNMENT, pages: [] }]);
   };
 
@@ -235,6 +239,8 @@ export default function SplitByVoicesDialog({
         if (next.length === 0) {
           next.push({ name: removed.name, assignment: removed.assignment, pages: removed.pages });
         } else {
+          next[fallbackIdx].review = true;
+          next[fallbackIdx].reviewed = false;
           next[fallbackIdx].pages.push(...removed.pages);
           next[fallbackIdx].pages.sort((a, b) => a.page - b.page);
         }
@@ -309,6 +315,9 @@ export default function SplitByVoicesDialog({
           </Label>
         )}
 
+        {onlyOpen && openGroups > 0 && (
+          <p className="text-sm text-muted-foreground">{t("voiceSplit.showAllToMove")}</p>
+        )}
         <div className="flex-1 overflow-y-auto -mx-4 px-4 py-2">
           {isAnalyzing ? (
             <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
@@ -342,6 +351,7 @@ export default function SplitByVoicesDialog({
                     <Button
                       variant="ghost"
                       size="icon-sm"
+                      disabled={onlyOpen}
                       onClick={() => removeGroup(gIdx)}
                       aria-label={t("voiceSplit.removeGroup")}
                     >
@@ -441,7 +451,7 @@ export default function SplitByVoicesDialog({
                           <Button
                             variant="ghost"
                             size="icon-sm"
-                            disabled={visibleNeighbour(gIdx, -1) < 0}
+                            disabled={onlyOpen || visibleNeighbour(gIdx, -1) < 0}
                             onClick={() => movePage(gIdx, pIdx, -1)}
                             aria-label={t("voiceSplit.moveLeft")}
                           >
@@ -450,7 +460,7 @@ export default function SplitByVoicesDialog({
                           <Button
                             variant="ghost"
                             size="icon-sm"
-                            disabled={visibleNeighbour(gIdx, 1) < 0}
+                            disabled={onlyOpen || visibleNeighbour(gIdx, 1) < 0}
                             onClick={() => movePage(gIdx, pIdx, 1)}
                             aria-label={t("voiceSplit.moveRight")}
                           >
@@ -479,6 +489,11 @@ export default function SplitByVoicesDialog({
         )}
 
         <DialogFooter>
+          {saveDraft.isError && (
+            <Button variant="destructive" onClick={() => onOpenChange(false)} disabled={isSplitting}>
+              {t("voiceSplit.closeUnsaved")}
+            </Button>
+          )}
           <Button
             variant="outline"
             onClick={closeReview}
