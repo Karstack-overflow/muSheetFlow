@@ -102,6 +102,10 @@
   "voiceSplit": {
     "needsReview": "Check page assignment",
     "copy": "Copy {{number}} of {{count}} (same print)",
+    "copies": "{{count}} copies (same print)",
+    "furtherCopyPages": "more on pages {{pages}}",
+    "showCopies": "Show copies separately",
+    "joinCopies": "Join copies",
     "exportAllCopies": "Export all copies",
     "exportOneCopy": "Export one copy only",
     "inferredPage": "Assigned without a part label of its own",

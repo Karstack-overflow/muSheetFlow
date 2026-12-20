@@ -102,6 +102,10 @@
   "voiceSplit": {
     "needsReview": "Seitenzuordnung prüfen",
     "copy": "Exemplar {{number}} von {{count}} (gleicher Druck)",
+    "copies": "{{count}} Exemplare (gleicher Druck)",
+    "furtherCopyPages": "weitere auf Seiten {{pages}}",
+    "showCopies": "Exemplare einzeln zeigen",
+    "joinCopies": "Exemplare zusammenfassen",
     "exportAllCopies": "Alle Exemplare exportieren",
     "exportOneCopy": "Nur ein Exemplar exportieren",
     "inferredPage": "Ohne eigene Stimmbezeichnung zugeordnet",
