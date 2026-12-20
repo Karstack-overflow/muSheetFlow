@@ -1,10 +1,12 @@
 import { useRef, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Package } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
 import { windBandPreset } from "@/lib/registerPreset";
-import { readSettingsFile, settingsFile } from "@/lib/exportSettingsFile";
+import {
+  fromStoredSettings, readSettingsFile, settingsFile, storedSettings, type StoredExportSettings,
+} from "@/lib/exportSettingsFile";
 import type { JobResult } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -15,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
+// Settings of versions that kept them in the browser; read until settings are saved on the server.
 const storageKey = "musheetflow.export-templates";
 const fields = ["title", "composer", "arranger", "publisher"] as const;
 type Metadata = Record<(typeof fields)[number], string>;
@@ -44,7 +47,9 @@ type Preview = {
   manifest: { voices: { path: string; source: string }[]; original: { path: string } | null };
 };
 
-function readPreferences(language: string): Preferences {
+function readPreferences(language: string, stored: unknown): Preferences {
+  const fromServer = fromStoredSettings(stored);
+  if (fromServer) return fromServer;
   const defaults = {
     filename_template: "{title} - {instrument} {voice}.pdf",
     folder_template: "{register}",
@@ -93,7 +98,21 @@ export default function ScoreExportDialog({
 }) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
-  const [preferences, setPreferences] = useState(() => readPreferences(i18n.language));
+  const queryClient = useQueryClient();
+  // Settings live on the server, so every browser and device uses the same ones.
+  const stored = useQuery({
+    queryKey: ["export-settings"],
+    queryFn: async () => (await api.get<StoredExportSettings | null>("/export-settings")).data,
+    enabled: open,
+  });
+  const [edited, setPreferences] = useState<Preferences | null>(null);
+  const preferences = edited ?? readPreferences(i18n.language, stored.data);
+  const saveSettings = useMutation({
+    mutationFn: async (settings: StoredExportSettings) =>
+      (await api.put<StoredExportSettings>("/export-settings", settings)).data,
+    onSuccess: (settings) => queryClient.setQueryData(["export-settings"], settings),
+    onError: (cause) => setError(apiError(cause, t("scoreExport.settingsNotSaved"))),
+  });
   const [metadata, setMetadata] = useState<Partial<Metadata>>({});
   const [archiveId, setArchiveId] = useState("");
   const [original, setOriginal] = useState("");
@@ -114,11 +133,8 @@ export default function ScoreExportDialog({
     },
     onSuccess: (plan) => {
       setPreview(plan);
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(preferences));
-      } catch {
-        // The current export can proceed without persisted preferences.
-      }
+      // The current export proceeds even if the settings cannot be saved.
+      saveSettings.mutate(storedSettings(preferences, plan.payload.options.registers));
     },
     onError: (cause) => setError(apiError(cause, t("scoreExport.error"))),
   });
@@ -260,11 +276,8 @@ export default function ScoreExportDialog({
                   setError("");
                   setPreferences(loaded);
                   clearPreview();
-                  try {
-                    localStorage.setItem(storageKey, JSON.stringify(loaded));
-                  } catch {
-                    // The loaded settings still apply to this export.
-                  }
+                  const loadedRegisters = parseRegisters(loaded.registerLines);
+                  if (loadedRegisters) saveSettings.mutate(storedSettings(loaded, loadedRegisters));
                 }}
               />
             </div>
