@@ -238,10 +238,14 @@ and leaves it empty for percussion, unusual clefs or pages without a clear staff
 Treble and bass clef versions of one part, such as *Posaune 1* in both, are then
 no longer flagged as the same label occurring twice.
 
-The recognized instruments come from the instrument mapping. A saved
-`instrument_mapping.json` replaces the built-in defaults completely, so terms
-added to the defaults later, such as *Keyboard*, *Lead Sheet*, *Altsax*, *Bassposaune*, *Sopransaxophon* or
-*Hörner*, must be added to a saved mapping by hand.
+The recognized instruments come from the instrument mapping. The saved
+`instrument_mapping.json` extends the built-in list: it keeps only new and changed
+entries and the built-in instruments that were deleted, matched by their English
+name. Instruments and terms added to the built-in list later, such as
+*Bassposaune*, therefore also reach a mapping saved earlier, unless that entry was
+changed or deleted there. Files saved by older versions, which hold the whole list,
+are read as changes to every entry they contain; instruments missing from them are
+added from the built-in list.
 Ambiguous pages are flagged for review. The review also distinguishes explicitly labelled covers, conductor scores,
 instrument lists and advertisements.
 
