@@ -83,7 +83,7 @@ def analyze(rows, ocr=None):
         make_set(path, rows)
         if ocr is None:
             return analyze_pdf_voices(str(path), "English", include_thumbnails=False)
-        with patch("core.voice_split._ocr_margin", return_value=ocr) as reader:
+        with patch("core.voice_split._ocr_margin", return_value=(ocr, ocr)) as reader:
             result = analyze_pdf_voices(str(path), "English", include_thumbnails=False)
             result["ocr_calls"] = reader.call_count
             return result

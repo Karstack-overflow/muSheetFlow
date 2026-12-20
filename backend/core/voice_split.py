@@ -64,6 +64,8 @@ _DIRECTIONS = set("""
     cresc crescendo decresc decrescendo diminuendo poco molto meno mosso assai sempre
     subito solo soli tutti unis fine coda segno dolce espr espressivo marcato legato
     staccato sostenuto cantabile rubato tacet attacca opt optional
+    brillante brilliante grazioso giocoso scherzando energico leggiero leggero misterioso
+    pesante tranquillo animato agitato risoluto deciso marziale semplice calmo moto
 """.split())
 _PAGE_WORDS = {"page", "seite", "pagina", "seiten", "pages"}
 # Margins searched for the part label: the heading, and the footer that some publishers
@@ -71,6 +73,12 @@ _PAGE_WORDS = {"page", "seite", "pagina", "seiten", "pages"}
 _HEADER_SHARE = 0.15
 _FOOTER_SHARE = 0.08
 _OCR_DPI = 300
+# Tesseract also "reads" notes and staff lines in a margin, with low confidence. Printed
+# text such as a part label is read with 85 to 96, notation rarely above 60. Short
+# tokens beside a confidently read word, such as the key in "Klarinette 1 in B", are
+# often read with less and are kept.
+_MIN_CONFIDENCE = 60
+_SURE_CONFIDENCE = 80
 _OCR_WORKERS = min(4, os.cpu_count() or 1)
 # Phone scans of one set differ by a few percent in size.
 _FORMAT_TOLERANCE = 0.06
@@ -143,41 +151,55 @@ def _margin_text(page, top, bottom):
     )
 
 
-def _ocr_margin(image):
-    """OCR one margin strip. Sparse-text mode also finds a label between title, tempo and composer."""
-    return pytesseract.image_to_string(image, lang="eng+deu+ita+fra", config="--psm 11")
-
-
 def _ocr_upright(image):
-    """OCR a margin and score how confidently it reads as upright text."""
+    """OCR a margin: (text, confident text, score of how confidently it reads upright).
+
+    Sparse-text mode also finds a label between title, tempo and composer. The confident
+    text leaves out words that are more likely notation read as letters.
+    """
     data = pytesseract.image_to_data(
         image, lang="eng+deu+ita+fra", config="--psm 11", output_type=pytesseract.Output.DICT
     )
     lines = {}
+    sure = set()
     score = 0
     for index, word in enumerate(data["text"]):
         word = word.strip()
         if not word:
             continue
+        confidence = float(data["conf"][index])
         key = (data["block_num"][index], data["par_num"][index], data["line_num"][index])
-        lines.setdefault(key, []).append(word)
-        # Text read upside down yields many words, but few with high confidence.
-        if len(word) >= 3 and float(data["conf"][index]) >= 80:
+        lines.setdefault(key, []).append((word, confidence))
+        if len(word) >= 3 and confidence >= _SURE_CONFIDENCE:
+            sure.add(key)
+            # Text read upside down yields many words, but few with high confidence.
             score += len(word)
-    return "\n".join(" ".join(words) for words in lines.values()), score
+    text = "\n".join(" ".join(word for word, _ in words) for words in lines.values())
+    confident = (
+        " ".join(word for word, confidence in words if key in sure or confidence >= _MIN_CONFIDENCE)
+        for key, words in lines.items()
+    )
+    return text, "\n".join(line for line in confident if line), score
+
+
+def _ocr_margin(image):
+    """OCR one margin strip: (text, confident text)."""
+    text, confident, _ = _ocr_upright(image)
+    return text, confident
 
 
 def _read_headers(margins):
-    """OCR the header of each possible upright orientation, with a confidence score."""
+    """OCR the header of each possible upright orientation: [(text, score, confident text)]."""
     if len(margins) == 1:
-        return [(_ocr_margin(margins[0][0]), 0)]
-    return [_ocr_upright(header) for header, _ in margins]
+        text, confident = _ocr_margin(margins[0][0])
+        return [(text, 0, confident)]
+    return [(text, score, confident) for text, confident, score in map(_ocr_upright, (h for h, _ in margins))]
 
 
 def _choose_orientations(readings):
     """Pick the orientation of each turned page; undecided pages follow the set's majority.
 
-    readings maps a page to its [(header text, score), ...] for both turns.
+    readings maps a page to its [(header text, score, confident text), ...] for both turns.
     """
     def decided(scores):
         best = max(range(len(scores)), key=scores.__getitem__)
@@ -187,14 +209,14 @@ def _choose_orientations(readings):
     votes = Counter()
     choices = {}
     for page, reading in readings.items():
-        scores = [score for _, score in reading]
+        scores = [score for _, score, _ in reading]
         choices[page] = decided(scores) if len(reading) > 1 else 0
         if len(reading) > 1 and choices[page] is not None:
             votes[choices[page]] += 1
     majority = votes.most_common(1)[0][0] if votes else None
     for page, reading in readings.items():
         if choices[page] is None:
-            scores = [score for _, score in reading]
+            scores = [score for _, score, _ in reading]
             choices[page] = majority if majority is not None else max(range(len(scores)), key=scores.__getitem__)
     return choices
 
@@ -253,17 +275,23 @@ def _page_evidence(doc, target_language, mapping, want_thumbnail):
         readings = {number: future.result() for number, future in headers.items()}
         footers = {}
         for number, turn in _choose_orientations(readings).items():
-            header = readings[number][turn][0]
+            header, _, confident = readings[number][turn]
             pages[number]["header"] = header or pages[number]["header"]
+            pages[number]["confident_header"] = confident
             pages[number]["turn"] = (-1, 1, 0)[turn] if len(readings[number]) > 1 else 0
             footer_image = margins[number][turn][1]
             # Read the footer only when the heading has no label: usually one OCR run per page.
             if footer_image is not None and _header_identity(header, target_language, mapping)[0] == "unknown":
                 footers[number] = pool.submit(_ocr_margin, footer_image)
         for number, future in footers.items():
-            pages[number]["footer"] = future.result() + "\n" + pages[number]["footer"]
+            # A footer label needs confidently read text: the footer of a page without
+            # one holds only the last system, whose notes OCR may read as a name.
+            pages[number]["footer"] = future.result()[1] + "\n" + pages[number]["footer"]
     for evidence in pages:
         evidence["words"] = {fold(word) for word in _HEADER_WORD.findall(evidence["header"])}
+        evidence["confident_words"] = {
+            fold(word) for word in _HEADER_WORD.findall(evidence.get("confident_header", evidence["header"]))
+        }
     return pages
 
 
@@ -288,7 +316,9 @@ def _classify(evidence, target_language, mapping, title_words):
             _PAGE_NUMBER.fullmatch(line.strip()) for line in header.splitlines() if line.strip()
         ),
         # A page without header words, apart from performance directions, may continue a part.
-        bare=kind == "unknown" and number is None and words <= _DIRECTIONS and not evidence["blank"],
+        # Notation that OCR reads as words with low confidence does not count.
+        bare=(kind == "unknown" and number is None and evidence["confident_words"] <= _DIRECTIONS
+              and not evidence["blank"]),
         raw_text=" ".join((header + (" " + footer if source == "footer" else "")).split()),
     )
 
