@@ -18,7 +18,7 @@ from core.voice_split import analyze_pdf_voices
 A4 = fitz.paper_rect("a4")
 
 
-def draw(page, header=(), footer=(), fontsize=16, notes=0):
+def draw(page, header=(), footer=(), fontsize=16, notes=0, clef=None):
     for index, line in enumerate(header):
         page.insert_text((50, 40 + index * 22), line, fontsize=fontsize)
     for index, line in enumerate(reversed(footer)):
@@ -28,11 +28,20 @@ def draw(page, header=(), footer=(), fontsize=16, notes=0):
         for line in range(5):
             y = y0 + line * 8
             page.draw_line((50, y), (page.rect.width - 50, y), width=0.8)
+        # Clef outlines: a treble clef reaches above and below the staff, a bass clef
+        # sits in its upper part with two dots.
+        if clef == "treble":
+            page.draw_line((60, y0 - 16), (60, y0 + 44), width=2.5)
+            page.draw_circle((60, y0 + 22), 7, width=2.5)
+        elif clef == "bass":
+            page.draw_bezier((54, y0 + 10), (56, y0), (70, y0 - 1), (58, y0 + 26), width=2.5)
+            page.draw_circle((74, y0 + 4), 1.8, fill=(0, 0, 0))
+            page.draw_circle((74, y0 + 12), 1.8, fill=(0, 0, 0))
     # Note heads that differ between parts: one melody per seed.
     melody = random.Random(notes)
     heads, stems = page.new_shape(), page.new_shape()
     for system in range(6):
-        for x in range(70, int(page.rect.width) - 60, 14):
+        for x in range(90, int(page.rect.width) - 60, 14):
             y = 152 + system * 100 + melody.randrange(13) * 4
             heads.draw_circle((x, y), 4)
             stems.draw_line((x + 4, y), (x + 4, y - 26))
@@ -43,8 +52,8 @@ def draw(page, header=(), footer=(), fontsize=16, notes=0):
 
 
 def make_set(path, rows):
-    """rows: dicts with header, footer, notes (a melody seed), layer ('text', 'scan' or
-    'garbled'), size, turn and shift (the offset of a scan in points)."""
+    """rows: dicts with header, footer, notes (a melody seed), clef, layer ('text', 'scan'
+    or 'garbled'), size, turn and shift (the offset of a scan in points)."""
     with fitz.open() as pdf:
         for row in rows:
             width, height = row.get("size", (A4.width, A4.height))
@@ -52,12 +61,13 @@ def make_set(path, rows):
             # A card scanned sideways lies on a page of swapped size.
             page = pdf.new_page(width=height, height=width) if turn else pdf.new_page(width=width, height=height)
             if row.get("layer", "text") == "text":
-                draw(page, row.get("header", ()), row.get("footer", ()), notes=row.get("notes", 0))
+                draw(page, row.get("header", ()), row.get("footer", ()), notes=row.get("notes", 0),
+                     clef=row.get("clef"))
                 continue
             with fitz.open() as scratch:
                 source = scratch.new_page(width=width, height=height)
                 draw(source, row.get("header", ()), row.get("footer", ()), fontsize=22,
-                     notes=row.get("notes", 0))
+                     notes=row.get("notes", 0), clef=row.get("clef"))
                 pixmap = source.get_pixmap(dpi=150, colorspace=fitz.csGRAY)
             dx, dy = row.get("shift", (0, 0))
             page.insert_image(page.rect + (dx, dy, dx, dy), pixmap=pixmap, rotate=turn)
@@ -238,6 +248,20 @@ class ScannedSetTests(unittest.TestCase):
         ])
         self.assertEqual(result["duplicate_candidates"], [{"groups": [0, 1], "reason": "same_print"}])
         self.assertEqual([g["needs_review"] for g in result["groups"]], [True, True, True])
+
+    def test_reads_the_clef_of_parts_with_one_label(self):
+        result = analyze([
+            {**first("Trombone 1"), "clef": "bass"},
+            {**first("Trombone 1"), "clef": "treble", "notes": 1},
+            {"layer": "scan", **first("Trombone 2", "Festival March"), "clef": "treble"},
+            {"layer": "scan", **first("Trombone 2", "Festival March"), "clef": "bass", "notes": 1},
+        ])
+        self.assertEqual([(g["pages"], g["clef"]) for g in result["groups"]], [
+            ([0], "Bass Clef"), ([1], "Treble Clef"), ([2], "Treble Clef"), ([3], "Bass Clef"),
+        ])
+        # Treble and bass clef versions of one part are no misread duplicate.
+        self.assertEqual([g["needs_review"] for g in result["groups"]], [False, True, False, True])
+        self.assertEqual([g["copy"] for g in result["groups"]], [None] * 4)
 
 
 if __name__ == "__main__":
