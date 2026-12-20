@@ -471,6 +471,22 @@ async def download_single_job_file(job_id: str, temp_file: str, instrument: str)
     )
 
 
+# -- EXPORT SETTINGS API --
+from core.export_settings import ExportSettings, load_export_settings, save_export_settings
+
+
+@app.get("/export-settings")
+async def get_export_settings():
+    # null until settings are saved: the dialog then uses its defaults.
+    return load_export_settings()
+
+
+@app.put("/export-settings")
+async def update_export_settings(settings: ExportSettings):
+    save_export_settings(settings)
+    return settings
+
+
 # -- MAPPING API --
 from core.mapping import load_mapping, save_mapping
 from typing import Any
