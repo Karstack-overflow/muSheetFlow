@@ -250,8 +250,15 @@ name. Instruments and terms added to the built-in list later, such as
 changed or deleted there. Files saved by older versions, which hold the whole list,
 are read as changes to every entry they contain; instruments missing from them are
 added from the built-in list.
-Ambiguous pages are flagged for review. The review also distinguishes explicitly labelled covers, conductor scores,
+Ambiguous pages are flagged for review. Use **Only open items** to show unresolved
+groups and their reasons. Mark a corrected or verified group as reviewed. The
+review also distinguishes explicitly labelled covers, conductor scores,
 instrument lists and advertisements.
+
+Use **Save draft** to keep the edits while reviewing a large set. Closing the
+dialog saves pending changes. Opening the same PDF resumes the draft without
+another analysis. Drafts are stored in the project under `.voice-drafts/` and
+are valid for the same source PDF. A successful split clears the draft.
 
 Each group in the split dialog has fields for instrument, part number, key and
 clef. Splitting confirms these fields for the generated PDF. The processing job
@@ -262,10 +269,22 @@ job suggests one by OCR and marks it for review. The same applies to PDFs that
 were uploaded directly or split before this feature. The group name only sets
 the generated filename.
 
-Confirmations are stored per generated PDF in the project folder under
+Confirmations and split provenance are stored per generated PDF in the project folder under
 `.voice-assignments/`, together with the PDF's SHA-256 checksum. They survive
 restarts. A confirmation is ignored if the PDF changes, and it is removed when
 the PDF is deleted. Changing the job's output language keeps confirmed fields.
+
+Splitting the same original again replaces its active voice PDFs. The previous
+PDFs and their sidecars are kept in the project's
+`.previous-voice-splits/<original filename>/split-…/` directory. Future export
+jobs read only the active PDFs. Completed export jobs keep their existing
+results. PDFs from older splits that lack provenance stay in the project and
+can be checked manually before export.
+
+To restore a previous split, stop the app. Move the current voices and their
+matching `.voice-assignments/<filename>.json` files aside together, then copy
+the chosen archived PDFs and their sidecars back to the corresponding paths
+in the project. Keep the source PDF in place and start the app again.
 
 ## Score package export
 

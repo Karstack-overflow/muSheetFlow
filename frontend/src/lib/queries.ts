@@ -1,3 +1,4 @@
+import type { VoiceReviewDraft } from "@/lib/types";
 import { api } from "@/lib/api";
 import { FileInfo, Job, JobResult, Mapping, Project, ProjectSettings, VoiceAnalysis, VoiceAssignment, VoiceGroup } from "@/lib/types";
 import { queryClient } from "@/main";
@@ -162,8 +163,8 @@ export const projectFilesDeleteMutationOptions = () => {
 export const analyzeVoicesMutationOptions = () => {
   return mutationOptions({
     mutationFn: async ({ projectName, filename, targetLanguage }: { projectName: string; filename: string; targetLanguage: string }) => {
-      const res = await api.post<VoiceAnalysis>(
-        `/projects/${encodeURIComponent(projectName)}/files/${encodeURIComponent(filename)}/analyze-voices?target_language=${encodeURIComponent(targetLanguage)}`,
+      const res = await api.post<VoiceAnalysis | { draft: VoiceReviewDraft }>(
+        `/projects/${encodeURIComponent(projectName)}/files/${encodeURIComponent(filename)}/analyze-voices?target_language=${encodeURIComponent(targetLanguage)}&resume_draft=true`,
       );
       return res.data;
     },
@@ -180,14 +181,16 @@ export const splitVoicesMutationOptions = () => {
       projectName,
       filename,
       groups,
+      sourceRevision,
     }: {
       projectName: string;
       filename: string;
+      sourceRevision: string;
       groups: (Pick<VoiceGroup, "name" | "pages"> & { assignment?: VoiceAssignment })[];
     }) => {
       const res = await api.post<{ status: string; created_files: string[] }>(
         `/projects/${encodeURIComponent(projectName)}/files/${encodeURIComponent(filename)}/split-voices`,
-        { groups },
+        { groups, source_revision: sourceRevision },
       );
       return res.data;
     },

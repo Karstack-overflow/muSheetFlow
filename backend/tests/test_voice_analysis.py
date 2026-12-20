@@ -60,6 +60,7 @@ class VoiceAnalysisTests(unittest.TestCase):
                          ["cover", "score", "part", "part", "part", "unknown",
                           "instrument_list", "advertisement", "part", "part"])
         self.assertTrue(groups[5]["needs_review"])
+        self.assertIn("unknown_part", groups[5]["review_reasons"])
         self.assertEqual(groups[-1]["instrument"], "Trumpet")
         self.assertEqual(groups[-1]["voice"], "3")
         self.assertEqual(result["duplicate_candidates"],

@@ -100,6 +100,24 @@
     "sourceFile": "Source file"
   },
   "voiceSplit": {
+    "saveDraft": "Save draft",
+    "draftSaved": "Review draft saved.",
+    "draftResumed": "Review draft resumed.",
+    "draftError": "Could not save the review draft. Reopen the review if the PDF changed.",
+    "onlyOpen": "Only open items ({{count}})",
+    "noOpen": "No open items.",
+    "markReviewed": "Mark as reviewed",
+    "reopenReview": "Review again",
+    "cancel": "Close",
+    "reasons": {
+      "unknown_part": "No clear part label was found.",
+      "uncertain_label": "OCR was uncertain about the part label.",
+      "conflicting_footer": "The footer label conflicts with the rest of the group.",
+      "repeated_label": "This group immediately follows another group with the same label.",
+      "starts_after_page_one": "The group starts after page 1.",
+      "same_label_different_prints": "Different prints carry the same part label.",
+      "inferred_continuation": "At least one page was assigned without a part label of its own."
+    },
     "needsReview": "Check page assignment",
     "copy": "Copy {{number}} of {{count}} (same print)",
     "copies": "{{count}} copies (same print)",
@@ -121,7 +139,6 @@
     "moveRight": "Move to next group",
     "removeGroup": "Remove group",
     "addGroup": "New group",
-    "cancel": "Cancel",
     "split": "Split",
     "splitting": "Splitting…",
     "success": "{{count}} voice PDFs created.",

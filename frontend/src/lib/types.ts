@@ -49,6 +49,7 @@ export type FileInfo = {
 export type VoiceGroup = {
   kind?: "part" | "score" | "cover" | "instrument_list" | "advertisement" | "unknown"
   needs_review?: boolean
+  review_reasons?: string[]
   inferred_pages?: number[]
   // Copies of one print: the first copy's group index, this copy's number and their count.
   copy?: { of: number; number: number; count: number } | null
@@ -67,6 +68,25 @@ export type VoiceAnalysis = {
   duplicate_candidates?: { groups: number[]; reason: string }[]
   groups: VoiceGroup[]
   page_count: number
+  source_revision: string
+}
+
+export type VoiceReviewDraft = {
+  source_revision: string
+  page_count: number
+  separate_sets: number[]
+  groups: {
+    name: string
+    assignment: VoiceAssignment
+    kind?: VoiceGroup["kind"]
+    review?: boolean
+    reviewReasons?: string[]
+    reviewed?: boolean
+    copySet?: number
+    copy?: { number: number; count: number }
+    excluded?: boolean
+    pages: { page: number; thumbnail?: string; inferred?: boolean }[]
+  }[]
 }
 
 export type ProjectSettings = {

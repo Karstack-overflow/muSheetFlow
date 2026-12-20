@@ -4,8 +4,8 @@ PIL.Image.MAX_IMAGE_PIXELS = None
 from fastapi import FastAPI, File, UploadFile, Form, Body, HTTPException
 from pathlib import Path
 from core.export_package import PackageRequest, build_export_plan, metadata_defaults, write_export_zip
-from core.project_files import pdf_filename, save_uploaded_pdf, mark_split_source, split_source_marker
-from core.voice_assignments import ConfirmedAssignment, delete_confirmed_assignment
+from core.project_files import pdf_filename, save_uploaded_pdf, split_source_marker
+from core.voice_assignments import ConfirmedAssignment, delete_confirmed_assignment, file_digest
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
@@ -156,7 +156,38 @@ class VoiceGroupIn(BaseModel):
 
 class SplitVoicesRequest(BaseModel):
     groups: List[VoiceGroupIn]
+    source_revision: Optional[str] = None
     delete_original: bool = False  # Accepted for compatibility with existing clients.
+
+
+class VoiceReviewDraft(BaseModel):
+    source_revision: str
+    page_count: int
+    groups: list[dict]
+    separate_sets: list[int]
+
+
+def _voice_draft_path(pdf_path):
+    return pdf_path.parent / ".voice-drafts" / f"{pdf_path.name}.json"
+
+
+def _load_voice_draft(pdf_path, revision):
+    try:
+        draft = VoiceReviewDraft.model_validate_json(_voice_draft_path(pdf_path).read_text(encoding="utf-8"))
+        return draft.model_dump() if draft.source_revision == revision else None
+    except (OSError, ValueError):
+        return None
+
+
+@app.put("/projects/{project_name}/files/{filename}/voice-draft")
+async def save_voice_draft(project_name: str, filename: str, draft: VoiceReviewDraft):
+    pdf_path = Path(UPLOAD_DIR) / project_name / filename
+    if not pdf_filename(filename) or not pdf_path.is_file():
+        raise HTTPException(404, "PDF not found")
+    if draft.source_revision != file_digest(pdf_path):
+        raise HTTPException(409, "The PDF changed. Reopen the voice review.")
+    write_job_json(_voice_draft_path(pdf_path), draft.model_dump())
+    return {"status": "success"}
 
 
 @app.post("/projects/{project_name}/files/{filename}/analyze-voices")
@@ -164,16 +195,22 @@ def analyze_voices(  # Sync, so the slow analysis runs in the thread pool, not t
     project_name: str,
     filename: str,
     target_language: str = "Deutsch",
+    resume_draft: bool = False,
 ):
     from core.voice_split import analyze_pdf_voices
 
-    project_path = os.path.join(UPLOAD_DIR, project_name)
-    pdf_path = os.path.join(project_path, filename)
-    if not os.path.exists(pdf_path):
+    pdf_path = Path(UPLOAD_DIR) / project_name / filename
+    if not pdf_filename(filename) or not pdf_path.is_file():
         return Response(status_code=404)
 
     try:
-        result = analyze_pdf_voices(pdf_path, target_language=target_language)
+        revision = file_digest(pdf_path)
+        if resume_draft:
+            draft = _load_voice_draft(pdf_path, revision)
+            if draft is not None:
+                return {"draft": draft}
+        result = analyze_pdf_voices(str(pdf_path), target_language=target_language)
+        result["source_revision"] = revision
         return result
     except Exception as e:
         return Response(status_code=500, content=str(e))
@@ -185,7 +222,7 @@ async def split_voices(
     filename: str,
     req: SplitVoicesRequest,
 ):
-    from core.voice_split import split_pdf_by_groups
+    from core.voice_split_revisions import replace_voice_split
 
     if req.delete_original:
         raise HTTPException(400, "Splitting retains the original PDF")
@@ -196,17 +233,20 @@ async def split_voices(
     if not os.path.exists(pdf_path):
         return Response(status_code=404)
 
+    source = Path(pdf_path)
+    if req.source_revision is not None and req.source_revision != file_digest(source):
+        raise HTTPException(409, "The PDF changed. Reopen the voice review.")
+
     try:
         groups_payload = [g.model_dump() for g in req.groups]
-        created = split_pdf_by_groups(
-            pdf_path=pdf_path,
-            groups=groups_payload,
-            output_dir=project_path,
-            base_filename=filename,
-        )
+        created = replace_voice_split(project_path, filename, groups_payload)
         if created:
-            mark_split_source(project_path, filename)
+            _voice_draft_path(source).unlink(missing_ok=True)
         return {"status": "success", "created_files": created}
+    except BlockingIOError:
+        return Response(status_code=409, content="Wait for the current export or split before replacing the voices.")
+    except ValueError as e:
+        return Response(status_code=400, content=str(e))
     except Exception as e:
         return Response(status_code=500, content=str(e))
 
@@ -225,6 +265,7 @@ async def delete_files(project_name: str, files: List[str] = Body(...)):
             if pdf_filename(file):
                 split_source_marker(project_path, file).unlink(missing_ok=True)
                 delete_confirmed_assignment(project_path, file)
+                _voice_draft_path(Path(file_path)).unlink(missing_ok=True)
             deleted_files.append(file)
 
     return {"status": "success", "deleted_files": deleted_files}

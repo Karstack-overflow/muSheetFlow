@@ -1,5 +1,6 @@
 """Confirmed split-dialog assignments must reach the job, the preview and the ZIP."""
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -12,7 +13,8 @@ from fastapi.testclient import TestClient
 import api
 import api_jobs
 import core.processor
-from core.voice_assignments import load_confirmed_assignment
+from core.project_files import project_voice_lock
+from core.voice_assignments import load_confirmed_assignment, load_voice_record
 from core.voice_split import split_pdf_by_groups
 
 # Every OCR call in these tests returns this deliberately wrong suggestion.
@@ -61,7 +63,8 @@ class SplitSidecarTests(unittest.TestCase):
         ], str(self.dir), self.source.name)
         for filename in created:
             self.assertIsNone(load_confirmed_assignment(self.dir, filename))
-        self.assertFalse(any((self.dir / ".voice-assignments").glob("*.json")))
+        self.assertEqual(load_voice_record(self.dir, created[0])["source"], "set.pdf")
+        self.assertIsNone(load_voice_record(self.dir, created[0])["assignment"])
 
     def test_replaced_file_with_same_name_loses_confirmation(self):
         [created] = split_pdf_by_groups(str(self.source), [
@@ -143,6 +146,106 @@ class ConfirmedAssignmentFlowTests(unittest.TestCase):
         self.assertEqual(set(paths), expected)
         self.assertTrue(expected <= set(names))
         self.assertEqual({v["voice"] for v in manifest["voices"] if v["instrument"] == "Klarinette"}, {"1", "2"})
+
+    def test_resplit_exports_only_current_voices_and_archives_previous_versions(self):
+        self.upload("set.pdf", ["Klarinette 1 in B", "Klarinette 1 in B"])
+        self.upload("other.pdf", ["Horn"])
+        split = "/projects/Serenade/files/set.pdf/split-voices"
+        first = {"groups": [
+            {"name": "Klarinette 1", "pages": [0], "assignment": {"instrument": "Klarinette", "voice": "1"}},
+            {"name": "Unbekannt", "pages": [1]},
+        ]}
+        response = self.client.post(split, json=first)
+        self.assertEqual(response.status_code, 200, response.text)
+        initial = {name: (self.project / name).read_bytes() for name in response.json()["created_files"]}
+        original = (self.project / "set.pdf").read_bytes()
+        self.client.post("/projects/Serenade/files/other.pdf/split-voices", json={"groups": [
+            {"name": "Horn", "pages": [0], "assignment": {"instrument": "Horn"}},
+        ]})
+        self.upload("set_Manuell.pdf", ["Tuba"])
+        # Hold the export's shared lock and verify a concurrent split cannot change the inputs.
+        second = {"groups": [{
+            "name": "Klarinette 2", "pages": [0, 1],
+            "assignment": {"instrument": "Klarinette", "voice": "2"},
+        }]}
+        with project_voice_lock(self.project):
+            self.assertEqual(self.client.post(split, json=second).status_code, 409)
+
+        # An invalid or empty replacement leaves the active set intact.
+        self.assertEqual(self.client.post(split, json={"groups": [{"name": "Bad", "pages": [0, 99]}]}).status_code, 400)
+        self.assertEqual(self.client.post(split, json={"groups": []}).json()["created_files"], [])
+        for filename, contents in initial.items():
+            self.assertEqual((self.project / filename).read_bytes(), contents)
+
+        response = self.client.post(split, json=second)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["created_files"], ["set_Klarinette 2.pdf"])
+        [archive] = (self.project / ".previous-voice-splits" / "set.pdf").iterdir()
+        for filename, contents in initial.items():
+            self.assertFalse((self.project / filename).exists())
+            self.assertEqual((archive / filename).read_bytes(), contents)
+            self.assertIsNotNone(load_voice_record(archive, filename))
+        self.assertEqual(load_confirmed_assignment(archive, "set_Klarinette 1.pdf")["voice"], "1")
+        self.assertEqual((self.project / "set.pdf").read_bytes(), original)
+
+        job_id, results = self.run_job()
+        self.assertEqual(set(results), {"set_Klarinette 2.pdf", "other_Horn.pdf", "set_Manuell.pdf"})
+        _, names, manifest = self.finalize(job_id, results)
+        self.assertEqual([v["voice"] for v in manifest["voices"] if v["instrument"] == "Klarinette"], ["2"])
+        self.assertTrue(any(name.endswith("Klarinette 2.pdf") for name in names))
+        self.assertFalse(any(name.endswith("Klarinette 1.pdf") for name in names))
+
+    def test_failed_publish_restores_previous_pdf_and_sidecar(self):
+        self.upload("set.pdf", ["Horn"])
+        split = "/projects/Serenade/files/set.pdf/split-voices"
+        response = self.client.post(split, json={"groups": [
+            {"name": "Horn", "pages": [0], "assignment": {"instrument": "Horn", "voice": "1"}},
+        ]})
+        self.assertEqual(response.status_code, 200, response.text)
+        pdf = self.project / "set_Horn.pdf"
+        original = pdf.read_bytes()
+        link = os.link
+
+        def fail_sidecar(source, target):
+            if target.suffix == ".json":
+                raise OSError("simulated publish failure")
+            return link(source, target)
+
+        with patch("core.voice_split_revisions.os.link", side_effect=fail_sidecar):
+            response = self.client.post(split, json={"groups": [
+                {"name": "Horn", "pages": [0], "assignment": {"instrument": "Horn", "voice": "2"}},
+            ]})
+        self.assertEqual(response.status_code, 500, response.text)
+        self.assertEqual(pdf.read_bytes(), original)
+        self.assertEqual(load_confirmed_assignment(self.project, pdf.name)["voice"], "1")
+
+    def test_review_draft_resumes_without_analysis_and_is_bound_to_source(self):
+        self.upload("set.pdf", ["Horn"])
+        path = "/projects/Serenade/files/set.pdf"
+        analyzed = {"groups": [], "page_count": 1}
+        with patch("core.voice_split.analyze_pdf_voices", return_value=analyzed) as analyze:
+            fresh = self.client.post(path + "/analyze-voices?resume_draft=true").json()
+            draft = {"source_revision": fresh["source_revision"], "page_count": 1,
+                     "groups": [{"name": "Horn 2", "pages": [{"page": 0}], "reviewed": True}],
+                     "separate_sets": []}
+            saved = self.client.put(path + "/voice-draft", json=draft)
+            self.assertEqual(saved.status_code, 200, saved.text)
+            self.assertEqual(self.client.post(path + "/analyze-voices?resume_draft=true").json(), {"draft": draft})
+            analyze.assert_called_once()
+            make_score(self.project / "set.pdf", ["Changed Horn"])
+            changed = self.client.post(path + "/analyze-voices?resume_draft=true").json()
+            self.assertNotIn("draft", changed)
+            self.assertNotEqual(changed["source_revision"], draft["source_revision"])
+            self.assertEqual(self.client.put(path + "/voice-draft", json=draft).status_code, 409)
+            self.assertEqual(self.client.post(path + "/split-voices", json={
+                "source_revision": draft["source_revision"], "groups": [{"name": "Stale", "pages": [0]}],
+            }).status_code, 409)
+            updated = {**draft, "source_revision": changed["source_revision"]}
+            self.assertEqual(self.client.put(path + "/voice-draft", json=updated).status_code, 200)
+            self.assertEqual(self.client.post(path + "/split-voices", json={
+                "source_revision": updated["source_revision"], "groups": [{"name": "Horn", "pages": [0]}],
+            }).status_code, 200)
+            self.assertNotIn("draft", self.client.post(path + "/analyze-voices?resume_draft=true").json())
 
     def test_language_change_keeps_confirmed_assignment(self):
         self.upload("set.pdf", ["Horn in F"])

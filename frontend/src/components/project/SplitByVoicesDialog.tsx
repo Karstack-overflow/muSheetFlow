@@ -18,26 +18,16 @@ import { Checkbox } from "../ui/checkbox";
 import { Label } from "../ui/label";
 import { analyzeVoicesMutationOptions, mappingsQueryOptions, splitVoicesMutationOptions } from "@/lib/queries";
 import { queryClient } from "@/main";
-import type { VoiceAssignment, VoiceGroup } from "@/lib/types";
+import { api } from "@/lib/api";
+import type { VoiceAssignment, VoiceGroup, VoiceReviewDraft } from "@/lib/types";
 
-type LocalPage = {
-  page: number;
-  thumbnail?: string;
-  // Attached without a heading or page number; shown so it can be checked.
-  inferred?: boolean;
-};
+type LocalGroup = VoiceReviewDraft["groups"][number];
 
-type LocalGroup = {
-  name: string;
-  assignment: VoiceAssignment;
-  kind?: VoiceGroup['kind'];
-  review?: boolean;
-  // Copies of one print share copySet; further copies start excluded from the export.
-  copySet?: number;
-  copy?: { number: number; count: number };
-  excluded?: boolean;
-  pages: LocalPage[];
-};
+function isOpenForReview(group: LocalGroup) {
+  return !group.excluded && group.pages.length > 0 &&
+    (!group.assignment.instrument.trim() ||
+      (!group.reviewed && (group.review || !!group.reviewReasons?.length)));
+}
 
 const EMPTY_ASSIGNMENT: VoiceAssignment = { instrument: "", voice: "", key: "", clef: "" };
 const ASSIGNMENT_FIELDS = ["instrument", "voice", "key", "clef"] as const;
@@ -70,6 +60,7 @@ function toLocalGroups(groups: VoiceGroup[]): LocalGroup[] {
     },
     kind: g.kind,
     review: g.needs_review,
+    reviewReasons: g.review_reasons,
     copySet: g.copy?.of,
     copy: g.copy ? { number: g.copy.number, count: g.copy.count } : undefined,
     excluded: g.kind === 'cover' || g.kind === 'instrument_list' || g.kind === 'advertisement'
@@ -98,6 +89,9 @@ export default function SplitByVoicesDialog({
   const { t } = useTranslation();
   const [groups, setGroups] = useState<LocalGroup[]>([]);
   const [pageCount, setPageCount] = useState<number>(0);
+  const [sourceRevision, setSourceRevision] = useState("");
+  const [onlyOpen, setOnlyOpen] = useState(false);
+  const [saved, setSaved] = useState<{ groups: LocalGroup[]; separateSets: Set<number> } | null>(null);
   // Copy sets shown as one card per copy; all others show only their first copy.
   const [separateSets, setSeparateSets] = useState<Set<number>>(new Set());
 
@@ -128,6 +122,30 @@ export default function SplitByVoicesDialog({
 
   const analyzeMutation = useMutation(analyzeVoicesMutationOptions());
   const splitMutation = useMutation(splitVoicesMutationOptions());
+  const saveDraft = useMutation({
+    mutationFn: ({ draft }: { draft: VoiceReviewDraft; close: boolean; sets: Set<number> }) =>
+      api.put(`/projects/${encodeURIComponent(project)}/files/${encodeURIComponent(filename)}/voice-draft`, draft),
+    onSuccess: (_, { draft, close, sets }) => {
+      setSaved({ groups: draft.groups, separateSets: sets });
+      if (close && draft.groups === groups && sets === separateSets) onOpenChange(false);
+      else toast.success(t("voiceSplit.draftSaved"));
+    },
+    onError: () => toast.error(t("voiceSplit.draftError")),
+  });
+
+  const saveReview = (close: boolean) =>
+    saveDraft.mutate({
+      close,
+      sets: separateSets,
+      draft: { source_revision: sourceRevision, page_count: pageCount, separate_sets: [...separateSets], groups },
+    });
+
+  const hasChanges = !!sourceRevision && (groups !== saved?.groups || separateSets !== saved?.separateSets);
+  const closeReview = () => {
+    if (saveDraft.isPending || splitMutation.isPending) return;
+    if (hasChanges) saveReview(true);
+    else onOpenChange(false);
+  };
   const mappings = useQuery({ ...mappingsQueryOptions(), enabled: open });
   const instrumentNames = useMemo(
     () => Array.from(new Set((mappings.data ?? []).map((m) => (m as Record<string, string>)[targetLanguage] || m.English).filter(Boolean))).sort(),
@@ -135,21 +153,27 @@ export default function SplitByVoicesDialog({
   );
 
   useEffect(() => {
-    if (!open) {
-      setGroups([]);
-      setPageCount(0);
-      setSeparateSets(new Set());
-      return;
-    }
+    if (!open) return;
+    let current = true;
     analyzeMutation.mutate(
       { projectName: project, filename, targetLanguage },
       {
         onSuccess: (data) => {
-          setGroups(toLocalGroups(data.groups));
-          setPageCount(data.page_count);
+          if (!current) return;
+          const draft = "draft" in data ? data.draft : null;
+          const nextGroups = "draft" in data ? data.draft.groups : toLocalGroups(data.groups);
+          const nextSeparateSets = new Set(draft?.separate_sets);
+          setSaved({ groups: nextGroups, separateSets: nextSeparateSets });
+          setGroups(nextGroups);
+          setSeparateSets(nextSeparateSets);
+          setPageCount("draft" in data ? data.draft.page_count : data.page_count);
+          setSourceRevision("draft" in data ? data.draft.source_revision : data.source_revision);
+          setOnlyOpen(false);
+          if (draft) toast.success(t("voiceSplit.draftResumed"));
         },
       },
     );
+    return () => { current = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, project, filename, targetLanguage]);
 
@@ -160,6 +184,8 @@ export default function SplitByVoicesDialog({
       const next = prev.map((g) => ({ ...g, pages: [...g.pages] }));
       const [moved] = next[groupIdx].pages.splice(pageIdx, 1);
       next[target].pages.push(moved);
+      next[target].reviewed = false;
+      next[groupIdx].reviewed = false;
       next[target].pages.sort((a, b) => a.page - b.page);
       return next;
     });
@@ -191,7 +217,7 @@ export default function SplitByVoicesDialog({
       const assignment = { ...g.assignment, [field]: value };
       // Keep a generated name in step with the fields; a custom name stays as typed.
       const followsFields = g.name === assignmentName(g.assignment) || g.name === "Unknown" || !g.name.trim();
-      return { ...g, assignment, name: followsFields ? assignmentName(assignment) || g.name : g.name };
+      return { ...g, reviewed: false, assignment, name: followsFields ? assignmentName(assignment) || g.name : g.name };
       });
     });
   };
@@ -252,6 +278,7 @@ export default function SplitByVoicesDialog({
         projectName: project,
         filename,
         groups: payload,
+        sourceRevision,
       },
       {
         onSuccess: (data) => {
@@ -265,14 +292,22 @@ export default function SplitByVoicesDialog({
 
   const isAnalyzing = analyzeMutation.isPending;
   const isSplitting = splitMutation.isPending;
+  const openGroups = groups.filter((group) => !hidden(group, groups) && isOpenForReview(group)).length;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) closeReview(); }}>
       <DialogContent className="sm:max-w-5xl max-h-[90vh] overflow-hidden flex flex-col">
         <DialogHeader>
           <DialogTitle>{t("voiceSplit.title", { filename })}</DialogTitle>
           <DialogDescription>{t("voiceSplit.description")}</DialogDescription>
         </DialogHeader>
+
+        {groups.length > 0 && (
+          <Label className="flex gap-2">
+            <Checkbox checked={onlyOpen} onCheckedChange={(checked) => setOnlyOpen(checked === true)} />
+            {t("voiceSplit.onlyOpen", { count: openGroups })}
+          </Label>
+        )}
 
         <div className="flex-1 overflow-y-auto -mx-4 px-4 py-2">
           {isAnalyzing ? (
@@ -287,7 +322,7 @@ export default function SplitByVoicesDialog({
           ) : (
             <div className="flex flex-col gap-3">
               {groups.map((group, gIdx) => {
-                if (hidden(group, groups)) return null;
+                if (hidden(group, groups) || (onlyOpen && !isOpenForReview(group))) return null;
                 const collapsedCopies = group.copy?.number === 1 && group.copySet !== undefined
                   && !separateSets.has(group.copySet)
                   ? groups.filter((g) => g.copySet === group.copySet && hidden(g, groups))
@@ -330,7 +365,22 @@ export default function SplitByVoicesDialog({
                       <span className="text-destructive">{t("voiceSplit.unconfirmed")}</span>
                     )}
                     {group.kind && group.kind !== "part" && <span>{t(`voiceSplit.kinds.${group.kind}`)}</span>}
-                    {group.review && <span>{t("voiceSplit.needsReview")}</span>}
+                    {!!group.reviewReasons?.length && (
+                      <ul className="list-disc pl-5">
+                        {group.reviewReasons.map((reason) => <li key={reason}>{t(`voiceSplit.reasons.${reason}`)}</li>)}
+                      </ul>
+                    )}
+                    {group.review && !group.reviewReasons?.length && <span>{t("voiceSplit.needsReview")}</span>}
+                    {(group.review || !!group.reviewReasons?.length) && (
+                      <Button variant="outline" size="sm"
+                        disabled={!group.assignment.instrument.trim()}
+                        onClick={() => setGroups((current) => current.map((g, index) =>
+                          index === gIdx ? { ...g, reviewed: !g.reviewed } : g
+                        ))}
+                      >
+                        {t(group.reviewed ? "voiceSplit.reopenReview" : "voiceSplit.markReviewed")}
+                      </Button>
+                    )}
                     {group.copy && (collapsedCopies.length > 0 ? (
                       <span>
                         {t("voiceSplit.copies", { count: collapsedCopies.length + 1 })}
@@ -413,6 +463,7 @@ export default function SplitByVoicesDialog({
                 </div>
                 );
               })}
+              {onlyOpen && openGroups === 0 && <p>{t("voiceSplit.noOpen")}</p>}
               <datalist id="voice-split-instruments">
                 {instrumentNames.map((name) => <option key={name} value={name} />)}
               </datalist>
@@ -430,14 +481,19 @@ export default function SplitByVoicesDialog({
         <DialogFooter>
           <Button
             variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={isSplitting}
+            onClick={closeReview}
+            disabled={isSplitting || saveDraft.isPending}
           >
             {t("voiceSplit.cancel")}
           </Button>
+          <Button variant="outline" onClick={() => saveReview(false)}
+            disabled={!hasChanges || isSplitting || saveDraft.isPending}
+          >
+            {t("voiceSplit.saveDraft")}
+          </Button>
           <Button
             onClick={handleSplit}
-            disabled={isAnalyzing || isSplitting || !validation.ok}
+            disabled={isAnalyzing || isSplitting || saveDraft.isPending || !validation.ok}
           >
             {isSplitting ? (
               <>

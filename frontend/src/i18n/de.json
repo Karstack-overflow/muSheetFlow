@@ -100,6 +100,24 @@
     "sourceFile": "Quelldatei"
   },
   "voiceSplit": {
+    "saveDraft": "Entwurf speichern",
+    "draftSaved": "Prüfentwurf gespeichert.",
+    "draftResumed": "Prüfentwurf fortgesetzt.",
+    "draftError": "Der Prüfentwurf konnte nicht gespeichert werden. Öffne die Prüfung neu, wenn sich das PDF geändert hat.",
+    "onlyOpen": "Nur offene Fälle ({{count}})",
+    "noOpen": "Keine offenen Fälle.",
+    "markReviewed": "Als geprüft markieren",
+    "reopenReview": "Erneut prüfen",
+    "cancel": "Schliessen",
+    "reasons": {
+      "unknown_part": "Keine eindeutige Stimmbezeichnung erkannt.",
+      "uncertain_label": "Die OCR hat die Stimmbezeichnung nicht eindeutig erkannt.",
+      "conflicting_footer": "Die Angabe in der Fusszeile widerspricht der Stimmgruppe.",
+      "repeated_label": "Die Stimmbezeichnung folgt direkt auf eine Gruppe mit demselben Namen.",
+      "starts_after_page_one": "Die Gruppe beginnt nach Seite 1.",
+      "same_label_different_prints": "Mehrere unterschiedliche Drucke tragen dieselbe Stimmbezeichnung.",
+      "inferred_continuation": "Mindestens eine Seite wurde ohne eigene Stimmbezeichnung zugeordnet."
+    },
     "needsReview": "Seitenzuordnung prüfen",
     "copy": "Exemplar {{number}} von {{count}} (gleicher Druck)",
     "copies": "{{count}} Exemplare (gleicher Druck)",
@@ -121,7 +139,6 @@
     "moveRight": "In nächste Gruppe",
     "removeGroup": "Gruppe entfernen",
     "addGroup": "Neue Gruppe",
-    "cancel": "Abbrechen",
     "split": "Splitten",
     "splitting": "Splitte…",
     "success": "{{count}} Stimm-PDFs erstellt.",

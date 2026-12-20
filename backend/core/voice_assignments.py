@@ -1,6 +1,6 @@
 """Persist voice assignments confirmed in the split dialog next to the generated PDFs.
 
-Each generated voice PDF may have one sidecar in ``.voice-assignments/``. The sidecar
+Each generated voice PDF has one sidecar in ``.voice-assignments/``. The sidecar
 records the confirmed fields and the SHA-256 of the PDF it describes, so a later file
 with the same name never inherits a stale confirmation.
 """
@@ -25,21 +25,21 @@ class ConfirmedAssignment(BaseModel):
 
 def normalize_assignment(value):
     """Return the stripped fields, or None when the instrument is still unresolved."""
-    if value is None:
-        return None
     if isinstance(value, BaseModel):
         value = value.model_dump()
+    if not isinstance(value, dict):
+        return None
     fields = {field: str(value.get(field) or "").strip() for field in ASSIGNMENT_FIELDS}
     if fields["instrument"].casefold() in _UNKNOWN_INSTRUMENTS:
         return None
     return fields
 
 
-def _sidecar(project_path, filename):
+def voice_assignment_path(project_path, filename):
     return Path(project_path) / ".voice-assignments" / f"{filename}.json"
 
 
-def _file_digest(path):
+def file_digest(path):
     digest = sha256()
     with open(path, "rb") as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
@@ -49,14 +49,11 @@ def _file_digest(path):
 
 def save_confirmed_assignment(project_path, filename, assignment, source=None, pages=None):
     fields = normalize_assignment(assignment)
-    target = _sidecar(project_path, filename)
-    if fields is None:
-        target.unlink(missing_ok=True)
-        return None
+    target = voice_assignment_path(project_path, filename)
     record = {
         "version": 1,
         "assignment": fields,
-        "sha256": _file_digest(Path(project_path) / filename),
+        "sha256": file_digest(Path(project_path) / filename),
         "source": source,
         "pages": pages,
     }
@@ -67,19 +64,25 @@ def save_confirmed_assignment(project_path, filename, assignment, source=None, p
     return fields
 
 
-def load_confirmed_assignment(project_path, filename):
-    """Return the confirmed fields for an unchanged PDF, otherwise None."""
-    path = _sidecar(project_path, filename)
+def load_voice_record(project_path, filename, *, source=None):
+    """Read provenance and assignment only for the PDF described by the sidecar."""
+    path = voice_assignment_path(project_path, filename)
     try:
         with path.open(encoding="utf-8") as stream:
             record = json.load(stream)
-        fields = normalize_assignment(record.get("assignment"))
-        if fields is None or record.get("sha256") != _file_digest(Path(project_path) / filename):
+        if source is not None and record.get("source") != source:
+            return None
+        if record.get("sha256") != file_digest(Path(project_path) / filename):
             return None
     except (OSError, ValueError, AttributeError):
         return None
-    return fields
+    return record
+
+
+def load_confirmed_assignment(project_path, filename):
+    record = load_voice_record(project_path, filename)
+    return normalize_assignment(record.get("assignment")) if record else None
 
 
 def delete_confirmed_assignment(project_path, filename):
-    _sidecar(project_path, filename).unlink(missing_ok=True)
+    voice_assignment_path(project_path, filename).unlink(missing_ok=True)
