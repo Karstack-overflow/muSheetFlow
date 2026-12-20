@@ -230,8 +230,10 @@ Sets often contain several printed copies of a part. Groups with the same label
 and page count are compared page by page: after aligning the scans, the ink of
 each page must lie on the ink of the other. Scans of one print match closely,
 pencil marks included, while parts that differ only in their clef do not. The
-split dialog shows such groups as *copy 1 of 3*, exports only the first copy by
-default and offers to export all of them.
+split dialog shows the copies of a print as one card, such as *3 copies (same
+print)* with the pages of the further copies, exports only the first copy by
+default and offers to export all of them. Name and fields of the card apply to
+every copy, and *Show copies separately* opens one card per copy.
 
 The clef of each part is read from the start of its first staff: a treble clef
 reaches well above and below the staff, a bass clef sits in its upper half. The

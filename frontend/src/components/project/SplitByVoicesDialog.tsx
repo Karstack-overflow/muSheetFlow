@@ -46,6 +46,18 @@ function assignmentName(a: VoiceAssignment) {
   return [a.instrument, a.voice, a.key].filter(Boolean).join(" ");
 }
 
+function isFurtherCopy(g: LocalGroup) {
+  return (g.copy?.number ?? 1) > 1;
+}
+
+// Pages of a group as "4" or "4–6", one-based.
+function pageRange(g: LocalGroup) {
+  if (g.pages.length === 0) return "";
+  const first = g.pages[0].page + 1;
+  const last = g.pages[g.pages.length - 1].page + 1;
+  return first === last ? `${first}` : `${first}–${last}`;
+}
+
 function toLocalGroups(groups: VoiceGroup[]): LocalGroup[] {
   return groups.map((g) => ({
     name: g.name,
@@ -86,6 +98,33 @@ export default function SplitByVoicesDialog({
   const { t } = useTranslation();
   const [groups, setGroups] = useState<LocalGroup[]>([]);
   const [pageCount, setPageCount] = useState<number>(0);
+  // Copy sets shown as one card per copy; all others show only their first copy.
+  const [separateSets, setSeparateSets] = useState<Set<number>>(new Set());
+
+  // A further copy hides behind the card of its first copy while that card exists.
+  const hidden = (g: LocalGroup, all: LocalGroup[]) =>
+    isFurtherCopy(g) && g.copySet !== undefined && !separateSets.has(g.copySet)
+    && all.some((h) => h.copySet === g.copySet && h.copy?.number === 1);
+  // The group and the hidden copies behind its card, which follow its name and fields.
+  const withHiddenCopies = (groupIdx: number, all: LocalGroup[]) => {
+    const group = all[groupIdx];
+    return new Set([groupIdx, ...all.flatMap((g, i) =>
+      group.copy?.number === 1 && g.copySet === group.copySet && hidden(g, all) ? [i] : [])]);
+  };
+  const visibleNeighbour = (groupIdx: number, direction: -1 | 1) => {
+    for (let i = groupIdx + direction; i >= 0 && i < groups.length; i += direction) {
+      if (!hidden(groups[i], groups)) return i;
+    }
+    return -1;
+  };
+  const toggleSeparate = (copySet: number | undefined) => {
+    if (copySet === undefined) return;
+    setSeparateSets((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(copySet)) next.add(copySet);
+      return next;
+    });
+  };
 
   const analyzeMutation = useMutation(analyzeVoicesMutationOptions());
   const splitMutation = useMutation(splitVoicesMutationOptions());
@@ -99,6 +138,7 @@ export default function SplitByVoicesDialog({
     if (!open) {
       setGroups([]);
       setPageCount(0);
+      setSeparateSets(new Set());
       return;
     }
     analyzeMutation.mutate(
@@ -114,8 +154,8 @@ export default function SplitByVoicesDialog({
   }, [open, project, filename, targetLanguage]);
 
   const movePage = (groupIdx: number, pageIdx: number, direction: -1 | 1) => {
-    const target = groupIdx + direction;
-    if (target < 0 || target >= groups.length) return;
+    const target = visibleNeighbour(groupIdx, direction);
+    if (target < 0) return;
     setGroups((prev) => {
       const next = prev.map((g) => ({ ...g, pages: [...g.pages] }));
       const [moved] = next[groupIdx].pages.splice(pageIdx, 1);
@@ -137,17 +177,23 @@ export default function SplitByVoicesDialog({
   };
 
   const renameGroup = (groupIdx: number, name: string) => {
-    setGroups((prev) => prev.map((g, i) => (i === groupIdx ? { ...g, name } : g)));
+    setGroups((prev) => {
+      const targets = withHiddenCopies(groupIdx, prev);
+      return prev.map((g, i) => (targets.has(i) ? { ...g, name } : g));
+    });
   };
 
   const assignField = (groupIdx: number, field: keyof VoiceAssignment, value: string) => {
-    setGroups((prev) => prev.map((g, i) => {
-      if (i !== groupIdx) return g;
+    setGroups((prev) => {
+      const targets = withHiddenCopies(groupIdx, prev);
+      return prev.map((g, i) => {
+      if (!targets.has(i)) return g;
       const assignment = { ...g.assignment, [field]: value };
       // Keep a generated name in step with the fields; a custom name stays as typed.
       const followsFields = g.name === assignmentName(g.assignment) || g.name === "Unknown" || !g.name.trim();
       return { ...g, assignment, name: followsFields ? assignmentName(assignment) || g.name : g.name };
-    }));
+      });
+    });
   };
 
   const addGroup = () => {
@@ -240,7 +286,13 @@ export default function SplitByVoicesDialog({
             </p>
           ) : (
             <div className="flex flex-col gap-3">
-              {groups.map((group, gIdx) => (
+              {groups.map((group, gIdx) => {
+                if (hidden(group, groups)) return null;
+                const collapsedCopies = group.copy?.number === 1 && group.copySet !== undefined
+                  && !separateSets.has(group.copySet)
+                  ? groups.filter((g) => g.copySet === group.copySet && hidden(g, groups))
+                  : [];
+                return (
                 <div
                   key={gIdx}
                   className="rounded-lg border bg-card p-3 flex flex-col gap-2"
@@ -279,8 +331,19 @@ export default function SplitByVoicesDialog({
                     )}
                     {group.kind && group.kind !== "part" && <span>{t(`voiceSplit.kinds.${group.kind}`)}</span>}
                     {group.review && <span>{t("voiceSplit.needsReview")}</span>}
-                    {group.copy && (
+                    {group.copy && (collapsedCopies.length > 0 ? (
+                      <span>
+                        {t("voiceSplit.copies", { count: collapsedCopies.length + 1 })}
+                        {" · "}
+                        {t("voiceSplit.furtherCopyPages", { pages: collapsedCopies.map(pageRange).join(", ") })}
+                      </span>
+                    ) : (
                       <span>{t("voiceSplit.copy", { number: group.copy.number, count: group.copy.count })}</span>
+                    ))}
+                    {group.copy?.number === 1 && (
+                      <Button variant="outline" size="sm" onClick={() => toggleSeparate(group.copySet)}>
+                        {collapsedCopies.length > 0 ? t("voiceSplit.showCopies") : t("voiceSplit.joinCopies")}
+                      </Button>
                     )}
                     {group.copy?.number === 1 && (
                       <Button variant="outline" size="sm" onClick={() => toggleCopies(group.copySet)}>
@@ -328,7 +391,7 @@ export default function SplitByVoicesDialog({
                           <Button
                             variant="ghost"
                             size="icon-sm"
-                            disabled={gIdx === 0}
+                            disabled={visibleNeighbour(gIdx, -1) < 0}
                             onClick={() => movePage(gIdx, pIdx, -1)}
                             aria-label={t("voiceSplit.moveLeft")}
                           >
@@ -337,7 +400,7 @@ export default function SplitByVoicesDialog({
                           <Button
                             variant="ghost"
                             size="icon-sm"
-                            disabled={gIdx === groups.length - 1}
+                            disabled={visibleNeighbour(gIdx, 1) < 0}
                             onClick={() => movePage(gIdx, pIdx, 1)}
                             aria-label={t("voiceSplit.moveRight")}
                           >
@@ -348,7 +411,8 @@ export default function SplitByVoicesDialog({
                     ))}
                   </div>
                 </div>
-              ))}
+                );
+              })}
               <datalist id="voice-split-instruments">
                 {instrumentNames.map((name) => <option key={name} value={name} />)}
               </datalist>
