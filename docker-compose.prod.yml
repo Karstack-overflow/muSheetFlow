@@ -1,6 +1,7 @@
 services:
   app:
-    image: ghcr.io/3engel/musheetflow:latest
+    # Set MUSHEETFLOW_IMAGE (e.g. in .env) to run another build, such as a fork's image.
+    image: ${MUSHEETFLOW_IMAGE:-ghcr.io/karstack-overflow/musheetflow:latest}
     container_name: muSheetFlow
     ports:
       - "3000:8000"
