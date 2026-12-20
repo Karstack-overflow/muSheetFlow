@@ -34,7 +34,7 @@ EXPOSE 8000
 FROM backend AS runner
 
 # Links the ghcr package to the GitHub repository
-LABEL org.opencontainers.image.source=https://github.com/3engel/muSheetFlow
+LABEL org.opencontainers.image.source=https://github.com/Karstack-overflow/muSheetFlow
 
 COPY backend/ .
 COPY --from=frontend-build /frontend/dist ./static

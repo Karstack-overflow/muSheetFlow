@@ -32,12 +32,26 @@ A full-stack application for processing and organizing music sheet documents. It
 
 The app ships as a single image: FastAPI serves the API under `/api` and the built frontend.
 
+The CI builds this image after the tests pass and publishes it to the GitHub
+Container Registry of the repository: `latest` for every push to `master`, and
+`1.2.0` and `1.2` for a tag `v1.2.0`. Pull requests only check that it builds.
+
 ```bash
-./docker-build.sh                                # build ghcr.io/3engel/musheetflow:latest
+docker compose -f docker-compose.prod.yml pull     # ghcr.io/karstack-overflow/musheetflow:latest
 docker compose -f docker-compose.prod.yml up -d
 ```
 
 - App: http://localhost:3000
+- Update: run the same two commands again; the data in `./data` is kept.
+- Another image, such as a version tag or another fork: set
+  `MUSHEETFLOW_IMAGE=ghcr.io/<owner>/musheetflow:<tag>` in a `.env` file next to
+  the compose file.
+- Build locally instead: `./docker-build.sh` (same name, or `MUSHEETFLOW_IMAGE`).
+
+GitHub publishes a new package as private. Either make it public under the
+package settings (*Packages → musheetflow → Package settings → Change visibility*),
+or log in on the server first with a token that may read packages:
+`docker login ghcr.io -u <github user>`.
 
 ### Run with Podman Quadlet (server)
 
@@ -50,7 +64,7 @@ Wants=network-online.target
 After=network-online.target
 
 [Container]
-Image=ghcr.io/3engel/musheetflow:latest
+Image=ghcr.io/karstack-overflow/musheetflow:latest
 ContainerName=muSheetFlow
 AutoUpdate=registry
 PublishPort=3000:8000
