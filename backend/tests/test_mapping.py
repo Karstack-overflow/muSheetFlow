@@ -21,6 +21,27 @@ class MappingTests(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
+    def test_tenore_is_more_specific_than_flicorno(self):
+        from core.part_labels import read_label
+
+        self.assertEqual(read_label(["Flicorno Tenore 2"], "Deutsch", load_mapping()),
+                         (("Tenorhorn", "2", ""), False))
+
+    def test_remember_term_preserves_voice_key_and_translation(self):
+        from core.part_labels import read_label
+
+        mapping.add_instrument_term("Flicorno Locale", "Tenorhorn", "Deutsch")
+        mapping.add_instrument_term("flicorno locale", "Tenorhorn", "Deutsch")
+        self.assertEqual(read_label(["Flicorno Locale 3 in Bb"], "English", load_mapping()),
+                         (("Tenorhorn", "3", "Bb"), False))
+        self.assertEqual(mapping.standardize_name("Flicorno Locale 1")["instrument"], "Tenorhorn")
+        self.assertEqual(self.file.read_text().lower().count("flicorno locale"), 1)
+        before = self.file.read_bytes()
+        for term in ("Horn", "Flicorno Locale 2", "abc, def", "Flicorno in F"):
+            with self.assertRaises(ValueError):
+                mapping.add_instrument_term(term, "Tuba", "Deutsch")
+        self.assertEqual(self.file.read_bytes(), before)
+
     def test_without_a_saved_mapping_the_defaults_apply(self):
         self.assertEqual(len(load_mapping()), len(DEFAULT_MAPPING))
 

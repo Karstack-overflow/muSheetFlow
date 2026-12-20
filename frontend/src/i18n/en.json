@@ -156,6 +156,12 @@
     "unconfirmed": "No instrument, so nothing is confirmed – the export job will suggest one by OCR."
   },
   "review": {
+    "remember": "Remember spelling",
+    "termHelp": "Enter only the instrument name. This applies to future analyses of all projects. Edit it in the instrument mapping.",
+    "term": "New spelling",
+    "addTerm": "Save for {{instrument}}",
+    "termSaved": "Spelling saved.",
+    "termError": "Check the term without part number or key. Existing mappings cannot be overwritten.",
     "summary": "{{pages}} pages · {{parts}} parts · {{duplicates}} extra copies",
     "check": "Review",
     "checked": "Reviewed",

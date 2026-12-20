@@ -6,7 +6,7 @@ import shutil
 import uuid
 from datetime import datetime
 from pathlib import Path
-from typing import Any, List, Optional
+from typing import Any, List, Literal, Optional
 from urllib.parse import quote
 
 import pymupdf as fitz
@@ -19,7 +19,7 @@ from pydantic import BaseModel, field_validator
 from api_jobs import ExportJobRequest, background_export_task, jobs_db, load_jobs, save_job_meta, write_job_json
 from core.export_package import PackageRequest, build_export_plan, metadata_defaults, write_export_zip
 from core.export_settings import ExportSettings, load_export_settings, save_export_settings
-from core.mapping import load_mapping, save_mapping, standardize_name
+from core.mapping import add_instrument_term, load_mapping, save_mapping, standardize_name
 from core.processor import (
     deskew_image,
     extract_instrument_name_ocr,
@@ -514,6 +514,21 @@ async def get_mapping():
 @app.post("/mapping")
 async def update_mapping(mapping: list[Any]):
     save_mapping(mapping)
+    return {"status": "success"}
+
+
+class InstrumentTerm(BaseModel):
+    term: str
+    instrument: str
+    language: Literal["Deutsch", "English"]
+
+
+@app.post("/mapping/terms")
+async def remember_term(rule: InstrumentTerm):
+    try:
+        add_instrument_term(rule.term, rule.instrument, rule.language)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     return {"status": "success"}
 
 

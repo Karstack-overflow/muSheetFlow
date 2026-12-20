@@ -22,6 +22,8 @@ class DraftGroup(BaseModel):
     kind: str | None = None
     review: bool = False
     reviewReasons: list[str] = Field(default_factory=list)
+    labelHint: str = ""
+    detectedInstrument: str | None = None
     reviewed: bool = False
     copySet: NonNegativeInt | None = None
     print_copy: DraftCopy | None = Field(default=None, alias="copy")

@@ -88,6 +88,8 @@ export type VoiceReviewDraft = {
     kind?: VoiceGroup["kind"]
     review?: boolean
     reviewReasons?: string[]
+    labelHint?: string
+    detectedInstrument?: string
     reviewed?: boolean
     copySet?: number
     copy?: { number: number; count: number }

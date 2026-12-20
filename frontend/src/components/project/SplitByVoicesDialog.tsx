@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../ui/dialog";
+import RememberTerm from "../RememberTerm";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Checkbox } from "../ui/checkbox";
@@ -59,6 +60,8 @@ function toLocalGroups(groups: VoiceGroup[]): LocalGroup[] {
       clef: g.clef ?? "",
     },
     kind: g.kind,
+    labelHint: g.raw_ocr.find(Boolean)?.slice(0, 100),
+    detectedInstrument: g.instrument,
     review: g.needs_review,
     reviewReasons: g.review_reasons,
     copySet: g.copy?.of,
@@ -375,6 +378,11 @@ export default function SplitByVoicesDialog({
                       />
                     ))}
                   </div>
+                  {group.assignment.instrument !== group.detectedInstrument &&
+                    instrumentNames.includes(group.assignment.instrument) && (
+                      <RememberTerm key={group.pages[0]?.page} hint={group.labelHint ?? ""}
+                        language={targetLanguage} instrument={group.assignment.instrument} />
+                    )}
                   <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
                     {!group.excluded && !group.assignment.instrument.trim() && (
                       <span className="text-destructive">{t("voiceSplit.unconfirmed")}</span>

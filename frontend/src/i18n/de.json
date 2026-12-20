@@ -156,6 +156,12 @@
     "unconfirmed": "Ohne Instrument keine bestätigte Zuordnung – der Exportjob schlägt sie per OCR vor."
   },
   "review": {
+    "remember": "Schreibweise merken",
+    "termHelp": "Nur den Instrumentennamen eintragen. Die Regel gilt für künftige Analysen aller Projekte und kann in der Instrumentenzuordnung geändert werden.",
+    "term": "Neue Schreibweise",
+    "addTerm": "Für {{instrument}} speichern",
+    "termSaved": "Schreibweise gespeichert.",
+    "termError": "Bitte den Begriff ohne Nummer oder Stimmung prüfen. Bereits belegte Begriffe bleiben unverändert.",
     "summary": "{{pages}} Seiten · {{parts}} Stimmen · {{duplicates}} weitere Kopien",
     "check": "Prüfen",
     "checked": "Geprüft",

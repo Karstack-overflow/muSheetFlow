@@ -1,3 +1,4 @@
+import RememberTerm from "@/components/RememberTerm";
 import ScoreExportDialog from "@/components/jobs/ScoreExportDialog";
 import {
   Select,
@@ -344,6 +345,10 @@ function JobEditor({ jobid }: { jobid: string }) {
                     </label>
                   ))}
                 </div>
+                {instrumentsList.includes(r.instrument) && (
+                  <RememberTerm language={jobDetails.target_language} instrument={r.instrument}
+                    hint={r.raw_ocr || r.label_text || ""} />
+                )}
                 <Button variant="outline" size="sm" disabled={!hasInstrument(r)}
                   onClick={() => updatePart(idx, { reviewed: needsReview(r) })}>
                   {t(needsReview(r) ? "voiceSplit.markReviewed" : "voiceSplit.reopenReview")}
