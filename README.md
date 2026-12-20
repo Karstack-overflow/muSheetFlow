@@ -324,6 +324,30 @@ matching `.voice-assignments/<filename>.json` files aside together, then copy
 the chosen archived PDFs and their sidecars back to the corresponding paths
 in the project. Keep the source PDF in place and start the app again.
 
+## Import pre-sorted ZIP parts
+
+Upload PDFs and ZIPs together with the existing multipart project upload. Use
+one project per work. A PDF in an archive represents one part unless you split
+it explicitly. Keep the source archive separately. The project holds unchanged
+PDFs and checksum-bound origin records in `.zip-sources/`. Archive directory
+names are used as evidence only. A colliding basename gets a numeric suffix.
+
+The import stages all files first. Each ZIP can have up to 2,000 entries. The
+combined size of uncompressed PDF members per request is limited to 512 MiB.
+Only stored and deflated PDF members are supported. Encrypted members, unsafe
+paths and invalid PDFs abort the upload. Other file types are skipped.
+
+The job compares PDF subject or keywords, first-page header text, the filename
+and the immediate parent folder. Local header OCR can supplement incomplete
+scan labels. Conflicts stay open. Byte-identical imported PDFs are flagged and
+remain selected until the reviewer excludes them. The review filter never
+changes the ZIP selection. Save the job before leaving to retain the review.
+
+Use **Remember spelling** to add an instrument alias to an existing mapping.
+The explicit action applies to future analyses across projects. A duplicate
+term for a different instrument is rejected. Edit aliases in the mapping
+table. No correction history, additional service or database is required.
+
 ## Score package export
 
 In the job review, open **Prepare ZIP export**, check the score metadata and

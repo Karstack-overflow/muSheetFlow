@@ -2,7 +2,24 @@
 
 Pro Werk empfiehlt sich ein eigenes Projekt. Der Verarbeitungsauftrag liest alle aktiven PDFs eines Projekts. Bereits vorsortierte Einzelstimmen kannst du direkt hochladen. Ein vollständiger Satz und die gleichen Stimmen als Einzeldateien können sonst doppelt im Export auftauchen.
 
-## Prüfen und unterbrechen
+## Vorsortierte Einzelstimmen aus einem ZIP
+
+1. Unter **PDFs verwalten** auf **PDF oder ZIP hinzufügen** klicken. Pro Projekt ein Werk verwenden. Ein Konzertordner mit mehreren Werken wird nicht automatisch nach Titeln getrennt.
+2. Das ZIP auswählen und **Upload starten**. Jede PDF bleibt unverändert. Bei identischen Dateinamen erhält die weitere Datei einen Zusatz wie `(2)`. Der ursprüngliche Pfad steht später bei der Stimme. Das ZIP selbst bitte separat aufbewahren.
+3. Bereits getrennte Stimmen können direkt über **Exporteinstellungen** verarbeitet werden. Enthält das ZIP auch einen Gesamtsatz, diesen vor der Verarbeitung wie unten beschrieben aufteilen.
+4. Im Auftrag **Nur offene Fälle** wählen. Die Karten zeigen die Herkunft der Vorschläge. Bei widersprüchlichen Angaben die Felder anhand der Vorschau ausfüllen und **Als geprüft markieren** wählen. Beim Aufteilen bestätigte Stimmen erscheinen nur dann wieder als offen, wenn du sie bearbeitest oder erneut zur Prüfung öffnest.
+5. Bei identischen PDF-Dateien die benötigten Exemplare über **Ins ZIP aufnehmen** auswählen. Gleiche Dateiinhalte können auch beabsichtigte Mehrfachdrucke sein. Die Auswahl gilt ebenfalls in **ZIP-Export vorbereiten**. Der Filter ändert sie nicht.
+6. Zum Unterbrechen **Zwischenspeichern** wählen. Dadurch bleiben Korrekturen, Prüfstatus und Auswahl in diesem Auftrag erhalten. Vor dem Download die Zielpfade prüfen.
+
+ZIP-Archive dürfen höchstens 2 000 Einträge enthalten. Pro Upload sind insgesamt 512 MiB entpackte PDF-Daten aus ZIPs erlaubt. Unterstützt werden unverschlüsselte PDFs in ZIPs mit Deflate oder ohne Komprimierung. Andere Dateitypen und versteckte Dateien werden übersprungen. Fehlerhafte PDFs oder unsichere Pfade verhindern den gesamten Import.
+
+## Wiederkehrende Schreibweise merken
+
+Nach einer Korrektur ein Instrument aus der vorhandenen Liste wählen. Unter **Schreibweise merken** nur den abweichenden Instrumentennamen eintragen, zum Beispiel `Clarinetto soprano`. Titel, Nummer, Stimmung und Schlüssel weglassen. Die Zuordnung wird erst über die Schaltfläche **Für … speichern** dauerhaft übernommen.
+
+Die Schreibweise gilt für künftige Analysen aller Projekte dieser Installation. Laufende Aufträge und gespeicherte Entwürfe behalten ihre bisherigen Angaben. Die Schreibweise lässt sich in der Instrumentenzuordnung aus der kommaseparierten Begriffsliste entfernen. Bereits belegte Begriffe werden beim Merken nicht umgehängt.
+
+## Vollständigen Satz prüfen und unterbrechen
 
 1. Unter **PDFs verwalten** beim Original **Nach Stimmen trennen** öffnen.
 2. **Nur offene Fälle** einschalten. Den Hinweis und die Seitenbilder jeder Gruppe prüfen. Bei mehreren Drucken mit derselben Bezeichnung besonders auf Stimmung, Notenschlüssel und abweichende Noten achten.
