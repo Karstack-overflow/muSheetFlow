@@ -9,7 +9,7 @@ COPY frontend/ .
 RUN npm run build
 
 # --- Backend base (also used by docker-compose.yml for development) ---
-FROM python:3.10-slim AS backend
+FROM python:3.15-slim AS backend
 
 WORKDIR /app
 
