@@ -2,6 +2,8 @@
 
 A full-stack application for processing and organizing music sheet documents. It helps musicians and orchestras upload PDF sheet music, extract instrument information via OCR, apply transformations, and export standardized results.
 
+[Anleitung für Notenwarte – Prüfung, Korrektur, ZIP und Sicherung](docs/notenwart.md)
+
 ## Features
 
 - **Project-based PDF management** — Upload and organize sheet music into projects
@@ -26,7 +28,7 @@ A full-stack application for processing and organizing music sheet documents. It
 ### Prerequisites
 
 - Docker & Docker Compose **or**
-- Python 3.x + Node.js 18+ + Tesseract OCR (`apt install tesseract-ocr tesseract-ocr-deu tesseract-ocr-ita tesseract-ocr-fra`)
+- Linux with Python 3.15 + Node.js 22 + Tesseract OCR (`apt install tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng tesseract-ocr-ita tesseract-ocr-fra`)
 
 ### Run with Docker (production)
 
@@ -52,6 +54,21 @@ GitHub publishes a new package as private. Either make it public under the
 package settings (*Packages → musheetflow → Package settings → Change visibility*),
 or log in on the server first with a token that may read packages:
 `docker login ghcr.io -u <github user>`.
+
+### Test a feature branch locally
+
+A feature branch push does not update the published image. From a separate
+checkout of the branch, build a local image and start it with an isolated volume.
+The service has no built-in sign-in. Keep it on a trusted network.
+
+```bash
+docker build -t musheetflow:review .
+docker volume create musheetflow-review
+docker run --rm -p 127.0.0.1:3001:8000 -v musheetflow-review:/app/data musheetflow:review
+```
+
+Open http://127.0.0.1:3001. Stop with Ctrl+C. The named volume retains the
+test data and stays separate from the production Compose directory.
 
 ### Run with Podman Quadlet (server)
 
@@ -106,7 +123,7 @@ uvicorn api:app --reload
 
 # Frontend (separate terminal)
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
@@ -116,13 +133,21 @@ Or start both at once:
 cd frontend && npm run start-all
 ```
 
-### Backend Tests
+### Checks before submitting changes
 
-Install `backend/requirements.txt`, then run the tests from `backend/`:
+Run from the repository root with a Python virtual environment activated and
+the OCR language packs installed. Use synthetic PDFs for regression tests.
 
 ```bash
-python -m unittest discover -s tests -v
+python -m pip install -r backend/requirements.txt pytest httpx
+(cd backend && python -m pytest -q tests)
+(cd frontend && npm ci && npm run lint && npx tsc -b && npm run build)
 ```
+
+For a manual smoke test, upload a synthetic two-page score, edit a voice,
+close the review and reopen it. Check that the draft resumes. Split, correct
+the voice on the same source and split again. Start a new job. Check the ZIP
+preview, PDF names and manifest for the corrected part only.
 
 ## Project Structure
 
@@ -139,7 +164,11 @@ muSheetFlow/
 │   │   ├── processor.py        # PDF/image transformation pipeline
 │   │   ├── mapping.py          # Instrument name standardization
 │   │   ├── part_labels.py      # Part labels in headers and OCR text
-│   │   └── voice_split.py      # Page grouping and splitting of full sets
+│   │   ├── voice_split.py      # Page grouping and splitting of full sets
+│   │   ├── voice_drafts.py     # Validation and recovery of review drafts
+│   │   ├── voice_assignments.py # Provenance and confirmed part labels
+│   │   ├── voice_split_revisions.py # Replacement and rollback of generated PDFs
+│   │   └── export_package.py   # ZIP preview, metadata and manifest
 │   └── requirements.txt
 ├── frontend/
 │   ├── src/
@@ -250,6 +279,9 @@ name. Instruments and terms added to the built-in list later, such as
 changed or deleted there. Files saved by older versions, which hold the whole list,
 are read as changes to every entry they contain; instruments missing from them are
 added from the built-in list.
+
+### Review and correct a score
+
 Ambiguous pages are flagged for review. Use **Only open items** to show unresolved
 groups and their reasons. Mark a corrected or verified group as reviewed. The
 review also distinguishes explicitly labelled covers, conductor scores,
@@ -259,6 +291,8 @@ Use **Save draft** to keep the edits while reviewing a large set. Closing the
 dialog saves pending changes. Opening the same PDF resumes the draft without
 another analysis. Drafts are stored in the project under `.voice-drafts/` and
 are valid for the same source PDF. A successful split clears the draft.
+Wait for the save to finish before leaving the browser. Review one source in
+one window at a time. A damaged draft falls back to a fresh analysis.
 
 Each group in the split dialog has fields for instrument, part number, key and
 clef. Splitting confirms these fields for the generated PDF. The processing job
@@ -279,7 +313,11 @@ PDFs and their sidecars are kept in the project's
 `.previous-voice-splits/<original filename>/split-…/` directory. Future export
 jobs read only the active PDFs. Completed export jobs keep their existing
 results. PDFs from older splits that lack provenance stay in the project and
-can be checked manually before export.
+can be checked manually before export. New assignments record checksums for
+both the source and the part. If the source content changes, the previous
+parts stay active for manual review. Older records without a source checksum
+rely on the original filename, split marker and part checksum. If a part has
+itself been split, replacing its parent is blocked to protect its descendants.
 
 To restore a previous split, stop the app. Move the current voices and their
 matching `.voice-assignments/<filename>.json` files aside together, then copy
