@@ -155,6 +155,21 @@
     },
     "unconfirmed": "No instrument, so nothing is confirmed – the export job will suggest one by OCR."
   },
+  "review": {
+    "summary": "{{pages}} pages · {{parts}} parts · {{duplicates}} extra copies",
+    "check": "Review",
+    "checked": "Reviewed",
+    "duplicate": "Identical PDF to {{file}}. Check ZIP selection.",
+    "origin": {
+      "confirmed": "Confirmed during split",
+      "ocr": "OCR suggestion",
+      "metadata": "PDF metadata",
+      "text": "Text layer",
+      "filename": "Filename",
+      "folder": "Folder",
+      "conflict": "Conflicting labels"
+    }
+  },
   "upload": {
     "error": "Could not upload the PDF.",
     "addPdfs": "Add PDF or ZIP",

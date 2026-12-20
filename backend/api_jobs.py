@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from typing import List, Optional, Dict
 import os
 import uuid
-import zipfile
+import pymupdf as fitz
 import json
 import threading
 from pathlib import Path
@@ -127,7 +127,10 @@ def _process_single_file(filename, project_path, job_dir, req):
         with open(os.path.join(job_dir, f"{uid}_thumb.jpg"), "wb") as imf:
             imf.write(img_preview.getvalue())
 
+    with fitz.open(stream=out_bytes, filetype="pdf") as document:
+        page_count = document.page_count
     result = {
+        "page_count": page_count,
         "original_filename": filename,
         "temp_file": temp_filename,
         "raw_ocr": raw_text,

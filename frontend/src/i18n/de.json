@@ -155,6 +155,21 @@
     },
     "unconfirmed": "Ohne Instrument keine bestätigte Zuordnung – der Exportjob schlägt sie per OCR vor."
   },
+  "review": {
+    "summary": "{{pages}} Seiten · {{parts}} Stimmen · {{duplicates}} weitere Kopien",
+    "check": "Prüfen",
+    "checked": "Geprüft",
+    "duplicate": "Identisches PDF wie {{file}}. Auswahl im ZIP prüfen.",
+    "origin": {
+      "confirmed": "Beim Aufteilen bestätigt",
+      "ocr": "OCR-Vorschlag",
+      "metadata": "PDF-Metadaten",
+      "text": "Textschicht",
+      "filename": "Dateiname",
+      "folder": "Ordner",
+      "conflict": "Widersprüchliche Angaben"
+    }
+  },
   "upload": {
     "error": "Die PDF-Datei konnte nicht hochgeladen werden.",
     "addPdfs": "PDF oder ZIP hinzufügen",

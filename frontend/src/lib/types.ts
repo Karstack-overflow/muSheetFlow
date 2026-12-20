@@ -23,7 +23,14 @@ export interface JobResult {
   voice: string
   key: string
   clef?: string
-  assignment_source?: "confirmed" | "ocr"
+  assignment_source?: "confirmed" | "ocr" | "filename" | "folder" | "metadata" | "text" | "conflict"
+  reviewed?: boolean
+  page_count?: number
+  archive?: string
+  zip_path?: string
+  label_text?: string
+  evidence?: { origin: string; label: string }[]
+  duplicate_of?: string
 }
 
 export type VoiceAssignment = {

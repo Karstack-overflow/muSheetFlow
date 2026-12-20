@@ -121,6 +121,31 @@ class ConfirmedAssignmentFlowTests(unittest.TestCase):
         with ZipFile(self.exports / response.json()["file"]) as archive:
             return [v["path"] for v in preview["manifest"]["voices"]], archive.namelist(), json.loads(archive.read("manifest.json"))
 
+    def test_zip_job_flags_exact_copies_and_keeps_review_on_language_change(self):
+        path = self.project.parent / "Serenade.zip"
+        source = path.with_suffix(".pdf")
+        make_score(source, ["Clarinet 2"])
+        with ZipFile(path, "w") as bundle:
+            bundle.write(source, "Klarinetten/Part.pdf")
+            bundle.write(source, "Klarinetten/Copy.pdf")
+        with path.open("rb") as stream:
+            response = self.client.post("/projects/Serenade/upload", files={"files": (path.name, stream)})
+        self.assertEqual(response.status_code, 200, response.text)
+        with patch.object(core.processor, "extract_instrument_name_ocr", side_effect=AssertionError):
+            job_id, results = self.run_job()
+        part = results["Part.pdf"]
+        self.assertEqual(part["duplicate_of"], "Copy.pdf")
+        self.assertEqual(part["page_count"], 1)
+        self.assertEqual((part["instrument"], part["voice"]), ("Klarinette", "2"))
+        part.update(voice="3", reviewed=True)
+        self.client.post(f"/jobs/{job_id}/results", json=list(results.values()))
+        self.client.post(f"/jobs/{job_id}/language", json={"language": "English"})
+        stored = self.client.get(f"/jobs/{job_id}/results").json()
+        self.assertTrue(next(r["reviewed"] for r in stored if r["original_filename"] == "Part.pdf"))
+        _, names, manifest = self.finalize(job_id, {"Part.pdf": part})
+        self.assertEqual([v["voice"] for v in manifest["voices"]], ["3"])
+        self.assertTrue(any(name.endswith("Klarinette 3.pdf") for name in names))
+
     def test_corrected_voice_reaches_job_preview_and_zip(self):
         self.upload("set.pdf", ["Klarinette 1 in B", "Klarinette 1 in B", "Horn in F"])
         # The analysis proposed "Klarinette 1 B" for both pages; the user corrects page 2 to voice 2.

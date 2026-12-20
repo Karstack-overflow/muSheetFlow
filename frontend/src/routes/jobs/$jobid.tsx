@@ -26,14 +26,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { JobResult } from "@/lib/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from "@/components/ui/combobox";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import {
   Card,
   CardContent,
@@ -91,6 +85,14 @@ function RouteComponent() {
   return <JobEditor key={jobid} jobid={jobid} />;
 }
 
+function hasInstrument(result: JobResult) {
+  return !["", "unknown", "unknown_instrument"].includes(result.instrument.trim().toLowerCase());
+}
+
+function needsReview(result: JobResult) {
+  return !hasInstrument(result) || !(result.reviewed ?? result.assignment_source === "confirmed");
+}
+
 function JobEditor({ jobid }: { jobid: string }) {
   const { data: jobDetails, isLoading: isLoadingJobDetails } = useSuspenseQuery(
     jobDetailsQueryOptions(jobid),
@@ -107,6 +109,10 @@ function JobEditor({ jobid }: { jobid: string }) {
 
   const [edits, setEdits] = useState<JobResult[] | null>(null);
   const results = edits ?? jobResults;
+  const [onlyOpen, setOnlyOpen] = useState(false);
+  const openCount = results.filter(needsReview).length;
+  const duplicates = results.filter((part) => part.duplicate_of).length;
+  const pages = results.reduce((total, part) => total + (part.page_count ?? 0), 0);
   const mutateJobLanguage = useMutation(jobLanguageMutationOptions());
   const mutateJobResults = useMutation(jobResultsMutationOptions());
 
@@ -133,16 +139,10 @@ function JobEditor({ jobid }: { jobid: string }) {
     mutateJobLanguage.isPending ||
     mutateJobResults.isPending;
 
-  const handleAssignment = (
-    index: number,
-    field: "instrument" | "voice" | "key" | "clef",
-    val: string,
-  ) => {
-    setEdits((prev) => {
-      const copy = [...(prev ?? jobResults)];
-      copy[index] = { ...copy[index], [field]: val };
-      return copy;
-    });
+  const updatePart = (index: number, changes: Partial<JobResult>) => {
+    setEdits((prev) => (prev ?? jobResults).map((part, i) =>
+      i === index ? { ...part, ...changes } : part,
+    ));
   };
 
   const downloadUrl = (result: JobResult) => {
@@ -170,6 +170,7 @@ function JobEditor({ jobid }: { jobid: string }) {
                 </FieldDescription>
               </FieldContent>
               <Select
+                disabled={!!edits}
                 id="output-language"
                 value={jobDetails.target_language}
                 onValueChange={(value) => value && changeLanguage(value)}
@@ -238,7 +239,14 @@ function JobEditor({ jobid }: { jobid: string }) {
             </div>
           </div>
         </div>
-        <div className="flex gap-2 justify-end">
+        <div className="flex gap-2 items-center flex-wrap justify-end">
+          <span className="mr-auto text-sm">
+            {t("review.summary", { pages: pages || "–", parts: results.length, duplicates })}
+          </span>
+          <Label>
+            <Checkbox checked={onlyOpen} onCheckedChange={(value) => setOnlyOpen(value === true)} />
+            {t("voiceSplit.onlyOpen", { count: openCount })}
+          </Label>
           <Button
             variant="outline"
             size="lg"
@@ -279,9 +287,15 @@ function JobEditor({ jobid }: { jobid: string }) {
         </div>
 
       </div>
+      {Object.entries({ instrument: instrumentsList, voice: VOICES, key: KEYS }).map(([field, items]) => (
+        <datalist id={`parts-${field}`} key={field}>
+          {items.filter(Boolean).map((value) => <option key={value} value={value} />)}
+        </datalist>
+      ))}
       <ScrollArea className="flex-1 grow min-h-90 w-full">
         <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 3xl:grid-cols-5 gap-4">
-          {results.map((r, idx) => (
+          {onlyOpen && !openCount && <p>{t("voiceSplit.noOpen")}</p>}
+          {results.map((r, idx) => onlyOpen && !needsReview(r) ? null : (
             <Card className="pt-0" key={r.temp_file}>
               <div className="w-full h-40 overflow-hidden border cursor-zoom-in hover:opacity-80 relative">
                 <img
@@ -305,130 +319,35 @@ function JobEditor({ jobid }: { jobid: string }) {
                 >
                   {r.original_filename}
                 </CardTitle>
-                <span
-                  className={
-                    r.assignment_source === "confirmed"
-                      ? "text-xs text-muted-foreground"
-                      : "text-xs text-destructive"
-                  }
-                >
-                  {r.assignment_source === "confirmed"
-                    ? t("jobDetail.assignmentConfirmed")
-                    : t("jobDetail.assignmentOcr")}
-                </span>
+                {r.zip_path && <p className="break-all text-xs">{r.archive} / {r.zip_path}</p>}
+                <p className={needsReview(r) ? "text-sm text-amber-700" : "text-sm text-muted-foreground"}>
+                  {needsReview(r) ? t("review.check") : t("review.checked")}
+                  {" · "}{t(`review.origin.${r.assignment_source || "ocr"}`)}
+                </p>
+                {r.evidence?.map(({ origin, label }) => (
+                  <p className="text-xs" key={origin}>{t(`review.origin.${origin}`)} · {label}</p>
+                ))}
+                {r.duplicate_of && <p className="text-sm font-medium">
+                  {t("review.duplicate", { file: r.duplicate_of })}
+                </p>}
               </CardHeader>
-              <CardContent>
-                <div className="grid-cols-[minmax(100px,1fr)_90px_80px] grid gap-2">
-                  <Combobox
-                    items={instrumentsList}
-                    value={
-                      instrumentsList.includes(r.instrument) ? r.instrument : ""
-                    }
-                    onValueChange={(value) => {
-                      if (value !== null) {
-                        handleAssignment(idx, "instrument", value);
-                      }
-                    }}
-                  >
-                    <ComboboxInput
-                      placeholder={t("jobDetail.selectInstrument")}
-                      className="w-full"
-                    />
-                    <ComboboxContent className="min-w-50">
-                      <ComboboxEmpty>
-                        {t("jobDetail.noInstrument")}
-                      </ComboboxEmpty>
-                      <ComboboxList>
-                        {(item) => (
-                          <ComboboxItem
-                            key={item}
-                            value={item}
-                          >
-                            {item}
-                          </ComboboxItem>
-                        )}
-                      </ComboboxList>
-                    </ComboboxContent>
-                  </Combobox>
-
-                  <Select
-                    items={VOICES.map((v) => ({ value: v, label: v }))}
-                    value={r.voice || ""}
-                    onValueChange={(value) => {
-                      if (value !== null) {
-                        handleAssignment(idx, "voice", value);
-                      }
-                    }}
-                  >
-                    <SelectTrigger className="w-full text-xs">
-                      <SelectValue placeholder={t("jobDetail.voice")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectLabel>{t("jobDetail.voice")}</SelectLabel>
-                        {VOICES.map((item) => (
-                          <SelectItem
-                            key={item === "" ? "none" : item}
-                            value={item}
-                          >
-                            {item === "" ? t("jobDetail.none") : item}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-
-                  <Select
-                    items={KEYS.map((v) => ({ value: v, label: v }))}
-                    value={r.key || ""}
-                    onValueChange={(value) => {
-                      if (value !== null) handleAssignment(idx, "key", value);
-                    }}
-                  >
-                    <SelectTrigger className="w-full text-xs">
-                      <SelectValue placeholder={t("jobDetail.key")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        <SelectLabel>{t("jobDetail.key")}</SelectLabel>
-                        {KEYS.map((item) => (
-                          <SelectItem
-                            key={item === "" ? "none" : item}
-                            value={item}
-                          >
-                            {item === "" ? t("jobDetail.none") : item}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-
-                  <Input
-                    value={r.instrument || ""}
-                    onChange={(e) =>
-                      handleAssignment(idx, "instrument", e.target.value)
-                    }
-                  />
-                  <Input
-                    value={r.voice || ""}
-                    onChange={(e) =>
-                      handleAssignment(idx, "voice", e.target.value)
-                    }
-                  />
-                  <Input
-                    value={r.key || ""}
-                    onChange={(e) =>
-                      handleAssignment(idx, "key", e.target.value)
-                    }
-                  />
+              <CardContent className="space-y-3">
+                <div className="grid grid-cols-2 gap-2">
+                  {(["instrument", "voice", "key", "clef"] as const).map((field) => (
+                    <label key={field} className="text-xs">
+                      {t(`voiceSplit.fields.${field}`)}
+                      <Input
+                        list={field === "clef" ? undefined : `parts-${field}`}
+                        value={r[field] ?? ""}
+                        onChange={(event) => updatePart(idx, { [field]: event.target.value, reviewed: false })}
+                      />
+                    </label>
+                  ))}
                 </div>
-                <Input
-                  aria-label={t("scoreExport.clef")}
-                  placeholder={t("scoreExport.clef")}
-                  value={r.clef || ""}
-                  onChange={(event) => handleAssignment(idx, "clef", event.target.value)}
-                  className="mt-2"
-                />
+                <Button variant="outline" size="sm" disabled={!hasInstrument(r)}
+                  onClick={() => updatePart(idx, { reviewed: needsReview(r) })}>
+                  {t(needsReview(r) ? "voiceSplit.markReviewed" : "voiceSplit.reopenReview")}
+                </Button>
               </CardContent>
               <CardFooter>
                 <Button

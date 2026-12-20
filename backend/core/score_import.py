@@ -127,7 +127,6 @@ def suggest_part(pdf, source, language):
             ("filename", re.split(r"\s+[-–—]\s+", path.stem.replace("_", " "))[-1]),
             ("folder", re.sub(r"^\d+[ ._-]+", "", path.parent.name)),
         ]
-        pages = doc.page_count
 
     mapping = load_mapping()
     found = []
@@ -137,7 +136,7 @@ def suggest_part(pdf, source, language):
             fields, doubtful = label
             found.append({"origin": origin, "label": " ".join(filter(None, fields)),
                           "fields": fields, "doubtful": doubtful})
-    result = {"page_count": pages, "zip_path": source["path"], "archive": source["archive"],
+    result = {"zip_path": source["path"], "archive": source["archive"],
               "evidence": found, "label_text": evidence[2][1]}
     if found:
         conflict = any(item["doubtful"] for item in found)

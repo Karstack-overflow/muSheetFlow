@@ -298,6 +298,8 @@ export default function SplitByVoicesDialog({
 
   const isAnalyzing = analyzeMutation.isPending;
   const isSplitting = splitMutation.isPending;
+  const duplicates = groups.filter(isFurtherCopy).length;
+  const parts = groups.filter((group) => !group.excluded && group.pages.length > 0).length;
   const openGroups = groups.filter((group) => !hidden(group, groups) && isOpenForReview(group)).length;
 
   return (
@@ -309,10 +311,13 @@ export default function SplitByVoicesDialog({
         </DialogHeader>
 
         {groups.length > 0 && (
-          <Label className="flex gap-2">
+          <div className="flex flex-wrap gap-4 text-sm">
+            {t("review.summary", { pages: pageCount, parts, duplicates })}
+            <Label className="flex gap-2">
             <Checkbox checked={onlyOpen} onCheckedChange={(checked) => setOnlyOpen(checked === true)} />
             {t("voiceSplit.onlyOpen", { count: openGroups })}
-          </Label>
+            </Label>
+          </div>
         )}
 
         {onlyOpen && openGroups > 0 && (
