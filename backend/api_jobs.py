@@ -1,5 +1,6 @@
 from core.project_files import pdf_filename, project_voice_lock, split_source_marker
 from core.voice_assignments import load_confirmed_assignment
+from core.score_import import read_source, suggest_part
 from pydantic import BaseModel
 from typing import List, Optional, Dict
 import os
@@ -114,8 +115,10 @@ def _process_single_file(filename, project_path, job_dir, req):
     mapped_info = {"instrument": "Unknown", "voice": "", "key": ""}
     confirmed = load_confirmed_assignment(project_path, filename)
 
+    source = read_source(project_path, filename) if confirmed is None else None
+    suggestion = suggest_part(source_path, source, req.target_language) if source else {}
     if first_page_cropped is not None:
-        if confirmed is None:
+        if confirmed is None and not suggestion.get("evidence"):
             mapped_info, raw_text = extract_instrument_name_ocr(
                 first_page_cropped, target_language=req.target_language
             )
@@ -133,6 +136,8 @@ def _process_single_file(filename, project_path, job_dir, req):
         "key": mapped_info["key"],
         "assignment_source": "ocr",
     }
+    if source:
+        result.update(suggestion, source_digest=source["digest"])
     if confirmed is not None:
         result.update(confirmed, assignment_source="confirmed")
     return result
@@ -172,12 +177,15 @@ def background_export_task(job_id: str, project_name: str, req: ExportJobRequest
                 futures.append((filename, f))
 
             # Collect results in original filename order
-            for filename, f in futures:
-                try:
-                    result = f.result()
-                    results.append(result)
-                except Exception as e:
-                    print(f"Error processing file {filename}: {e}")
+            seen = {}
+            for filename, future in futures:
+                result = future.result()  # A missing part must fail the job, never disappear silently.
+                digest = result.pop("source_digest", None)
+                if digest and digest in seen:
+                    result["duplicate_of"] = seen[digest]
+                elif digest:
+                    seen[digest] = filename
+                results.append(result)
 
         write_job_json(Path(job_dir) / "results.json", results)
         jobs_db[job_id]["status"] = "awaiting_assignment"

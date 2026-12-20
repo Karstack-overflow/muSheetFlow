@@ -157,11 +157,11 @@
   },
   "upload": {
     "error": "Could not upload the PDF.",
-    "addPdfs": "Add PDFs to project",
-    "title": "Upload new PDFs",
-    "description": "Drag files here or select them manually.",
+    "addPdfs": "Add PDF or ZIP",
+    "title": "Upload PDFs and ZIP archives",
+    "description": "One work per project. ZIP folders help identify parts. Only PDFs are imported.",
     "dropHere": "Drop files here",
-    "dragDrop": "Add PDFs via drag and drop",
+    "dragDrop": "Drop PDFs or ZIP archives here",
     "multipleAllowed": "Multiple files are possible. Already selected files remain in the queue.",
     "selectFiles": "Select files",
     "queue": "Queue",
@@ -172,7 +172,7 @@
     "uploading": "Uploading files",
     "startUpload": "Start upload",
     "cancel": "Cancel",
-    "success": "Files uploaded successfully!"
+    "success": "Imported {{count}} PDF(s)."
   },
   "rotation": {
     "description": "Rotate the score to an upright position. For better performance, only page 1 is shown here.",

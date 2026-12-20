@@ -157,11 +157,11 @@
   },
   "upload": {
     "error": "Die PDF-Datei konnte nicht hochgeladen werden.",
-    "addPdfs": "PDFs zum Projekt hinzufügen",
-    "title": "Neue PDFs hochladen",
-    "description": "Ziehe Dateien hierher oder wähle sie gezielt aus.",
+    "addPdfs": "PDF oder ZIP hinzufügen",
+    "title": "PDFs und ZIP-Archive hochladen",
+    "description": "Ein Werk pro Projekt. Ordner im ZIP helfen bei der Zuordnung. Nur PDFs werden importiert.",
     "dropHere": "Dateien hier loslassen",
-    "dragDrop": "PDFs per Drag-and-Drop hinzufügen",
+    "dragDrop": "PDFs oder ZIP hier ablegen",
     "multipleAllowed": "Mehrere Dateien sind möglich. Bereits ausgewählte Dateien bleiben in der Warteschlange erhalten.",
     "selectFiles": "Dateien auswählen",
     "queue": "Warteschlange",
@@ -172,7 +172,7 @@
     "uploading": "Dateien werden hochgeladen",
     "startUpload": "Upload starten",
     "cancel": "Abbrechen",
-    "success": "Dateien erfolgreich hochgeladen!"
+    "success": "{{count}} PDF(s) importiert."
   },
   "rotation": {
     "description": "Drehe die Noten in aufrechte Position. Für bessere Performance wird hier nur Seite 1 angezeigt.",

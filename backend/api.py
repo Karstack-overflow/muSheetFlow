@@ -28,7 +28,8 @@ from core.processor import (
     pdf_page_to_image,
     split_image_vertically,
 )
-from core.project_files import pdf_filename, save_uploaded_pdf, split_source_marker
+from core.project_files import pdf_filename, split_source_marker
+from core.score_import import import_files, source_path
 from core.voice_assignments import ConfirmedAssignment, delete_confirmed_assignment, file_digest
 from core.voice_drafts import VoiceReviewDraft, load_voice_draft, voice_draft_path
 
@@ -124,17 +125,14 @@ async def upload_files(project_name: str, files: List[UploadFile] = File(...)):
     if not os.path.exists(project_path):
         return {"error": "Project not found"}
 
-    saved_files = []
-    for file in files:
-        if not pdf_filename(file.filename):
-            raise HTTPException(400, "A PDF filename is required")
-        try:
-            save_uploaded_pdf(file.file, Path(project_path) / file.filename)
-        except FileExistsError:
-            raise HTTPException(409, f"A file named {file.filename} already exists")
-        except (ValueError, RuntimeError):
-            raise HTTPException(400, f"{file.filename} is not a readable PDF")
-        saved_files.append(file.filename)
+    try:
+        saved_files = import_files(Path(project_path), files)
+    except BlockingIOError:
+        raise HTTPException(409, "Wait for the current export or split to finish")
+    except FileExistsError:
+        raise HTTPException(409, "A file with this name already exists")
+    except (ValueError, RuntimeError, OverflowError) as exc:
+        raise HTTPException(400, "Invalid PDF or ZIP. Check the files, names and archive limits.") from exc
 
     return {"status": "success", "saved_files": saved_files}
 
@@ -267,6 +265,7 @@ async def delete_files(project_name: str, files: List[str] = Body(...)):
             os.remove(file_path)
             split_source_marker(project_path, file).unlink(missing_ok=True)
             delete_confirmed_assignment(project_path, file)
+            source_path(project_path, file).unlink(missing_ok=True)
             voice_draft_path(Path(file_path)).unlink(missing_ok=True)
             deleted_files.append(file)
 
@@ -625,7 +624,7 @@ async def update_job_language(job_id: str, payload: dict = Body(...)):
 
                 # Only remap OCR suggestions. Confirmed assignments stay as confirmed.
                 for r in results:
-                    if r.get("raw_ocr") and r.get("assignment_source") != "confirmed":
+                    if r.get("raw_ocr") and r.get("assignment_source", "ocr") == "ocr" and not r.get("reviewed"):
                         info = standardize_name(r["raw_ocr"], target_language=lang)
                         r["instrument"] = info["instrument"]
                         r["voice"] = info["voice"]
