@@ -1,0 +1,157 @@
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { Check, ChevronLeft, ChevronRight, RotateCcw, Trash2, ZoomIn } from "lucide-react";
+import type { partAssignmentOptions } from "@/lib/constants";
+import type { VoiceAssignment } from "@/lib/types";
+import { isOpenForReview, pageRange, type ReviewGroup } from "@/lib/voiceReview";
+import { cn } from "@/lib/utils";
+import PartAssignmentFields from "../PartAssignmentFields";
+import RememberTerm from "../RememberTerm";
+import { NeutralBadge, SuccessBadge, WarningBadge } from "../StatusBadges";
+import { Button } from "../ui/button";
+import { Checkbox } from "../ui/checkbox";
+import { Input } from "../ui/input";
+import { Label } from "../ui/label";
+
+type Page = ReviewGroup["pages"][number];
+
+function GroupStatus({ group }: { group: ReviewGroup }) {
+  const { t } = useTranslation();
+  if (group.excluded) return <NeutralBadge>{t("voiceSplit.status.excluded")}</NeutralBadge>;
+  if (isOpenForReview(group)) return <WarningBadge>{t("voiceSplit.status.open")}</WarningBadge>;
+  return <SuccessBadge>{t(group.reviewed ? "voiceSplit.status.reviewed" : "voiceSplit.status.ready")}</SuccessBadge>;
+}
+
+function PageTile({ page, onPreview, onMove, canMoveBack, canMoveOn }: {
+  page: Page;
+  onPreview: () => void;
+  onMove: (direction: -1 | 1) => void;
+  canMoveBack: boolean;
+  canMoveOn: boolean;
+}) {
+  const { t } = useTranslation();
+  const number = page.page + 1;
+  return (
+    <div className="w-36">
+      <button type="button" onClick={onPreview} aria-label={t("voiceSplit.enlargePage", { n: number })}
+        className="group/page relative block h-48 w-full overflow-hidden rounded-md border bg-white outline-none hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50">
+        {page.thumbnail
+          ? <img src={page.thumbnail} alt="" className="size-full object-contain" />
+          : <span className="flex size-full items-center justify-center text-2xl text-neutral-400">{number}</span>}
+        <span className="absolute right-1 bottom-1 rounded-md bg-primary p-1 text-primary-foreground opacity-0 transition-opacity group-hover/page:opacity-100 group-focus-visible/page:opacity-100">
+          <ZoomIn className="size-4" aria-hidden="true" />
+        </span>
+      </button>
+      <div className="flex items-center justify-between">
+        <Button variant="ghost" size="icon-sm" disabled={!canMoveBack} onClick={() => onMove(-1)}
+          aria-label={t("voiceSplit.moveLeft")} title={t("voiceSplit.moveLeft")}>
+          <ChevronLeft />
+        </Button>
+        <span className="text-xs text-muted-foreground tabular-nums">{t("voiceSplit.page", { n: number })}</span>
+        <Button variant="ghost" size="icon-sm" disabled={!canMoveOn} onClick={() => onMove(1)}
+          aria-label={t("voiceSplit.moveRight")} title={t("voiceSplit.moveRight")}>
+          <ChevronRight />
+        </Button>
+      </div>
+      {page.inferred && (
+        <p className="text-center text-xs text-amber-700 dark:text-amber-400">{t("voiceSplit.inferredPage")}</p>
+      )}
+    </div>
+  );
+}
+
+/** One part found in the score: its assignment, its pages and what is left to check. */
+export default function VoiceGroupCard({
+  group, options, targetLanguage, copyActions, locked, canMoveBack, canMoveOn,
+  onRename, onAssign, onUpdate, onRemove, onPreview, onMovePage,
+}: {
+  group: ReviewGroup;
+  options: ReturnType<typeof partAssignmentOptions>;
+  targetLanguage: string;
+  copyActions?: ReactNode;
+  // The filtered list hides neighbours, so pages and groups stay where they are.
+  locked: boolean;
+  canMoveBack: boolean;
+  canMoveOn: boolean;
+  onRename: (name: string) => void;
+  onAssign: (field: keyof VoiceAssignment, value: string) => void;
+  onUpdate: (changes: Partial<ReviewGroup>) => void;
+  onRemove: () => void;
+  onPreview: (page: Page) => void;
+  onMovePage: (pageIndex: number, direction: -1 | 1) => void;
+}) {
+  const { t } = useTranslation();
+  const { instrument } = group.assignment;
+  const unresolved = !group.excluded && !instrument.trim();
+  const flagged = group.review || !!group.reviewReasons?.length;
+  const hints = [
+    ...(unresolved ? [t("voiceSplit.unconfirmed")] : []),
+    ...(group.reviewReasons ?? []).map((reason) => t(`voiceSplit.reasons.${reason}`)),
+    ...(group.review && !group.reviewReasons?.length ? [t("voiceSplit.needsReview")] : []),
+  ];
+
+  return (
+    <section aria-label={group.name}
+      className={cn("space-y-3 rounded-xl border bg-card p-4", group.excluded && "bg-muted/40",
+        isOpenForReview(group) && "border-amber-500/50")}>
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h3 className="text-base font-semibold">{group.name || t("voiceSplit.groupNamePlaceholder")}</h3>
+        <GroupStatus group={group} />
+        <span className="text-sm text-muted-foreground">
+          {group.kind && group.kind !== "part" && `${t(`voiceSplit.kinds.${group.kind}`)} · `}
+          {group.pages.length > 0
+            ? t("voiceSplit.pages", { count: group.pages.length, range: pageRange(group) })
+            : t("voiceSplit.noPages")}
+        </span>
+        <div className="ml-auto flex items-center gap-2">
+          <Label className="text-sm font-normal">
+            <Checkbox checked={!group.excluded}
+              onCheckedChange={(checked) => onUpdate({ excluded: checked !== true })} />
+            {t("voiceSplit.includeGroup")}
+          </Label>
+          <Button variant="ghost" size="icon-sm" disabled={locked} onClick={onRemove}
+            aria-label={t("voiceSplit.removeGroup")} title={t("voiceSplit.removeGroup")}>
+            <Trash2 />
+          </Button>
+        </div>
+      </header>
+
+      <div className="grid gap-2 lg:grid-cols-[3fr_1fr]">
+        <PartAssignmentFields value={group.assignment} options={options} onChange={onAssign}
+          className="grid-cols-2 sm:grid-cols-[2fr_1fr_1fr_1.5fr]" />
+        <div className="min-w-0 space-y-1">
+          <span className="text-xs text-muted-foreground" aria-hidden="true">{t("voiceSplit.pdfName")}</span>
+          <Input aria-label={t("voiceSplit.pdfName")} value={group.name} onChange={(event) => onRename(event.target.value)}
+            placeholder={t("voiceSplit.groupNamePlaceholder")} />
+        </div>
+      </div>
+
+      {instrument !== group.detectedInstrument && options.instrument.includes(instrument) && (
+        <RememberTerm key={group.pages[0]?.page} hint={group.labelHint ?? ""}
+          language={targetLanguage} instrument={instrument} />
+      )}
+
+      {hints.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/60 px-3 py-2 text-sm">
+          <ul className="space-y-0.5">{hints.map((hint) => <li key={hint}>{hint}</li>)}</ul>
+          {flagged && !group.excluded && (
+            <Button variant="outline" size="sm" disabled={unresolved}
+              onClick={() => onUpdate({ reviewed: !group.reviewed })}>
+              {group.reviewed ? <RotateCcw /> : <Check />}
+              {t(group.reviewed ? "voiceSplit.reopenReview" : "voiceSplit.markReviewed")}
+            </Button>
+          )}
+        </div>
+      )}
+      {copyActions}
+
+      <div className="flex flex-wrap gap-3">
+        {group.pages.map((page, index) => (
+          <PageTile key={page.page} page={page} onPreview={() => onPreview(page)}
+            canMoveBack={!locked && canMoveBack} canMoveOn={!locked && canMoveOn}
+            onMove={(direction) => onMovePage(index, direction)} />
+        ))}
+      </div>
+    </section>
+  );
+}

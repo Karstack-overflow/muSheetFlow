@@ -10,6 +10,7 @@ import { voiceFilePath } from "@/lib/queries";
 import { setRule, sheetNumbers, wholePage, type PageRule, type Preparation, type PreparationInfo } from "@/lib/pdfPreparation";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import SheetPreview from "./SheetPreview";
 
 const directions = { none: File, horizontal: Rows2, vertical: Columns2 } as const;
@@ -118,6 +119,10 @@ export default function PreparePdfDialog({ project, filename, onClose, onContinu
 
   const blocked = save.isPending || (needsDiscard && !discard);
   const count = data?.page_count ?? 0;
+  const sheets = Array.from({ length: count }, (_, index) => ({
+    value: index,
+    label: t("preparation.index", { n: index + 1, total: count }) + (plan?.exceptions[index] ? " •" : ""),
+  }));
   const { first, total } = plan ? sheetNumbers(plan, count, page) : { first: 0, total: 0 };
   const exception = plan?.exceptions[page];
   const rule = exception ?? plan?.standard;
@@ -142,14 +147,12 @@ export default function PreparePdfDialog({ project, filename, onClose, onContinu
                     disabled={!page} onClick={() => setPage(0)}><ChevronFirst /></Button>
                   <Button variant="ghost" size="icon-sm" aria-label={t("preparation.previous")}
                     disabled={!page} onClick={() => setPage(page - 1)}><ChevronLeft /></Button>
-                  <select aria-label={t("preparation.sheet")} className="rounded border bg-background p-1 text-sm"
-                    value={page} onChange={(e) => setPage(Number(e.target.value))}>
-                    {Array.from({ length: count }, (_, i) => (
-                      <option key={i} value={i}>
-                        {t("preparation.index", { n: i + 1, total: count })}{plan.exceptions[i] && " •"}
-                      </option>
-                    ))}
-                  </select>
+                  <Select value={page} items={sheets} onValueChange={(index) => setPage(index ?? 0)}>
+                    <SelectTrigger size="sm" aria-label={t("preparation.sheet")}><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {sheets.map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
                   <Button variant="ghost" size="icon-sm" aria-label={t("preparation.next")}
                     disabled={page === count - 1} onClick={() => setPage(page + 1)}><ChevronRight /></Button>
                   <Button variant="ghost" size="icon-sm" aria-label={t("preparation.end")}

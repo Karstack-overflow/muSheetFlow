@@ -49,6 +49,9 @@ export type Project = {
 
 export type FileInfo = {
   filename: string
+  // The part confirmed in the split review, and the PDF it was made from.
+  assignment?: VoiceAssignment | null
+  source?: string | null
   split_source?: boolean
   prepared?: boolean
   size: number
@@ -71,6 +74,8 @@ export type VoiceGroup = {
   pages: number[]
   raw_ocr: string[]
   thumbnails: string[]
+  // Quarter turns counterclockwise that set each page upright.
+  turns: number[]
 }
 
 export type VoiceAnalysisProgress = {
@@ -102,7 +107,7 @@ export type VoiceReviewDraft = {
     copySet?: number
     copy?: { number: number; count: number }
     excluded?: boolean
-    pages: { page: number; thumbnail?: string; inferred?: boolean }[]
+    pages: { page: number; thumbnail?: string; inferred?: boolean; turn?: number }[]
   }[]
 }
 

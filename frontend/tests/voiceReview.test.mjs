@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { needsReview, removeVoiceGroup } from "../src/lib/voiceReview.ts";
+import { matchingOptions, needsReview, removeVoiceGroup } from "../src/lib/voiceReview.ts";
 
 const group = (page) => ({ pages: [{ page }], reviewed: true });
 const visible = () => false;
@@ -61,4 +61,11 @@ test("conflicts, copies and reopened suggestions remain open", () => {
   assert.equal(needsReview({ ...part, duplicate_of: "First.pdf" }), true);
   assert.equal(needsReview({ ...part, reviewed: false }), true);
   assert.equal(needsReview({ instrument: "Horn", assignment_source: "confirmed" }), false);
+});
+
+test("typing part of a name offers the closest instrument first", () => {
+  const options = ["Bassposaune", "Posaune", "Tuba"];
+  assert.deepEqual(matchingOptions(options, "posau"), ["Posaune", "Bassposaune"]);
+  assert.deepEqual(matchingOptions(options, " "), options);
+  assert.deepEqual(matchingOptions(options, "Alphorn"), []);
 });

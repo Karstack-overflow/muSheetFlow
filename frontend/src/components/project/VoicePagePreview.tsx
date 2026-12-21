@@ -11,17 +11,18 @@ function PreviewImage({ url, label }: { url: string; label: string }) {
   return <img src={url} alt={label} className="w-full rounded bg-white" onError={() => setFailed(true)} />;
 }
 
-export default function VoicePagePreview({ project, filename, page, revision, onClose }: {
+export default function VoicePagePreview({ project, filename, page, turn, revision, onClose }: {
   project: string;
   filename: string;
   page: number;
+  turn: number;
   revision: string;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const [region, setRegion] = useState<"header" | "page">("header");
   const label = t("voiceSplit.page", { n: page + 1 });
-  const url = `${API_BASE_URL}/projects/${encodeURIComponent(project)}/files/${encodeURIComponent(filename)}/voice-preview/${page}?region=${region}&revision=${revision}`;
+  const url = `${API_BASE_URL}/projects/${encodeURIComponent(project)}/files/${encodeURIComponent(filename)}/voice-preview/${page}?region=${region}&revision=${revision}&turn=${turn}`;
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
