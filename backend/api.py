@@ -25,6 +25,7 @@ from core.export_package import (
 )
 from core.export_settings import ExportSettings, load_export_settings, save_export_settings
 from core.mapping import add_instrument_term, load_mapping, save_mapping, standardize_name
+from core.pdf_preparation import Preparation, ReviewSource, StaleReview, crop_page, preparation_path
 from core.processor import (
     deskew_image,
     extract_instrument_name_ocr,
@@ -35,7 +36,7 @@ from core.processor import (
 )
 from core.project_files import pdf_filename, project_voice_lock, split_source_marker
 from core.score_import import import_files, source_path
-from core.voice_assignments import ConfirmedAssignment, delete_confirmed_assignment, file_digest
+from core.voice_assignments import ConfirmedAssignment, delete_confirmed_assignment
 from core.voice_drafts import VoiceReviewDraft, load_voice_draft, voice_draft_path
 
 DATA_DIR = os.getenv("DATA_DIR", "../data")
@@ -158,6 +159,7 @@ async def list_files(project_name: str):
             {
                 "filename": f,
                 "split_source": split_source_marker(project_path, f).is_file(),
+                "prepared": preparation_path(Path(file_path)).is_file(),
                 "size": os.path.getsize(file_path),
                 "created_at": datetime.fromtimestamp(
                     os.path.getctime(file_path)
@@ -167,6 +169,56 @@ async def list_files(project_name: str):
 
     files.sort(key=lambda x: x["filename"])
     return files
+
+
+def _project_pdf(project_name: str, filename: str) -> Path:
+    path = Path(UPLOAD_DIR) / project_name / filename
+    if not pdf_filename(filename) or not path.is_file():
+        raise HTTPException(404, "PDF not found")
+    return path
+
+
+@app.get("/projects/{project_name}/files/{filename}/preparation")
+def get_preparation(project_name: str, filename: str):
+    path = _project_pdf(project_name, filename)
+    with project_voice_lock(path.parent), fitz.open(path) as doc:
+        source = ReviewSource.load(path)
+        return {
+            "page_count": len(doc), "revision": source.revision, "plan": source.plan,
+            "has_draft": load_voice_draft(path, source.revision) is not None,
+        }
+
+
+class PreparationRequest(BaseModel):
+    revision: str
+    plan: Preparation
+    discard_draft: bool = False
+
+
+@app.put("/projects/{project_name}/files/{filename}/preparation")
+def save_preparation(project_name: str, filename: str, request: PreparationRequest):
+    path = _project_pdf(project_name, filename)
+    try:
+        with project_voice_lock(path.parent, replacing=True), fitz.open(path) as doc:
+            current = ReviewSource.load(path)
+            if current.revision != request.revision:
+                raise HTTPException(409, "The PDF or its preparation changed. Reopen the preparation.")
+            try:
+                layout = request.plan.layout(len(doc))
+            except ValueError as exc:
+                raise HTTPException(400, str(exc)) from exc
+            updated = ReviewSource(current.digest, request.plan)
+            if current.plan != updated.plan:
+                if not request.discard_draft and load_voice_draft(path, current.revision) is not None:
+                    raise HTTPException(409, "A review draft exists. Reopen the preparation before changing it.")
+                if updated.plan == Preparation():
+                    preparation_path(path).unlink(missing_ok=True)
+                else:
+                    write_job_json(preparation_path(path), {"digest": updated.digest, "plan": updated.plan.model_dump()})
+                voice_draft_path(path).unlink(missing_ok=True)
+            return {"revision": updated.revision, "page_count": len(layout)}
+    except BlockingIOError:
+        raise HTTPException(409, "Wait for the current export or split to finish")
 
 
 class VoiceGroupIn(BaseModel):
@@ -183,13 +235,13 @@ class SplitVoicesRequest(BaseModel):
 
 
 @app.put("/projects/{project_name}/files/{filename}/voice-draft")
-async def save_voice_draft(project_name: str, filename: str, draft: VoiceReviewDraft):
-    pdf_path = Path(UPLOAD_DIR) / project_name / filename
-    if not pdf_filename(filename) or not pdf_path.is_file():
-        raise HTTPException(404, "PDF not found")
-    if draft.source_revision != file_digest(pdf_path):
-        raise HTTPException(409, "The PDF changed. Reopen the voice review.")
-    write_job_json(voice_draft_path(pdf_path), draft.model_dump(exclude_unset=True, by_alias=True))
+def save_voice_draft(project_name: str, filename: str, draft: VoiceReviewDraft):
+    pdf_path = _project_pdf(project_name, filename)
+    # Drafts may be saved during an export, but never across a change of layout.
+    with project_voice_lock(pdf_path.parent):
+        if draft.source_revision != ReviewSource.load(pdf_path).revision:
+            raise HTTPException(409, "The PDF or its preparation changed. Reopen the voice review.")
+        write_job_json(voice_draft_path(pdf_path), draft.model_dump(exclude_unset=True, by_alias=True))
     return {"status": "success"}
 
 
@@ -211,12 +263,14 @@ def analyze_voices(  # Sync, so the slow analysis runs in the thread pool, not t
     target_language: str = "Deutsch",
     resume_draft: bool = False,
     progress_id: UUID | None = None,
+    revision: str | None = None,
 ):
     from core.voice_split import analyze_pdf_voices
 
-    pdf_path = Path(UPLOAD_DIR) / project_name / filename
-    if not pdf_filename(filename) or not pdf_path.is_file():
-        return Response(status_code=404)
+    pdf_path = _project_pdf(project_name, filename)
+    source = ReviewSource.load(pdf_path)
+    if revision and revision != source.revision:
+        raise HTTPException(409, "The preparation changed. Reopen the voice review.")
 
     key = (project_name, filename, progress_id) if progress_id is not None else None
 
@@ -226,12 +280,14 @@ def analyze_voices(  # Sync, so the slow analysis runs in the thread pool, not t
 
     try:
         report("open", 0, 0)
-        revision = file_digest(pdf_path)
+        revision = source.revision
         if resume_draft:
             draft = load_voice_draft(pdf_path, revision)
             if draft is not None:
                 return {"draft": draft}
         options = {"report": report} if key is not None else {}
+        if source.plan != Preparation():
+            options["preparation"] = source.plan
         result = analyze_pdf_voices(str(pdf_path), target_language=target_language, **options)
         result["source_revision"] = revision
         return result
@@ -244,16 +300,21 @@ def analyze_voices(  # Sync, so the slow analysis runs in the thread pool, not t
 
 @app.get("/projects/{project_name}/files/{filename}/voice-preview/{page_index}")
 def voice_page_preview(
-    project_name: str, filename: str, page_index: int, region: Literal["header", "page"] = "header"
+    project_name: str, filename: str, page_index: int, region: Literal["header", "page", "original"] = "header",
+    revision: str | None = None,
 ):
-    path = Path(UPLOAD_DIR) / project_name / filename
-    if not pdf_filename(filename) or not path.is_file():
-        raise HTTPException(404, "PDF not found")
-
+    path = _project_pdf(project_name, filename)
     with fitz.open(path) as document:
-        if not 0 <= page_index < document.page_count:
+        source = ReviewSource.load(path)
+        if revision and revision != source.revision:
+            raise HTTPException(409, "The preparation changed. Reopen the voice review.")
+        plan = Preparation() if region == "original" else source.plan
+        layout = plan.layout(len(document))
+        if not 0 <= page_index < len(layout):
             raise HTTPException(404, "Page not found")
-        page = document[page_index]
+        index, box = layout[page_index]
+        page = document[index]
+        crop_page(page, box)
         bounds = page.rect
         if region == "header":
             bounds.y1 = bounds.y0 + bounds.height * 0.22
@@ -283,19 +344,14 @@ async def split_voices(
     if not os.path.exists(pdf_path):
         return Response(status_code=404)
 
-    source = Path(pdf_path)
-    revision = file_digest(source)
-    if req.source_revision is not None and req.source_revision != revision:
-        raise HTTPException(409, "The PDF changed. Reopen the voice review.")
-
     try:
         groups_payload = [g.model_dump() for g in req.groups]
-        created = replace_voice_split(project_path, filename, groups_payload, source_revision=revision)
-        if created:
-            voice_draft_path(source).unlink(missing_ok=True)
+        created = replace_voice_split(project_path, filename, groups_payload, source_revision=req.source_revision)
         return {"status": "success", "created_files": created}
     except BlockingIOError:
         return Response(status_code=409, content="Wait for the current export or split before replacing the voices.")
+    except StaleReview:
+        raise HTTPException(409, "The PDF or its preparation changed. Reopen the voice review.")
     except ValueError as e:
         return Response(status_code=400, content=str(e))
     except Exception as e:
@@ -322,6 +378,7 @@ async def delete_files(project_name: str, files: List[str] = Body(...)):
                     delete_confirmed_assignment(project_path, file)
                     source_path(project_path, file).unlink(missing_ok=True)
                     voice_draft_path(Path(file_path)).unlink(missing_ok=True)
+                    preparation_path(Path(file_path)).unlink(missing_ok=True)
                     deleted_files.append(file)
     except BlockingIOError:
         raise HTTPException(409, "Wait for the current export or split to finish")

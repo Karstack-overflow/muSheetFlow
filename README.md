@@ -10,6 +10,7 @@ A full-stack application for processing and organizing music sheet documents. It
 - **OCR instrument extraction** — Automatically detect instrument names from sheet headers (English, German, Italian)
 - **Page transformations** — Rotation, splitting (left/right pages), cropping, deskewing, formatting, and contrast enhancement
 - **Instrument mapping** — Standardize multilingual instrument names with key and voice detection
+- **PDF preparation** — Preview and adjust top/bottom or left/right cuts and margins before recognition, with per-sheet exceptions
 - **Voice splitting** — Review page groups and create separate PDFs that retain the source PDF's embedded title and author when available
 - **Overlay generation** — Visual comparison of multiple score versions
 - **Export pipeline** — Generate enhanced PDFs with searchable text layers
@@ -171,6 +172,7 @@ muSheetFlow/
 │   │   ├── processor.py        # PDF/image transformation pipeline
 │   │   ├── mapping.py          # Instrument name standardization
 │   │   ├── part_labels.py      # Part labels in headers and OCR text
+│   │   ├── pdf_preparation.py  # Per-sheet layout for analysis, preview and splitting
 │   │   ├── voice_split.py      # Page grouping and splitting of full sets
 │   │   ├── voice_drafts.py     # Validation and recovery of review drafts
 │   │   ├── voice_assignments.py # Provenance and confirmed part labels
@@ -287,6 +289,23 @@ changed or deleted there. Files saved by older versions, which hold the whole li
 are read as changes to every entry they contain; instruments missing from them are
 added from the built-in list.
 
+### Prepare a two-up score
+
+In **Manage PDFs**, choose **Prepare PDF** on the original. Select **Top / bottom**
+or **Left / right**, drag the line or use the keyboard slider, and optionally
+trim the margins. Select **Adjust sheet … only** before changing a single sheet.
+For a set of 33 stacked pairs with the last lower half blank, keep **Top only**
+on sheet 33. **Result** should show page 65 on that sheet.
+
+**Split by voices** saves the layout and starts the review. **Save** keeps it for
+later. **Reset all** followed by **Save** restores the original layout. Preparing
+a PDF leaves existing voices active until the next successful split.
+The layout is stored under `.pdf-preparations/`. No additional input PDF is created.
+The in-memory page crops preserve the source text layer and are not redactions.
+Generated parts record the zero-based sheet indices and normalized visible
+rectangles in `source_regions`. The export job skips the legacy A3 split for
+these parts. Its separate margin and output format settings still apply.
+
 ### Review and correct a score
 
 Ambiguous pages are flagged for review. Use **Only open items** to show unresolved
@@ -299,7 +318,8 @@ there is no earlier one. Without a suitable target the group stays in place.
 Use **Save draft** to keep the edits while reviewing a large set. Closing the
 dialog saves pending changes. Opening the same PDF resumes the draft without
 another analysis. Drafts are stored in the project under `.voice-drafts/` and
-are valid for the same source PDF. A successful split clears the draft.
+are valid for the same source PDF and layout. Changing a layout with an existing
+draft requires explicit confirmation. A successful split clears the draft.
 Wait for the save to finish before leaving the browser. Review one source in
 one window at a time. A damaged draft falls back to a fresh analysis.
 

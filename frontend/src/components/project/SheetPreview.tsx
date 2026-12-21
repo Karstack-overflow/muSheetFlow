@@ -1,0 +1,85 @@
+import { useState, type PointerEvent } from "react";
+import { useTranslation } from "react-i18next";
+import { GripHorizontal, GripVertical, Loader2 } from "lucide-react";
+import { cutPosition, regions, type PageRule } from "@/lib/pdfPreparation";
+
+export default function SheetPreview({ url, rule, first, result, onPosition }: {
+  url: string;
+  rule: PageRule;
+  first: number;
+  result: boolean;
+  onPosition: (position: number) => void;
+}) {
+  const { t } = useTranslation();
+  const [ratio, setRatio] = useState(0);
+  const loaded = ratio > 0;
+  const [failed, setFailed] = useState(false);
+  const { area, parts } = regions(rule);
+  const horizontal = rule.direction === "horizontal";
+  const discardedEdge = horizontal
+    ? (rule.keep === "first" ? "top" : "bottom")
+    : (rule.keep === "first" ? "left" : "right");
+  const drag = (event: PointerEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const bounds = event.currentTarget.parentElement!.getBoundingClientRect();
+    onPosition(cutPosition(horizontal
+      ? (event.clientY - bounds.top) / bounds.height
+      : (event.clientX - bounds.left) / bounds.width));
+  };
+  if (failed) return <p role="alert">{t("voiceSplit.previewError")}</p>;
+
+  return (
+    <>
+      {!loaded && <Loader2 className="size-6 animate-spin" aria-label={t("crop.loading")} />}
+      <div className={result ? "hidden" : "relative max-w-full overflow-hidden rounded-sm shadow-md select-none"}>
+        <img src={url} draggable={false} alt={t("preparation.original")} onLoad={({ currentTarget }) => setRatio(currentTarget.naturalWidth / currentTarget.naturalHeight)}
+          onError={() => setFailed(true)} className="block max-h-[35vh] md:max-h-[55vh] max-w-full bg-white" />
+        {loaded && <>
+          {parts.map(({ left, top, width, height }, i) => (
+            <div key={i} className="pointer-events-none absolute overflow-hidden"
+              style={{ left: left + "%", top: top + "%", width: width + "%", height: height + "%" }}>
+              <span className="absolute top-1 left-1 rounded bg-teal-800 px-1.5 py-0.5 text-xs font-medium text-white">
+                {first + i}
+              </span>
+            </div>
+          ))}
+          <div className="absolute shadow-[0_0_0_2000px_rgba(15,23,42,0.6)]"
+            style={{ top: area.top + "%", left: area.left + "%", width: area.width + "%", height: area.height + "%" }}>
+            {rule.keep !== "both" && (
+              <div className="absolute inset-0 bg-slate-900/60" style={{
+                [discardedEdge]:
+                  (rule.keep === "first" ? rule.position : 100 - rule.position) + "%",
+              }} />
+            )}
+            {rule.direction !== "none" && (
+              <div aria-hidden="true" onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+                onPointerMove={drag} className={"absolute flex touch-none items-center justify-center " + (horizontal
+                  ? "h-8 w-full -translate-y-1/2 cursor-row-resize"
+                  : "h-full w-8 -translate-x-1/2 cursor-col-resize")}
+                style={{ [horizontal ? "top" : "left"]: rule.position + "%" }}>
+                <div className={"absolute bg-teal-600 ring-1 ring-white " + (horizontal ? "h-0.5 w-full" : "h-full w-0.5")} />
+                <span className="relative rounded-full bg-teal-700 p-1 text-white shadow ring-1 ring-white">
+                  {horizontal ? <GripHorizontal className="h-4 w-7" /> : <GripVertical className="h-7 w-4" />}
+                </span>
+              </div>
+            )}
+          </div>
+        </>}
+      </div>
+      {result && loaded && (
+        <div className="flex w-full flex-col gap-4 self-start">
+          {parts.map(({ left, top, width, height }, i) => (
+            <figure key={i} className="space-y-1">
+              <figcaption className="text-center text-xs font-medium">{t("voiceSplit.page", { n: first + i })}</figcaption>
+              <div className="relative mx-auto overflow-hidden rounded-sm bg-white shadow-md"
+                style={{ aspectRatio: ratio * width / height, maxWidth: 55 * ratio * width / height + "vh" }}>
+                <img alt={t("voiceSplit.page", { n: first + i })} src={url} className="absolute max-w-none"
+                  style={{ width: 10000 / width + "%", left: -100 * left / width + "%", top: -100 * top / height + "%" }} />
+              </div>
+            </figure>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}

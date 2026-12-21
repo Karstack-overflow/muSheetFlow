@@ -47,7 +47,8 @@ def file_digest(path):
     return digest.hexdigest()
 
 
-def save_confirmed_assignment(project_path, filename, assignment, source=None, pages=None, *, source_revision=None):
+def save_confirmed_assignment(project_path, filename, assignment, source=None, pages=None, *, source_revision=None,
+                              source_regions=None):
     fields = normalize_assignment(assignment)
     target = voice_assignment_path(project_path, filename)
     record = {
@@ -58,6 +59,8 @@ def save_confirmed_assignment(project_path, filename, assignment, source=None, p
         "source_revision": source_revision,
         "pages": pages,
     }
+    if source_regions is not None:
+        record["source_regions"] = source_regions
     target.parent.mkdir(exist_ok=True)
     with NamedTemporaryFile("w", dir=target.parent, delete=False, encoding="utf-8") as staged:
         json.dump(record, staged, ensure_ascii=False, indent=2)

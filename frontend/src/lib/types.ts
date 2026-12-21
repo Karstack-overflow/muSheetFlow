@@ -50,6 +50,7 @@ export type Project = {
 export type FileInfo = {
   filename: string
   split_source?: boolean
+  prepared?: boolean
   size: number
   created_at: string
 }
