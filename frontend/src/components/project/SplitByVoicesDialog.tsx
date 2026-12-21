@@ -20,6 +20,7 @@ import { Label } from "../ui/label";
 import { analyzeVoicesMutationOptions, mappingsQueryOptions, splitVoicesMutationOptions } from "@/lib/queries";
 import { queryClient } from "@/main";
 import { api } from "@/lib/api";
+import { removeVoiceGroup } from "@/lib/voiceReview";
 import type { VoiceAssignment, VoiceGroup, VoiceReviewDraft } from "@/lib/types";
 
 type LocalGroup = VoiceReviewDraft["groups"][number];
@@ -240,26 +241,12 @@ export default function SplitByVoicesDialog({
   };
 
   const removeGroup = (groupIdx: number) => {
-    // The pages go to the visible card before, else after, the removed one. The group
-    // right before it may be a hidden, unselected copy, where they would drop out unseen.
-    const before = visibleNeighbour(groupIdx, -1);
-    const after = visibleNeighbour(groupIdx, 1);
-    setGroups((prev) => {
-      const next = prev.map((g) => ({ ...g, pages: [...g.pages] }));
-      const removed = next.splice(groupIdx, 1)[0];
-      if (removed.pages.length > 0) {
-        const fallbackIdx = before >= 0 ? before : Math.max(after - 1, 0);
-        if (next.length === 0) {
-          next.push({ name: removed.name, assignment: removed.assignment, pages: removed.pages });
-        } else {
-          next[fallbackIdx].review = true;
-          next[fallbackIdx].reviewed = false;
-          next[fallbackIdx].pages.push(...removed.pages);
-          next[fallbackIdx].pages.sort((a, b) => a.page - b.page);
-        }
-      }
-      return next;
-    });
+    const next = removeVoiceGroup(groups, groupIdx, hidden);
+    if (!next) {
+      toast.info(t("voiceSplit.noMergeTarget"));
+      return;
+    }
+    setGroups(next);
   };
 
   const validation = useMemo(() => {

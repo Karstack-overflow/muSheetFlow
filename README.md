@@ -141,7 +141,7 @@ the OCR language packs installed. Use synthetic PDFs for regression tests.
 ```bash
 python -m pip install -r backend/requirements.txt pytest httpx
 (cd backend && python -m pytest -q tests)
-(cd frontend && npm ci && npm run lint && npx tsc -b && npm run build)
+(cd frontend && npm ci && npm run lint && npm test && npx tsc -b && npm run build)
 ```
 
 For a manual smoke test, upload a synthetic two-page score, edit a voice,
@@ -285,7 +285,9 @@ added from the built-in list.
 Ambiguous pages are flagged for review. Use **Only open items** to show unresolved
 groups and their reasons. Mark a corrected or verified group as reviewed. The
 review also distinguishes explicitly labelled covers, conductor scores,
-instrument lists and advertisements.
+instrument lists and advertisements. Removing a group moves its pages to the
+previous visible group selected for export, or the next eligible group if
+there is no earlier one. Without a suitable target the group stays in place.
 
 Use **Save draft** to keep the edits while reviewing a large set. Closing the
 dialog saves pending changes. Opening the same PDF resumes the draft without
@@ -341,8 +343,10 @@ paths and invalid PDFs abort the upload. Other file types are skipped.
 
 The job compares PDF subject or keywords, first-page header text, the filename
 and the immediate parent folder. Local header OCR can supplement incomplete
-scan labels. A part on which at least two of these sources agree, without a
-conflict, counts as checked. Conflicts, single hints and exact copies stay open. Byte-identical imported PDFs are flagged and
+scan labels. Automatic review requires two distinct, consistent sources including
+PDF metadata, header text or a matching OCR label. A matching filename and
+folder alone leave the part open for manual review. Conflicts, single hints
+and flagged copies also stay open. Byte-identical imported PDFs are flagged and
 remain selected until the reviewer excludes them. The review filter never
 changes the ZIP selection. Save the job before leaving to retain the review;
 creating the ZIP saves it as well. A job records the digest of every PDF it
