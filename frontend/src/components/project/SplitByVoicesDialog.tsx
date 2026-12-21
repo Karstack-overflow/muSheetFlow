@@ -14,7 +14,7 @@ import {
 } from "../ui/dialog";
 import PartAssignmentInput from "../PartAssignmentInput";
 import VoicePagePreview from "./VoicePagePreview";
-import { VOICES } from "@/lib/constants";
+import { PART_ASSIGNMENT_FIELDS, partAssignmentOptions } from "@/lib/constants";
 import RememberTerm from "../RememberTerm";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -36,7 +36,6 @@ function isOpenForReview(group: LocalGroup) {
 }
 
 const EMPTY_ASSIGNMENT: VoiceAssignment = { instrument: "", voice: "", key: "", clef: "" };
-const ASSIGNMENT_FIELDS = ["instrument", "voice", "key", "clef"] as const;
 
 function assignmentName(a: VoiceAssignment) {
   return [a.instrument, a.voice, a.key].filter(Boolean).join(" ");
@@ -170,6 +169,7 @@ export default function SplitByVoicesDialog({
     () => Array.from(new Set((mappings.data ?? []).map((m) => (m as Record<string, string>)[targetLanguage] || m.English).filter(Boolean))).sort(),
     [mappings.data, targetLanguage],
   );
+  const assignmentOptions = partAssignmentOptions(instrumentNames, targetLanguage);
 
   useEffect(() => {
     if (!open) return;
@@ -288,7 +288,7 @@ export default function SplitByVoicesDialog({
         pages: g.pages.map((p) => p.page),
         // The server ignores an assignment without instrument; the export job then suggests one by OCR.
         assignment: Object.fromEntries(
-          ASSIGNMENT_FIELDS.map((field) => [field, g.assignment[field].trim()]),
+          PART_ASSIGNMENT_FIELDS.map((field) => [field, g.assignment[field].trim()]),
         ) as VoiceAssignment,
       }));
     splitMutation.mutate(
@@ -385,17 +385,11 @@ export default function SplitByVoicesDialog({
                     </Button>
                   </div>
                   <div className="grid grid-cols-[minmax(140px,2fr)_1fr_1fr_1fr] gap-2">
-                    {ASSIGNMENT_FIELDS.map((field) => {
-                      const label = t(`voiceSplit.fields.${field}`);
-                      const value = group.assignment[field];
-                      if (field === "instrument" || field === "voice") {
-                        return <PartAssignmentInput key={field} label={label} value={value}
-                          options={field === "instrument" ? instrumentNames : VOICES}
-                          onChange={(next) => assignField(gIdx, field, next)} />;
-                      }
-                      return <Input key={field} aria-label={label} placeholder={label} value={value}
-                        onChange={(e) => assignField(gIdx, field, e.target.value)} />;
-                    })}
+                    {PART_ASSIGNMENT_FIELDS.map((field) => (
+                      <PartAssignmentInput key={field} label={t(`voiceSplit.fields.${field}`)}
+                        value={group.assignment[field]} options={assignmentOptions[field]}
+                        onChange={(value) => assignField(gIdx, field, value)} />
+                    ))}
                   </div>
                   {group.assignment.instrument !== group.detectedInstrument &&
                     instrumentNames.includes(group.assignment.instrument) && (

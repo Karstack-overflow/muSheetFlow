@@ -25,7 +25,6 @@ import {
   jobLanguageMutationOptions,
   jobResultsMutationOptions,
 } from "../../lib/queries";
-import { Input } from "@/components/ui/input";
 import { JobResult } from "@/lib/types";
 import { hasInstrument, needsReview } from "@/lib/voiceReview";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -51,7 +50,7 @@ import {
 import { LoadingActivity } from "@/components/LoadingActivity";
 import { queryClient } from "@/main";
 import { toast } from "sonner";
-import { KEYS, VOICES } from "@/lib/constants";
+import { PART_ASSIGNMENT_FIELDS, partAssignmentOptions } from "@/lib/constants";
 import { useTranslation } from "react-i18next";
 import { API_BASE_URL } from "@/lib/api";
 import { Slider } from "@/components/ui/slider";
@@ -126,6 +125,7 @@ function JobEditor({ jobid }: { jobid: string }) {
         .sort() as string[],
     ),
   );
+  const assignmentOptions = partAssignmentOptions(instrumentsList, jobDetails.target_language);
 
   const [selectedResult, setSelectedResult] = useState<JobResult | null>(null);
   const { t } = useTranslation();
@@ -148,8 +148,8 @@ function JobEditor({ jobid }: { jobid: string }) {
   };
 
   const downloadUrl = (result: JobResult) => {
-    const instrument = [result.instrument, result.voice, result.key].filter(Boolean).join(" ");
-    const params = new URLSearchParams({ temp_file: result.temp_file, instrument });
+    const instrument = [result.instrument, result.voice].filter(Boolean).join(" ");
+    const params = new URLSearchParams({ temp_file: result.temp_file, instrument, key: result.key || "" });
     return `${API_BASE_URL}/jobs/${jobid}/download_single?${params}`;
   };
 
@@ -292,9 +292,6 @@ function JobEditor({ jobid }: { jobid: string }) {
         </div>
 
       </div>
-      <datalist id="parts-key">
-        {KEYS.filter(Boolean).map((value) => <option key={value} value={value} />)}
-      </datalist>
       <ScrollArea className="flex-1 grow min-h-90 w-full">
         <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 3xl:grid-cols-5 gap-4">
           {onlyOpen && !openCount && <p>{t("voiceSplit.noOpen")}</p>}
@@ -336,19 +333,13 @@ function JobEditor({ jobid }: { jobid: string }) {
               </CardHeader>
               <CardContent className="space-y-3">
                 <div className="grid grid-cols-2 gap-2">
-                  {(["instrument", "voice", "key", "clef"] as const).map((field) => {
+                  {PART_ASSIGNMENT_FIELDS.map((field) => {
                     const label = t(`voiceSplit.fields.${field}`);
-                    const onChange = (value: string) => updatePart(idx, { [field]: value, reviewed: false });
                     return (
                       <div key={field} className="text-xs">
                         <span>{label}</span>
-                        {field === "instrument" || field === "voice" ? (
-                          <PartAssignmentInput label={label} value={r[field] ?? ""} onChange={onChange}
-                            options={field === "instrument" ? instrumentsList : VOICES} />
-                        ) : (
-                          <Input aria-label={label} list={field === "key" ? "parts-key" : undefined}
-                            value={r[field] ?? ""} onChange={(event) => onChange(event.target.value)} />
-                        )}
+                        <PartAssignmentInput label={label} value={r[field] ?? ""} options={assignmentOptions[field]}
+                          onChange={(value) => updatePart(idx, { [field]: value, reviewed: false })} />
                       </div>
                     );
                   })}

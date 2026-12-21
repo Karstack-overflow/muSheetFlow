@@ -89,6 +89,37 @@ class ExportPackageTests(unittest.TestCase):
             "Unassigned/Suite - Flute.pdf",
         ])
 
+    def test_key_aliases_are_normalized_before_preview_and_zip(self):
+        assignments = {}
+        for i, (key, clef) in enumerate([
+            ("B", "Treble Clef"), ("B♭", "Treble Clef"), (" bb ", "Treble Clef"),
+            ("", ""), ("A", "Treble/Bass"),
+        ]):
+            filename = f"{i}.pdf"
+            self.make_pdf(self.job / filename)
+            assignments[filename] = VoiceAssignment(instrument="Clarinet", key=key, clef=clef)
+        request = PackageRequest(assignments=assignments, options=PackageOptions(
+            filename_template="{title} - {instrument} {key}"
+        ))
+        plan = build_export_plan("Suite", self.job, self.project, request)
+        voices = plan["manifest"]["voices"]
+        self.assertEqual([voice["key"] for voice in voices], ["Bb", "Bb", "Bb", "", "A"])
+        self.assertEqual([voice["clef"] for voice in voices], ["Treble Clef"] * 3 + ["", "Treble/Bass"])
+        paths = [
+            "Unassigned/Suite - Clarinet Bb.pdf",
+            "Unassigned/Suite - Clarinet Bb (2).pdf",
+            "Unassigned/Suite - Clarinet Bb (3).pdf",
+            "Unassigned/Suite - Clarinet.pdf",
+            "Unassigned/Suite - Clarinet A.pdf",
+        ]
+        self.assertEqual([voice["path"] for voice in voices], paths)
+
+        package = self.root / "aliases.zip"
+        write_export_zip(package, self.job, self.project, plan["manifest"])
+        with ZipFile(package) as archive:
+            self.assertEqual(archive.namelist(), [*paths, "manifest.json"])
+            self.assertEqual(json.loads(archive.read("manifest.json")), plan["manifest"])
+
     def test_templates_strip_empty_fields_and_reject_invalid_paths(self):
         self.make_pdf(self.job / "part.pdf")
         assignments = {"part.pdf": VoiceAssignment(instrument="Clarinet")}

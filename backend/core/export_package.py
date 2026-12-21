@@ -51,6 +51,12 @@ class PackageRequest(BaseModel):
     preview_id: str | None = None
 
 
+def normalize_export_key(value: str) -> str:
+    """Use Bb for B-flat aliases and preserve empty or custom transpositions."""
+    value = value.strip()
+    return "Bb" if value.casefold() in {"b", "bb", "b♭"} else value
+
+
 def _key(value):
     return unicodedata.normalize("NFKC", value).casefold()
 
@@ -189,6 +195,7 @@ def build_export_plan(project_title, job_dir, project_dir, request):
             assignment = VoiceAssignment(instrument=assignment)
         voice = {key: value.strip() for key, value in assignment.model_dump().items()}
         voice["instrument"] = voice["instrument"] or "Unknown"
+        voice["key"] = normalize_export_key(voice["key"])
         register = register_map.get(_key(voice["instrument"])) or options.default_register.strip() or "Unassigned"
         fields = {**voice, **metadata, "register": register, "archive_id": options.archive_id}
         register_key = _key(register)

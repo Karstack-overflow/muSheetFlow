@@ -20,7 +20,9 @@ from pydantic import BaseModel, field_validator
 from api_jobs import (
     ExportJobRequest, background_export_task, jobs_db, load_jobs, outdated_inputs, save_job_meta, write_job_json,
 )
-from core.export_package import PackageRequest, build_export_plan, metadata_defaults, write_export_zip
+from core.export_package import (
+    PackageRequest, build_export_plan, metadata_defaults, normalize_export_key, write_export_zip,
+)
 from core.export_settings import ExportSettings, load_export_settings, save_export_settings
 from core.mapping import add_instrument_term, load_mapping, save_mapping, standardize_name
 from core.processor import (
@@ -504,7 +506,7 @@ async def download_job(job_id: str):
 
 
 @app.get("/jobs/{job_id}/download_single")
-async def download_single_job_file(job_id: str, temp_file: str, instrument: str):
+async def download_single_job_file(job_id: str, temp_file: str, instrument: str, key: str = ""):
     if job_id not in jobs_db:
         return Response(status_code=404)
 
@@ -517,9 +519,10 @@ async def download_single_job_file(job_id: str, temp_file: str, instrument: str)
     if not os.path.exists(src_pdf):
         return Response(status_code=404)
 
-    _ALLOWED_PUNCT = set(" -_.,()'+")
+    _ALLOWED_PUNCT = set(" -_.,()'+♭♯")
+    label = " ".join(filter(None, (instrument.strip(), normalize_export_key(key))))
     safe_instrument = "".join(
-        c for c in instrument if c.isalpha() or c.isdigit() or c in _ALLOWED_PUNCT
+        c for c in label if c.isalpha() or c.isdigit() or c in _ALLOWED_PUNCT
     ).strip()
     if not safe_instrument:
         safe_instrument = "Unknown"
