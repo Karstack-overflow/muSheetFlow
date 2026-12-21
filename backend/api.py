@@ -28,7 +28,7 @@ from core.processor import (
     pdf_page_to_image,
     split_image_vertically,
 )
-from core.project_files import pdf_filename, split_source_marker
+from core.project_files import pdf_filename, project_voice_lock, split_source_marker
 from core.score_import import import_files, source_path
 from core.voice_assignments import ConfirmedAssignment, delete_confirmed_assignment, file_digest
 from core.voice_drafts import VoiceReviewDraft, load_voice_draft, voice_draft_path
@@ -259,15 +259,20 @@ async def delete_files(project_name: str, files: List[str] = Body(...)):
     if not all(pdf_filename(file) for file in files):
         raise HTTPException(400, "Only project PDF filenames can be deleted")
     deleted_files = []
-    for file in files:
-        file_path = os.path.join(project_path, file)
-        if os.path.exists(file_path):
-            os.remove(file_path)
-            split_source_marker(project_path, file).unlink(missing_ok=True)
-            delete_confirmed_assignment(project_path, file)
-            source_path(project_path, file).unlink(missing_ok=True)
-            voice_draft_path(Path(file_path)).unlink(missing_ok=True)
-            deleted_files.append(file)
+    try:
+        # A running export reads these PDFs, and a split may be replacing them.
+        with project_voice_lock(project_path, replacing=True):
+            for file in files:
+                file_path = os.path.join(project_path, file)
+                if os.path.exists(file_path):
+                    os.remove(file_path)
+                    split_source_marker(project_path, file).unlink(missing_ok=True)
+                    delete_confirmed_assignment(project_path, file)
+                    source_path(project_path, file).unlink(missing_ok=True)
+                    voice_draft_path(Path(file_path)).unlink(missing_ok=True)
+                    deleted_files.append(file)
+    except BlockingIOError:
+        raise HTTPException(409, "Wait for the current export or split to finish")
 
     return {"status": "success", "deleted_files": deleted_files}
 

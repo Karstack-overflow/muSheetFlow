@@ -264,6 +264,15 @@ class ConfirmedAssignmentFlowTests(unittest.TestCase):
         self.assertTrue((self.project / "set.pdf").exists())
         self.assertEqual(self.client.post("/projects/", json={"name": "one/two"}).status_code, 422)
 
+    def test_files_stay_while_an_export_reads_them(self):
+        self.upload("set.pdf", ["Horn"])
+        with project_voice_lock(self.project):
+            response = self.client.request("DELETE", "/projects/Serenade/files", json=["set.pdf"])
+        self.assertEqual(response.status_code, 409)
+        self.assertTrue((self.project / "set.pdf").exists())
+        response = self.client.request("DELETE", "/projects/Serenade/files", json=["set.pdf"])
+        self.assertEqual(response.json()["deleted_files"], ["set.pdf"])
+
     def test_job_deletion_only_removes_its_own_zip(self):
         self.upload("set.pdf", ["Horn"])
         job_id, results = self.run_job()
