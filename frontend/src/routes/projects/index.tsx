@@ -1,27 +1,15 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
   AlertCircleIcon,
-  Edit2,
-  FileText,
   Loader2,
   Music,
   Plus,
   Trash2,
 } from "lucide-react";
-import { Separator } from "@/components/ui/separator";
-import { Badge } from "@/components/ui/badge";
 import {
   projectsQueryOptions,
   projectCreateMutationOptions,
@@ -54,6 +42,7 @@ function RouteComponent() {
   const { data: projects } = useSuspenseQuery(projectsQueryOptions());
   const navigate = useNavigate({ from: Route.fullPath });
   const { t } = useTranslation();
+  const name = newProjectName.trim();
 
   const newProjectMutation = useMutation({
     ...projectCreateMutationOptions(),
@@ -77,160 +66,100 @@ function RouteComponent() {
   });
 
   return (
-    <div>
-      <Card className="w-full max-w-xl lg:w-xl shadow-lg mx-auto card-highlight">
-        <CardHeader className="text-center pb-2">
-          <div className="mx-auto bg-primary/50 w-12 h-12 flex items-center justify-center rounded-full mb-4 ring-4">
-            <Plus className="h-6 w-6 text-primary" />
-          </div>
-          <CardTitle className="text-2xl font-bold">
-            {t("projects.newProject")}
-          </CardTitle>
-          <CardDescription className="text-base mt-2">
-            {t("projects.newProjectDesc")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4 pt-4">
-          <Input
-            className="h-12 text-lg shadow-sm"
-            placeholder={t("projects.placeholder")}
-            value={newProjectName}
-            onChange={(e) => setNewProjectName(e.target.value)}
-            onKeyDown={(e) =>
-              e.key === "Enter" && newProjectMutation.mutate(newProjectName.trim())
-            }
-          />
-        </CardContent>
-        <CardFooter>
-          <Button
-            onClick={() => newProjectMutation.mutate(newProjectName.trim())}
-            size="lg"
-            className="w-full text-base"
-            disabled={
-              newProjectMutation.isPending || newProjectName.trim() === ""
-            }
-          >
-            {newProjectMutation.isPending ? (
-              <>
-                <Loader2 className="animate-spin" />
-                {t("projects.creating")}
-              </>
-            ) : (
-              t("projects.startProject")
-            )}
-          </Button>
-        </CardFooter>
-      </Card>
-      <div className="mt-12 space-y-6">
-        <div className="flex flex-col items-center gap-2 mb-4">
-          <Separator />
-          <h3 className="font-medium uppercase tracking-wider  px-4">
-            {t("projects.continueProject")}
-          </h3>
+    <div className="space-y-8">
+      <form className="card-highlight mx-auto max-w-2xl space-y-4 rounded-2xl p-6 sm:p-8"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (name && !newProjectMutation.isPending) newProjectMutation.mutate(name);
+        }}>
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold">{t("projects.newProject")}</h1>
+          <p className="text-muted-foreground">{t("projects.newProjectDesc")}</p>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 border-t-0">
-          {projects.map((p) => (
-            <Card
-              key={p.name}
-              className="hover:bg-muted transition-all cursor-pointer card-highlight"
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Input className="h-11 bg-background" aria-label={t("projects.name")} placeholder={t("projects.placeholder")}
+            value={newProjectName} onChange={(event) => setNewProjectName(event.target.value)} />
+          <Button type="submit" className="h-11 px-5" disabled={newProjectMutation.isPending || !name}>
+            {newProjectMutation.isPending ? <Loader2 className="animate-spin" /> : <Plus />}
+            {t("projects.startProject")}
+          </Button>
+        </div>
+      </form>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">{t("projects.continueProject")}</h2>
+        {projects.length === 0 && <p className="text-muted-foreground">{t("projects.empty")}</p>}
+        <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {projects.map((project) => (
+            <li key={project.name}
+              className="relative flex items-center gap-3 rounded-xl border bg-card p-4 transition-colors focus-within:border-primary hover:border-primary">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Music className="size-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 grow">
+                {/* The link covers the card, so all of it opens the project. */}
+                <Link to="/projects/$project" params={{ project: project.name }}
+                  className="block truncate font-medium outline-none after:absolute after:inset-0">
+                  {project.name}
+                </Link>
+                <p className="text-sm text-muted-foreground">{t("projects.file", { count: project.file_count })}</p>
+              </div>
+              <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-destructive"
+                aria-label={t("projects.deleteTitle", { name: project.name })} title={t("projects.delete")}
+                onClick={() => setProjectToDelete(project)}>
+                <Trash2 />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <Dialog
+        open={projectToDelete !== null}
+        onOpenChange={(open) => !open && setProjectToDelete(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {t("projects.deleteTitle", { name: projectToDelete?.name })}
+            </DialogTitle>
+            <DialogDescription
+              className="flex flex-col gap-2"
+              render={<div />}
+            >
+              <p>
+                {t("projects.deleteConfirm", { name: projectToDelete?.name })}
+              </p>
+              <Alert
+                variant="destructive"
+                className="max-w-md"
+              >
+                <AlertCircleIcon />
+
+                <AlertDescription>
+                  {t("projects.deleteWarning")}
+                </AlertDescription>
+              </Alert>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-4">
+            <Button
+              variant="outline"
+              onClick={() => setProjectToDelete(null)}
+            >
+              {t("projects.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
               onClick={() =>
-                navigate({
-                  to: `/projects/$project`,
-                  params: { project: p.name },
-                })
+                deleteProjectMutation.mutate(projectToDelete!.name)
               }
             >
-              <CardHeader>
-                <CardTitle className="text-lg font-semibold flex items-center gap-2">
-                  <Music />
-                  <h4>{p.name}</h4>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="flex items-center justify-end gap-2">
-                <span>{t("projects.contains")}</span>
-                <Badge
-                  variant="secondary"
-                  className="text-sm p-3"
-                >
-                  <FileText />
-                  {t("projects.file", { count: p.file_count })}
-                </Badge>
-              </CardContent>
-              <CardFooter className="gap-2 flex-col">
-                <Button
-                  size="lg"
-                  className="w-full"
-                  onClick={() =>
-                    navigate({
-                      to: `/projects/$project`,
-                      params: { project: p.name },
-                    })
-                  }
-                >
-                  <Edit2 /> {t("projects.edit")}
-                </Button>
-                <Button
-                  variant="destructive"
-                  className="w-full"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setProjectToDelete(p);
-                  }}
-                >
-                  <Trash2 /> {t("projects.delete")}
-                </Button>
-              </CardFooter>
-            </Card>
-          ))}
-        </div>
-
-        <Dialog
-          open={projectToDelete !== null}
-          onOpenChange={(open) => !open && setProjectToDelete(null)}
-        >
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>
-                {t("projects.deleteTitle", { name: projectToDelete?.name })}
-              </DialogTitle>
-              <DialogDescription
-                className="flex flex-col gap-2"
-                render={<div />}
-              >
-                <p>
-                  {t("projects.deleteConfirm", { name: projectToDelete?.name })}
-                </p>
-                <Alert
-                  variant="destructive"
-                  className="max-w-md"
-                >
-                  <AlertCircleIcon />
-
-                  <AlertDescription>
-                    {t("projects.deleteWarning")}
-                  </AlertDescription>
-                </Alert>
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter className="mt-4">
-              <Button
-                variant="outline"
-                onClick={() => setProjectToDelete(null)}
-              >
-                {t("projects.cancel")}
-              </Button>
-              <Button
-                variant="destructive"
-                onClick={() =>
-                  deleteProjectMutation.mutate(projectToDelete!.name)
-                }
-              >
-                {t("projects.deleteForever")}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </div>
+              {t("projects.deleteForever")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

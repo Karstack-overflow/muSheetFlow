@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/lib/api";
+import { api, serverMessage } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import type { Crop } from "react-image-crop";
 import {
@@ -71,14 +71,14 @@ export default function ExportSettings({
   onJpegQualityChange: (v: number) => void;
   onTargetLangChange: (v: string) => void;
   onOutputFormatChange: (v: string) => void;
-  onExportStarted: () => void;
+  onExportStarted: (jobId: string) => void;
 }) {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
 
   const exportMutation = useMutation({
     mutationFn: async () => {
-      return api.post(`/projects/${encodeURIComponent(project)}/export`, {
+      return api.post<{ job_id: string }>(`/projects/${encodeURIComponent(project)}/export`, {
         rotation,
         do_split: doSplit,
         crop: { x: crop.x, y: crop.y, width: crop.width, height: crop.height },
@@ -91,13 +91,13 @@ export default function ExportSettings({
         jpeg_quality: jpegQuality,
       });
     },
-    onSuccess: () => {
+    onSuccess: ({ data }) => {
       queryClient.invalidateQueries({ queryKey: ["jobs"] });
-      onExportStarted();
+      onExportStarted(data.job_id);
     },
     onError: (error) => {
       toast.error(t("export.error"), {
-        description: error instanceof Error ? error.message : undefined,
+        description: serverMessage(error),
         duration: 5000,
       });
     },
@@ -108,10 +108,6 @@ export default function ExportSettings({
     label: t(f.label),
   }));
 
-  const startExport = () => {
-    exportMutation.mutate();
-  };
-
   return (
     <div className="space-y-6">
       <Card>
@@ -119,7 +115,7 @@ export default function ExportSettings({
           <CardTitle>{t("export.title")}</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <div className="grid grid-cols-2 gap-8">
+          <div className="grid gap-6 md:grid-cols-2 md:gap-8">
             <Field orientation="horizontal">
               <Checkbox
                 id="auto-deskew"
@@ -178,7 +174,7 @@ export default function ExportSettings({
             </Field>
             <div className="flex w-full flex-col gap-4">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium1">
+                <span className="text-sm font-medium">
                   {t("export.quality")}
                 </span>
                 <span className="text-sm text-muted-foreground font-semibold">
@@ -229,6 +225,7 @@ export default function ExportSettings({
               </FieldLabel>
               <Select
                 id="ocr-language"
+                items={{ Deutsch: t("export.german"), English: t("export.english") }}
                 onValueChange={(value) => {
                   if (value) onTargetLangChange(value);
                 }}
@@ -258,8 +255,9 @@ export default function ExportSettings({
         </CardContent>
         <CardFooter>
           <Button
-            className="w-full"
-            onClick={startExport}
+            size="lg"
+            className="ml-auto px-5"
+            onClick={() => exportMutation.mutate()}
             disabled={exportMutation.isPending}
           >
             {exportMutation.isPending

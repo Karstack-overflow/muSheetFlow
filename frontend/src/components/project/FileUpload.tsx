@@ -28,11 +28,13 @@ import { useTranslation } from "react-i18next";
 type FileUploadProps = {
   project: string;
   onUploadComplete: () => void;
+  variant?: "default" | "outline";
 };
 
 export default function FileUpload({
   project,
   onUploadComplete,
+  variant = "default",
 }: FileUploadProps) {
   const [files, setFiles] = useState<File[]>([]);
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -116,7 +118,7 @@ export default function FileUpload({
     >
       <SheetTrigger
         render={
-          <Button>
+          <Button variant={variant}>
             <FilePlus /> {t("upload.addPdfs")}
           </Button>
         }
