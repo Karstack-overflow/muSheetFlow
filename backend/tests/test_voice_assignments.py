@@ -248,6 +248,21 @@ class ConfirmedAssignmentFlowTests(unittest.TestCase):
         _, results = self.run_job()
         self.assertEqual(set(results), {"set_Klarinette 2.pdf", "set_Horn.pdf"})
 
+    def test_job_reports_parts_changed_after_it_read_them(self):
+        self.upload("set.pdf", ["Klarinette 1 in B", "Horn"])
+        split = "/projects/Serenade/files/set.pdf/split-voices"
+        horn = {"name": "Horn", "pages": [1], "assignment": {"instrument": "Horn"}}
+        self.client.post(split, json={"groups": [
+            {"name": "Klarinette 1", "pages": [0], "assignment": {"instrument": "Klarinette", "voice": "1"}}, horn]})
+        job_id, _ = self.run_job()
+        defaults = f"/jobs/{job_id}/export-defaults"
+        self.assertEqual(self.client.get(defaults).json()["outdated_files"], [])
+        self.client.post(split, json={"groups": [
+            {"name": "Klarinette 2", "pages": [0], "assignment": {"instrument": "Klarinette", "voice": "2"}}, horn]})
+        # The Horn part was written again, so its content changed as well.
+        self.assertEqual(self.client.get(defaults).json()["outdated_files"],
+                         ["set_Horn.pdf", "set_Klarinette 1.pdf", "set_Klarinette 2.pdf"])
+
     def test_nested_split_cannot_silently_orphan_parts(self):
         self.upload("set.pdf", ["Horn"])
         payload = {"groups": [{"name": "Part", "pages": [0]}]}

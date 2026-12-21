@@ -25,6 +25,8 @@ type Defaults = {
   metadata: Metadata;
   metadata_conflicts: (keyof Metadata)[];
   originals: { filename: string; split_source: boolean }[];
+  // PDFs added, removed or changed in the project since this job read it.
+  outdated_files?: string[];
 };
 type Preferences = {
   filename_template: string;
@@ -191,6 +193,14 @@ export default function ScoreExportDialog({
           <DialogTitle>{t("scoreExport.open")}</DialogTitle>
           <DialogDescription>{t("scoreExport.description")}</DialogDescription>
         </DialogHeader>
+        {!!defaults.data?.outdated_files?.length && (
+          <p role="alert" className="rounded-md border border-amber-600 p-3 text-sm">
+            {t("scoreExport.outdated", {
+              count: defaults.data.outdated_files.length,
+              files: defaults.data.outdated_files.join(", "),
+            })}
+          </p>
+        )}
         <fieldset disabled={busy} className="grid gap-4">
           <div className="grid gap-3 sm:grid-cols-2">
             {fields.map((field) => (

@@ -16,7 +16,9 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
 
-from api_jobs import ExportJobRequest, background_export_task, jobs_db, load_jobs, save_job_meta, write_job_json
+from api_jobs import (
+    ExportJobRequest, background_export_task, jobs_db, load_jobs, outdated_inputs, save_job_meta, write_job_json,
+)
 from core.export_package import PackageRequest, build_export_plan, metadata_defaults, write_export_zip
 from core.export_settings import ExportSettings, load_export_settings, save_export_settings
 from core.mapping import add_instrument_term, load_mapping, save_mapping, standardize_name
@@ -695,7 +697,8 @@ async def job_export_defaults(job_id: str):
          for path in project_dir.iterdir() if pdf_filename(path.name) and path.is_file()),
         key=lambda file: (not file["split_source"], file["filename"]),
     ) if project_dir.is_dir() else []
-    return {"metadata": metadata, "metadata_conflicts": conflicts, "originals": originals}
+    return {"metadata": metadata, "metadata_conflicts": conflicts, "originals": originals,
+            "outdated_files": outdated_inputs(job, project_dir)}
 
 
 def _plan_job_package(job_id, request):

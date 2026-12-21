@@ -70,6 +70,7 @@
     "deleted": "Files deleted successfully!"
   },
   "scoreExport": {
+    "outdated": "The project changed after this job read it ({{count}} PDF: {{files}}). This ZIP contains the parts as they were when the job started. Start a new job under export settings for the current version.",
     "open": "Prepare ZIP export",
     "description": "Check the metadata and destinations. The preview lists the actual ZIP entries.",
     "title": "Title",
