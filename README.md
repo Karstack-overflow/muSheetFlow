@@ -339,7 +339,8 @@ paths and invalid PDFs abort the upload. Other file types are skipped.
 
 The job compares PDF subject or keywords, first-page header text, the filename
 and the immediate parent folder. Local header OCR can supplement incomplete
-scan labels. Conflicts stay open. Byte-identical imported PDFs are flagged and
+scan labels. A part on which at least two of these sources agree, without a
+conflict, counts as checked. Conflicts, single hints and exact copies stay open. Byte-identical imported PDFs are flagged and
 remain selected until the reviewer excludes them. The review filter never
 changes the ZIP selection. Save the job before leaving to retain the review.
 

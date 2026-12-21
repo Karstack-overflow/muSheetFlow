@@ -90,8 +90,16 @@ function hasInstrument(result: JobResult) {
   return !["", "unknown", "unknown_instrument"].includes(result.instrument.trim().toLowerCase());
 }
 
+// An imported part whose embedded text, metadata, filename or folder agree in at least
+// two places, without any conflict, needs no extra confirmation. Exact copies stay open.
+function agreedByEvidence(result: JobResult) {
+  return (result.evidence?.length ?? 0) >= 2 && !result.duplicate_of
+    && !["ocr", "conflict", undefined].includes(result.assignment_source);
+}
+
 function needsReview(result: JobResult) {
-  return !result.excluded && (!hasInstrument(result) || !(result.reviewed ?? result.assignment_source === "confirmed"));
+  return !result.excluded && (!hasInstrument(result) ||
+    !(result.reviewed ?? (result.assignment_source === "confirmed" || agreedByEvidence(result))));
 }
 
 function JobEditor({ jobid }: { jobid: string }) {
