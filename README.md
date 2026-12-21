@@ -55,6 +55,13 @@ package settings (*Packages → musheetflow → Package settings → Change visi
 or log in on the server first with a token that may read packages:
 `docker login ghcr.io -u <github user>`.
 
+### Docker on ARM64
+
+The native ARM64 image is published as `ghcr.io/karstack-overflow/musheetflow:arm64`.
+To use it with production Compose, set `MUSHEETFLOW_IMAGE=ghcr.io/karstack-overflow/musheetflow:arm64`
+in the `.env` file next to the compose file. Then pull the image and recreate the container in
+the same project directory so it keeps the existing data mount.
+
 ### Test a feature branch locally
 
 A feature branch push does not update the published image. From a separate

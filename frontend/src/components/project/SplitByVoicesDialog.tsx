@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { ChevronLeft, ChevronRight, Loader2, Plus, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Plus, Trash2, ZoomIn } from "lucide-react";
 
 import {
   Dialog,
@@ -12,6 +12,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../ui/dialog";
+import PartAssignmentInput from "../PartAssignmentInput";
+import VoicePagePreview from "./VoicePagePreview";
+import { VOICES } from "@/lib/constants";
 import RememberTerm from "../RememberTerm";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -94,6 +97,7 @@ export default function SplitByVoicesDialog({
   const [groups, setGroups] = useState<LocalGroup[]>([]);
   const [pageCount, setPageCount] = useState<number>(0);
   const [sourceRevision, setSourceRevision] = useState("");
+  const [previewPage, setPreviewPage] = useState<number | null>(null);
   const [onlyOpen, setOnlyOpen] = useState(false);
   const [saved, setSaved] = useState<{ groups: LocalGroup[]; separateSets: Set<number> } | null>(null);
   // Copy sets shown as one card per copy; all others show only their first copy.
@@ -364,16 +368,17 @@ export default function SplitByVoicesDialog({
                     </Button>
                   </div>
                   <div className="grid grid-cols-[minmax(140px,2fr)_1fr_1fr_1fr] gap-2">
-                    {ASSIGNMENT_FIELDS.map((field) => (
-                      <Input
-                        key={field}
-                        aria-label={t(`voiceSplit.fields.${field}`)}
-                        placeholder={t(`voiceSplit.fields.${field}`)}
-                        value={group.assignment[field]}
-                        list={field === "instrument" ? "voice-split-instruments" : undefined}
-                        onChange={(e) => assignField(gIdx, field, e.target.value)}
-                      />
-                    ))}
+                    {ASSIGNMENT_FIELDS.map((field) => {
+                      const label = t(`voiceSplit.fields.${field}`);
+                      const value = group.assignment[field];
+                      if (field === "instrument" || field === "voice") {
+                        return <PartAssignmentInput key={field} label={label} value={value}
+                          options={field === "instrument" ? instrumentNames : VOICES}
+                          onChange={(next) => assignField(gIdx, field, next)} />;
+                      }
+                      return <Input key={field} aria-label={label} placeholder={label} value={value}
+                        onChange={(e) => assignField(gIdx, field, e.target.value)} />;
+                    })}
                   </div>
                   {group.assignment.instrument !== group.detectedInstrument &&
                     instrumentNames.includes(group.assignment.instrument) && (
@@ -449,9 +454,10 @@ export default function SplitByVoicesDialog({
                             {p.page + 1}
                           </div>
                         )}
-                        <span className="text-xs text-muted-foreground">
-                          {t("voiceSplit.page", { n: p.page + 1 })}
-                        </span>
+                        <Button variant="outline" size="sm" onClick={() => setPreviewPage(p.page)}>
+                          <ZoomIn aria-hidden="true" />
+                          {t("voiceSplit.enlargePage", { n: p.page + 1 })}
+                        </Button>
                         {p.inferred && (
                           <span className="text-center text-xs text-muted-foreground">
                             {t("voiceSplit.inferredPage")}
@@ -484,9 +490,6 @@ export default function SplitByVoicesDialog({
                 );
               })}
               {onlyOpen && openGroups === 0 && <p>{t("voiceSplit.noOpen")}</p>}
-              <datalist id="voice-split-instruments">
-                {instrumentNames.map((name) => <option key={name} value={name} />)}
-              </datalist>
               <Button variant="outline" onClick={addGroup} className="self-start">
                 <Plus className="size-4" /> {t("voiceSplit.addGroup")}
               </Button>
@@ -496,6 +499,11 @@ export default function SplitByVoicesDialog({
 
         {!validation.ok && !isAnalyzing && groups.length > 0 && (
           <p className="text-xs text-destructive">{validation.message}</p>
+        )}
+
+        {previewPage !== null && (
+          <VoicePagePreview key={previewPage} project={project} filename={filename} page={previewPage}
+            onClose={() => setPreviewPage(null)} />
         )}
 
         <DialogFooter>

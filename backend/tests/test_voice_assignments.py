@@ -121,6 +121,30 @@ class ConfirmedAssignmentFlowTests(unittest.TestCase):
         with ZipFile(self.exports / response.json()["file"]) as archive:
             return [v["path"] for v in preview["manifest"]["voices"]], archive.namelist(), json.loads(archive.read("manifest.json"))
 
+    def test_voice_preview_renders_requested_page_and_header_without_changing_source(self):
+        from io import BytesIO
+        from PIL import Image
+
+        self.upload("set.pdf", ["Horn 1", "Horn 2"])
+        original = self.project / "set.pdf"
+        before = original.read_bytes()
+        preview = "/projects/Serenade/files/set.pdf/voice-preview/"
+        first = self.client.get(preview + "0")
+        second = self.client.get(preview + "1")
+        full = self.client.get(preview + "1?region=page")
+
+        for response in (first, second, full):
+            self.assertEqual(response.status_code, 200, response.text[:100])
+            self.assertEqual(response.headers["content-type"], "image/jpeg")
+        self.assertNotEqual(first.content, second.content)
+        with Image.open(BytesIO(second.content)) as header, Image.open(BytesIO(full.content)) as page:
+            self.assertGreater(header.width, 1000)
+            self.assertLess(header.height / header.width, page.height / page.width / 3)
+        self.assertEqual(self.client.get(preview + "2").status_code, 404)
+        self.assertEqual(self.client.get(preview + "-1").status_code, 404)
+        self.assertEqual(self.client.get(preview + "0?region=invalid").status_code, 422)
+        self.assertEqual(original.read_bytes(), before)
+
     def test_zip_job_flags_exact_copies_and_keeps_review_on_language_change(self):
         path = self.project.parent / "Serenade.zip"
         source = path.with_suffix(".pdf")
