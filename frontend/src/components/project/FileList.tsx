@@ -1,4 +1,4 @@
-import { CheckSquare, CircleX, Scissors } from "lucide-react";
+import { CheckSquare, CircleX, Crop, Scissors } from "lucide-react";
 import { Button } from "../ui/button";
 import { useState } from "react";
 import { Checkbox } from "../ui/checkbox";
@@ -18,6 +18,7 @@ import { FileInfo } from "@/lib/types";
 import { formatFileSize } from "@/lib/utils";
 import FileUpload from "./FileUpload";
 import { useTranslation } from "react-i18next";
+import PreparePdfDialog from "./PreparePdfDialog";
 import SplitByVoicesDialog from "./SplitByVoicesDialog";
 
 export default function FileList({
@@ -28,7 +29,8 @@ export default function FileList({
   files: FileInfo[];
 }) {
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set([]));
-  const [splitFile, setSplitFile] = useState<string | null>(null);
+  const [prepareFile, setPrepareFile] = useState<string | null>(null);
+  const [splitFile, setSplitFile] = useState<{ filename: string; revision?: string } | null>(null);
   const { t, i18n } = useTranslation();
   const { data: settings } = useQuery(projectSettingsQueryOptions(project));
 
@@ -128,8 +130,8 @@ export default function FileList({
                   <span>{t("files.filename")}</span>
                 )}
               </TableHead>
-              <TableHead className="text-right">{t("files.size")}</TableHead>
-              <TableHead className="text-right">{t("files.createdAt")}</TableHead>
+              <TableHead className="hidden text-right sm:table-cell">{t("files.size")}</TableHead>
+              <TableHead className="hidden text-right lg:table-cell">{t("files.createdAt")}</TableHead>
               <TableHead className="text-right">{t("files.actions")}</TableHead>
             </TableRow>
           </TableHeader>
@@ -146,26 +148,32 @@ export default function FileList({
                     }
                   />
                 </TableCell>
-                <TableCell className="w-full">{file.filename}</TableCell>
-                <TableCell className="text-right">
-                  {" "}
+                <TableCell className="max-w-44 whitespace-normal wrap-anywhere sm:w-full">
+                  {file.filename}
+                  {file.prepared && <div className="text-xs text-teal-700 dark:text-teal-400">{t("preparation.active")}</div>}
+                </TableCell>
+                <TableCell className="hidden text-right sm:table-cell">
                   {formatFileSize(file.size)}
                 </TableCell>
-                <TableCell className="text-right">
+                <TableCell className="hidden text-right lg:table-cell">
                   {new Date(file.created_at).toLocaleString(i18n.language === "de" ? "de-DE" : "en-US", {
                     dateStyle: "short",
                     timeStyle: "short",
                   })}
                 </TableCell>
                 <TableCell className="text-right">
+                  <Button variant="outline" size="sm" className="mr-1" onClick={() => setPrepareFile(file.filename)}
+                    aria-label={t("preparation.title")} title={t("preparation.title")}>
+                    <Crop /><span className="hidden md:inline">{t("preparation.title")}</span>
+                  </Button>
                   <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => setSplitFile(file.filename)}
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setSplitFile({ filename: file.filename })}
                     aria-label={t("files.splitVoices")}
                     title={t("files.splitVoices")}
                   >
-                    <Scissors className="size-4" />
+                    <Scissors /><span className="hidden md:inline">{t("files.splitVoices")}</span>
                   </Button>
                 </TableCell>
               </TableRow>
@@ -173,10 +181,20 @@ export default function FileList({
           </TableBody>
         </Table>
       )}
+      {prepareFile && (
+        <PreparePdfDialog project={project} filename={prepareFile}
+          onClose={() => setPrepareFile(null)}
+          onContinue={(revision) => {
+            setSplitFile({ filename: prepareFile, revision });
+            setPrepareFile(null);
+          }}
+        />
+      )}
       {splitFile && (
         <SplitByVoicesDialog
           project={project}
-          filename={splitFile}
+          filename={splitFile.filename}
+          revision={splitFile.revision}
           targetLanguage={settings?.target_language ?? "Deutsch"}
           open={splitFile !== null}
           onOpenChange={(open) => {

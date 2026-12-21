@@ -84,12 +84,14 @@ export default function SplitByVoicesDialog({
   project,
   filename,
   targetLanguage,
+  revision,
   open,
   onOpenChange,
 }: {
   project: string;
   filename: string;
   targetLanguage: string;
+  revision?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -178,7 +180,7 @@ export default function SplitByVoicesDialog({
     const progressId = Array.from(crypto.getRandomValues(new Uint8Array(16)),
       (byte) => byte.toString(16).padStart(2, "0")).join("");
     analyzeMutation.mutate(
-      { projectName: project, filename, targetLanguage, progressId },
+      { projectName: project, filename, targetLanguage, progressId, revision },
       {
         onSuccess: (data) => {
           if (!current) return;
@@ -197,7 +199,7 @@ export default function SplitByVoicesDialog({
     );
     return () => { current = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, project, filename, targetLanguage]);
+  }, [open, project, filename, targetLanguage, revision]);
 
   // Show the full sequence before moving pages or merging a removed group.
   const movePage = (groupIdx: number, pageIdx: number, direction: -1 | 1) => {
@@ -513,7 +515,7 @@ export default function SplitByVoicesDialog({
         )}
 
         {previewPage !== null && (
-          <VoicePagePreview key={previewPage} project={project} filename={filename} page={previewPage}
+          <VoicePagePreview key={previewPage} project={project} filename={filename} page={previewPage} revision={sourceRevision}
             onClose={() => setPreviewPage(null)} />
         )}
 

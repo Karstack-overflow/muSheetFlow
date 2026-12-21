@@ -160,7 +160,7 @@ export const projectFilesDeleteMutationOptions = () => {
   });
 }
 
-function voiceFilePath(project: string, filename: string) {
+export function voiceFilePath(project: string, filename: string) {
   return `/projects/${encodeURIComponent(project)}/files/${encodeURIComponent(filename)}`;
 }
 
@@ -180,11 +180,11 @@ export const voiceAnalysisProgressOptions = (project: string, filename: string, 
 
 export const analyzeVoicesMutationOptions = () => {
   return mutationOptions({
-    mutationFn: async ({ projectName, filename, targetLanguage, progressId }: {
-      projectName: string; filename: string; targetLanguage: string; progressId: string;
+    mutationFn: async ({ projectName, filename, targetLanguage, progressId, revision }: {
+      projectName: string; filename: string; targetLanguage: string; progressId: string; revision?: string;
     }) => {
       const res = await api.post<VoiceAnalysis | { draft: VoiceReviewDraft }>(
-        `${voiceFilePath(projectName, filename)}/analyze-voices?target_language=${encodeURIComponent(targetLanguage)}&resume_draft=true&progress_id=${progressId}`,
+        `${voiceFilePath(projectName, filename)}/analyze-voices?target_language=${encodeURIComponent(targetLanguage)}&resume_draft=true&progress_id=${progressId}${revision ? "&revision=" + revision : ""}`,
       );
       return res.data;
     },
