@@ -1,79 +1,41 @@
-import PartAssignmentInput from "@/components/PartAssignmentInput";
-import RememberTerm from "@/components/RememberTerm";
-import ScoreExportDialog from "@/components/jobs/ScoreExportDialog";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { useState } from "react";
+import { createFileRoute, useBlocker } from "@tanstack/react-router";
+import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { AlertCircleIcon, ChevronDown, Download, FileSpreadsheet, Loader2, Save } from "lucide-react";
+import { toast } from "sonner";
 
-import { createFileRoute } from "@tanstack/react-router";
-import {
-  Download,
-  Loader2,
-  Save,
-} from "lucide-react";
-import { useEffect, useState } from "react";
-import {
-  jobDetailsQueryOptions,
-  jobResultsQueryOptions,
-  mappingsQueryOptions,
-  jobLanguageMutationOptions,
-  jobResultsMutationOptions,
-} from "../../lib/queries";
-import { JobResult } from "@/lib/types";
-import { hasInstrument, needsReview } from "@/lib/voiceReview";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { LoadingActivity } from "@/components/LoadingActivity";
+import { SuccessBadge, WarningBadge } from "@/components/StatusBadges";
+import PartCard, { previewUrl } from "@/components/jobs/PartCard";
+import ScoreExportDialog from "@/components/jobs/ScoreExportDialog";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { Progress, ProgressLabel } from "@/components/ui/progress";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
-import { LoadingActivity } from "@/components/LoadingActivity";
-import { queryClient } from "@/main";
-import { toast } from "sonner";
-import { PART_ASSIGNMENT_FIELDS, partAssignmentOptions } from "@/lib/constants";
-import { useTranslation } from "react-i18next";
-import { API_BASE_URL } from "@/lib/api";
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Slider } from "@/components/ui/slider";
+import { API_BASE_URL } from "@/lib/api";
+import { PART_ASSIGNMENT_FIELDS, partAssignmentOptions } from "@/lib/constants";
+import { downloadFile } from "@/lib/download";
+import { partListCsv } from "@/lib/partList";
 import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/ui/field";
+  isJobRunning, jobDetailsQueryOptions, jobLanguageMutationOptions, jobResultsMutationOptions,
+  jobResultsQueryOptions, mappingsQueryOptions,
+} from "@/lib/queries";
+import type { Job, JobResult } from "@/lib/types";
+import { needsReview } from "@/lib/voiceReview";
+import { queryClient } from "@/main";
 
 export const Route = createFileRoute("/jobs/$jobid")({
   component: RouteComponent,
   loader: async ({ params: { jobid }, context: { queryClient } }) => {
-    return {
-      jobDetails: await queryClient.ensureQueryData(
-        jobDetailsQueryOptions(jobid),
-      ),
-      jobResults: await queryClient.ensureQueryData(
-        jobResultsQueryOptions(jobid),
-      ),
-      mappings: await queryClient.ensureQueryData(mappingsQueryOptions()),
-    };
+    const jobDetails = await queryClient.fetchQuery(jobDetailsQueryOptions(jobid));
+    return { jobDetails };
   },
   staticData: {
     title: "Job Details",
@@ -84,62 +46,90 @@ export const Route = createFileRoute("/jobs/$jobid")({
 
 function RouteComponent() {
   const { jobid } = Route.useParams();
-  return <JobEditor key={jobid} jobid={jobid} />;
+  const { t } = useTranslation();
+  const { data: job } = useSuspenseQuery({
+    ...jobDetailsQueryOptions(jobid),
+    refetchInterval: ({ state }) => (isJobRunning(state.data) ? 1500 : false),
+  });
+
+  if (isJobRunning(job)) return <JobProgress job={job} />;
+  if (job.status === "failed") {
+    return (
+      <Alert variant="destructive">
+        <AlertCircleIcon />
+        <AlertTitle>{t("jobDetail.failed", { project: job.project })}</AlertTitle>
+        <AlertDescription>{job.error}</AlertDescription>
+      </Alert>
+    );
+  }
+  return <JobEditor key={jobid} job={job} />;
 }
 
-function JobEditor({ jobid }: { jobid: string }) {
-  const { data: jobDetails, isLoading: isLoadingJobDetails } = useSuspenseQuery(
-    jobDetailsQueryOptions(jobid),
+function JobProgress({ job }: { job: Job }) {
+  const { t } = useTranslation();
+  return (
+    <div className="mx-auto max-w-md space-y-4 py-16">
+      <h1 className="text-2xl font-semibold">{job.project}</h1>
+      <Progress value={job.total ? job.progress * 100 / job.total : null}>
+        <ProgressLabel className="flex items-center gap-2">
+          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          {t("jobDetail.processing")}
+        </ProgressLabel>
+        {!!job.total && (
+          <span className="ml-auto text-sm text-muted-foreground tabular-nums">
+            {t("voiceSplit.progress.count", { done: job.progress, total: job.total })}
+          </span>
+        )}
+      </Progress>
+      <p className="text-sm text-muted-foreground">{t("jobDetail.processingHint")}</p>
+    </div>
   );
-  const { data: jobResults, isLoading: isLoadingJobResults } = useSuspenseQuery(
-    jobResultsQueryOptions(jobid),
-  );
-  const { data: mappings, isLoading: isLoadingMappings } = useSuspenseQuery(
-    mappingsQueryOptions(),
-  );
+}
 
-  const [topPlacement, setTopPlacement] = useState<number>(0);
-  const [leftPlacement, setLeftPlacement] = useState<number>(0);
+function OffsetSlider({ label, value, onChange }: {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <div className="grid gap-3 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <span>{label}</span>
+        <span className="text-muted-foreground tabular-nums">{value}px</span>
+      </div>
+      <Slider value={value} onValueChange={(next) => onChange(next as number)} step={1} min={0} max={300} />
+    </div>
+  );
+}
 
+function JobEditor({ job }: { job: Job }) {
+  const { t } = useTranslation();
+  const { data: jobResults } = useSuspenseQuery(jobResultsQueryOptions(job.id));
+  const { data: mappings } = useSuspenseQuery(mappingsQueryOptions());
+
+  const [previewOffset, setPreviewOffset] = useState({ top: 0, left: 0 });
+  const [enlarged, setEnlarged] = useState<JobResult | null>(null);
+  const [onlyOpen, setOnlyOpen] = useState(false);
   const [edits, setEdits] = useState<JobResult[] | null>(null);
   const results = edits ?? jobResults;
-  const [onlyOpen, setOnlyOpen] = useState(false);
-  // Unsaved corrections would be lost with the tab; the browser asks first.
-  useEffect(() => {
-    if (!edits) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [edits]);
+
+  // Unsaved corrections would be lost with the page or the tab, so ask first.
+  useBlocker({
+    shouldBlockFn: () => !window.confirm(t("jobDetail.leave")),
+    enableBeforeUnload: true,
+    disabled: !edits,
+  });
+
   const openCount = results.filter(needsReview).length;
   const duplicates = results.filter((part) => part.duplicate_of).length;
   const pages = results.reduce((total, part) => total + (part.page_count ?? 0), 0);
-  const mutateJobLanguage = useMutation(jobLanguageMutationOptions());
-  const mutateJobResults = useMutation(jobResultsMutationOptions());
+  const saveResults = useMutation(jobResultsMutationOptions());
+  const saveLanguage = useMutation(jobLanguageMutationOptions());
 
-  const instrumentsList = Array.from(
-    new Set(
-      mappings
-        .map((m) => m[jobDetails.target_language])
-        .filter(Boolean)
-        .sort() as string[],
-    ),
-  );
-  const assignmentOptions = partAssignmentOptions(instrumentsList, jobDetails.target_language);
+  const hasZip = job.status === "completed" && !!job.result_file;
 
-  const [selectedResult, setSelectedResult] = useState<JobResult | null>(null);
-  const { t } = useTranslation();
-
-  const changeLanguage = (newLang: string) => {
-    mutateJobLanguage.mutate({ newLang, jobId: jobid }, { onSuccess: () => setEdits(null) });
-  };
-
-  const showLoader =
-    isLoadingJobDetails ||
-    isLoadingJobResults ||
-    isLoadingMappings ||
-    mutateJobLanguage.isPending ||
-    mutateJobResults.isPending;
+  const instruments = [...new Set(mappings.map((entry) => entry[job.target_language]).filter(Boolean))].sort();
+  const options = partAssignmentOptions(instruments, job.target_language);
 
   const updatePart = (index: number, changes: Partial<JobResult>) => {
     setEdits((prev) => (prev ?? jobResults).map((part, i) =>
@@ -147,253 +137,115 @@ function JobEditor({ jobid }: { jobid: string }) {
     ));
   };
 
-  const downloadUrl = (result: JobResult) => {
-    const instrument = [result.instrument, result.voice].filter(Boolean).join(" ");
-    const params = new URLSearchParams({ temp_file: result.temp_file, instrument, key: result.key || "" });
-    return `${API_BASE_URL}/jobs/${jobid}/download_single?${params}`;
+  const downloadPartList = () => {
+    const header = [
+      ...PART_ASSIGNMENT_FIELDS.map((field) => t(`voiceSplit.fields.${field}`)),
+      t("partList.pages"), t("partList.included"), t("partList.file"),
+    ];
+    downloadFile(`${job.project} - ${t("partList.name")}.csv`,
+      new Blob([partListCsv(results, header, t("partList.yes"), t("partList.no"))], { type: "text/csv;charset=utf-8" }));
   };
 
   return (
-    <div className="flex flex-col gap-2 h-[calc(100vh-96px)]">
-      <LoadingActivity showLoader={showLoader} />
-      <div className="flex flex-col gap-4">
-        <h1 className="text-2xl font-bold">
-          {t("jobDetail.assignInstruments")}
-        </h1>
-        <div className="flex flex-col md:flex-row gap-4">
-          <FieldGroup className="w-full md:w-1/2">
-            <Field orientation="horizontal">
-              <FieldContent>
-                <FieldLabel htmlFor="output-language">
-                  {t("jobDetail.outputLanguage")}
-                </FieldLabel>
-                <FieldDescription>
-                  {t("jobDetail.outputLanguageDesc")}
-                </FieldDescription>
-              </FieldContent>
-              <Select
-                disabled={!!edits}
-                id="output-language"
-                value={jobDetails.target_language}
-                onValueChange={(value) => value && changeLanguage(value)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder={t("jobDetail.selectLanguage")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectLabel>{t("jobDetail.languages")}</SelectLabel>
-                    <SelectItem value="Deutsch">
-                      {t("jobDetail.german")}
-                    </SelectItem>
-                    <SelectItem value="English">
-                      {t("jobDetail.english")}
-                    </SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
-          </FieldGroup>
-          <div className="flex flex-col gap-4 w-full md:w-1/2">
-            <div>
-              <h2 className="font-medium text-sm">
-                {t("jobDetail.previewSettings")}
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                {t("jobDetail.previewSettingsDesc")}
-              </p>
-            </div>
-            <div className="grid md:grid-cols-2 gap-4">
-              <div className="grid w-full gap-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-sm">
-                    {t("jobDetail.topPlacement")}
-                  </span>
-                  <span className="text-sm text-muted-foreground">
-                    {topPlacement}px
-                  </span>
-                </div>
-                <Slider
-                  value={topPlacement}
-                  onValueChange={(value) => setTopPlacement(value as number)}
-                  step={1}
-                  min={0}
-                  max={300}
-                />
-              </div>
-              <div className="grid w-full gap-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-sm">
-                    {t("jobDetail.leftPlacement")}
-                  </span>
-                  <span className="text-sm text-muted-foreground">
-                    {leftPlacement}px
-                  </span>
-                </div>
-                <Slider
-                  value={leftPlacement}
-                  onValueChange={(value) => setLeftPlacement(value as number)}
-                  step={1}
-                  min={0}
-                  max={300}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-        <div className="flex gap-2 items-center flex-wrap justify-end">
-          <span className="mr-auto text-sm">
-            {t("review.summary", { pages: pages || "–", parts: results.length, duplicates })}
-          </span>
-          <Label>
-            <Checkbox checked={onlyOpen} onCheckedChange={(value) => setOnlyOpen(value === true)} />
-            {t("voiceSplit.onlyOpen", { count: openCount })}
-          </Label>
-          <Button
-            variant="outline"
-            size="lg"
-            onClick={() => mutateJobResults.mutate({ jobId: jobid, results }, { onSuccess: () => setEdits(null) })}
-            disabled={mutateJobResults.isPending}
-          >
-            {mutateJobResults.isPending ? (
-              <Loader2 className="animate-spin" />
-            ) : (
-              <Save />
-            )}
-            {t("jobDetail.save")}
+    <div className="flex flex-col gap-4">
+      <LoadingActivity showLoader={saveLanguage.isPending || saveResults.isPending} />
+      <div>
+        <h1 className="text-2xl font-semibold">{t("jobDetail.assignInstruments")}</h1>
+        <p className="text-sm text-muted-foreground">{t("jobDetail.assignHint")}</p>
+      </div>
+
+      <div className="-mx-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-background px-4 py-3 md:sticky md:top-16 md:z-10">
+        <span className="text-sm">
+          {t("review.summary", { pages: pages || "–", parts: results.length, duplicates })}
+        </span>
+        {openCount > 0
+          ? <WarningBadge>{t("voiceSplit.openCount", { count: openCount })}</WarningBadge>
+          : <SuccessBadge>{t("voiceSplit.noOpen")}</SuccessBadge>}
+        <Label className="font-normal">
+          <Checkbox checked={onlyOpen} onCheckedChange={(value) => setOnlyOpen(value === true)} />
+          {t("voiceSplit.onlyOpen")}
+        </Label>
+        <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
+          <Button variant="ghost" onClick={downloadPartList} title={t("partList.description")}>
+            <FileSpreadsheet />
+            {t("partList.name")}
+          </Button>
+          <Button variant="outline" disabled={!edits || saveResults.isPending}
+            onClick={() => saveResults.mutate({ jobId: job.id, results }, { onSuccess: () => setEdits(null) })}>
+            <Save />
+            {t(edits ? "jobDetail.save" : "jobDetail.saved")}
           </Button>
           <ScoreExportDialog
-            jobId={jobid}
+            jobId={job.id}
             results={results}
+            hasZip={hasZip}
             onInclude={(index, include) => updatePart(index, { excluded: !include })}
             onComplete={(saved) => {
-              queryClient.setQueryData(["jobs", jobid, "results"], saved);
+              queryClient.setQueryData(["jobs", job.id, "results"], saved);
               setEdits(null);
               queryClient.invalidateQueries({ queryKey: ["jobs"], refetchType: "all" });
               toast.success(t("jobDetail.finalized"));
             }}
           />
-          {jobDetails.status === "completed" && jobDetails.result_file && (
-            <Button
-              size="lg"
-              variant="outline"
-              nativeButton={false}
-              render={
-                <a
-                  href={`${API_BASE_URL}/exports/${jobDetails.result_file}`}
-                  download
-                />
-              }
-            >
+          {hasZip && (
+            <Button nativeButton={false}
+              render={<a href={`${API_BASE_URL}/exports/${job.result_file}`} download />}>
               <Download />
               {t("jobDetail.downloadZip")}
             </Button>
           )}
         </div>
-
       </div>
-      <ScrollArea className="flex-1 grow min-h-90 w-full">
-        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 3xl:grid-cols-5 gap-4">
-          {onlyOpen && !openCount && <p>{t("voiceSplit.noOpen")}</p>}
-          {results.map((r, idx) => onlyOpen && !needsReview(r) ? null : (
-            <Card className="pt-0" key={r.temp_file}>
-              <div className="w-full h-40 overflow-hidden border cursor-zoom-in hover:opacity-80 relative">
-                <img
-                  src={`${API_BASE_URL}/exports/${jobid}/${r.temp_file.replace(".pdf", "_thumb.jpg")}`}
-                  className="absolute max-w-none"
-                  onClick={() => setSelectedResult(r)}
-                  style={{
-                    width: "800px",
-                    top: `-${topPlacement}px`,
-                    left: `-${leftPlacement}px`,
-                  }}
-                />
-              </div>
-              <CardHeader>
-                <CardDescription>
-                  {t("scoreExport.sourceFile")}
-                </CardDescription>
-                <CardTitle
-                  className="text-xs truncate"
-                  title={r.original_filename}
-                >
-                  {r.original_filename}
-                </CardTitle>
-                {r.zip_path && <p className="break-all text-xs">{r.archive} / {r.zip_path}</p>}
-                <p className={needsReview(r) ? "text-sm text-amber-700" : "text-sm text-muted-foreground"}>
-                  {r.excluded ? t("review.excluded") : needsReview(r) ? t("review.check") : t("review.checked")}
-                  {" · "}{t(`review.origin.${r.assignment_source || "ocr"}`)}
-                </p>
-                {r.evidence?.map(({ origin, label }) => (
-                  <p className="text-xs" key={origin}>{t(`review.origin.${origin}`)} · {label}</p>
-                ))}
-                {r.duplicate_of && <p className="text-sm font-medium">
-                  {t("review.duplicate", { file: r.duplicate_of })}
-                </p>}
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="grid grid-cols-2 gap-2">
-                  {PART_ASSIGNMENT_FIELDS.map((field) => {
-                    const label = t(`voiceSplit.fields.${field}`);
-                    return (
-                      <div key={field} className="text-xs">
-                        <span>{label}</span>
-                        <PartAssignmentInput label={label} value={r[field] ?? ""} options={assignmentOptions[field]}
-                          onChange={(value) => updatePart(idx, { [field]: value, reviewed: false })} />
-                      </div>
-                    );
-                  })}
-                </div>
-                {instrumentsList.includes(r.instrument) && (
-                  <RememberTerm language={jobDetails.target_language} instrument={r.instrument}
-                    hint={r.raw_ocr || r.label_text || ""} />
-                )}
-                <Label className="flex gap-2">
-                  <Checkbox checked={!r.excluded}
-                    onCheckedChange={(checked) => updatePart(idx, { excluded: checked !== true })} />
-                  {t("review.include")}
-                </Label>
-                <Button variant="outline" size="sm" disabled={!hasInstrument(r) || r.excluded}
-                  onClick={() => updatePart(idx, { reviewed: needsReview(r) })}>
-                  {t(needsReview(r) ? "voiceSplit.markReviewed" : "voiceSplit.reopenReview")}
-                </Button>
-              </CardContent>
-              <CardFooter>
-                <Button
-                  variant="outline"
-                  nativeButton={false}
-                  className="w-full"
-                  render={
-                    <a
-                      href={downloadUrl(r)}
-                      download
-                    />
-                  }
-                >
-                  <Download />
-                  {t("jobDetail.downloadSingleVoice")}
-                </Button>
-              </CardFooter>
-            </Card>
-          ))}
+
+      <details className="group rounded-xl border px-4 py-3">
+        <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium">
+          <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+          {t("jobDetail.viewSettings")}
+        </summary>
+        <div className="grid gap-6 pt-4 md:grid-cols-3">
+          <div className="space-y-2">
+            <Label htmlFor="output-language">{t("jobDetail.outputLanguage")}</Label>
+            <Select id="output-language" disabled={!!edits} value={job.target_language}
+              items={{ Deutsch: t("jobDetail.german"), English: t("jobDetail.english") }}
+              onValueChange={(newLang) => newLang &&
+                saveLanguage.mutate({ newLang, jobId: job.id }, { onSuccess: () => setEdits(null) })}>
+              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Deutsch">{t("jobDetail.german")}</SelectItem>
+                <SelectItem value="English">{t("jobDetail.english")}</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              {t(edits ? "jobDetail.outputLanguageLocked" : "jobDetail.outputLanguageDesc")}
+            </p>
+          </div>
+          <OffsetSlider label={t("jobDetail.topPlacement")} value={previewOffset.top}
+            onChange={(top) => setPreviewOffset((prev) => ({ ...prev, top }))} />
+          <OffsetSlider label={t("jobDetail.leftPlacement")} value={previewOffset.left}
+            onChange={(left) => setPreviewOffset((prev) => ({ ...prev, left }))} />
         </div>
-      </ScrollArea>
-      <Sheet
-        open={selectedResult !== null}
-        onOpenChange={(open) => {
-          if (!open) setSelectedResult(null);
-        }}
-      >
+      </details>
+
+      {onlyOpen && !openCount && (
+        <p className="py-12 text-center text-muted-foreground">{t("jobDetail.allChecked")}</p>
+      )}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4">
+        {results.map((part, index) => onlyOpen && !needsReview(part) ? null : (
+          <PartCard key={part.temp_file} jobId={job.id} part={part} options={options} language={job.target_language}
+            previewOffset={previewOffset}
+            onChange={(changes) => updatePart(index, changes)}
+            onPreview={() => setEnlarged(part)} />
+        ))}
+      </div>
+
+      <Sheet open={enlarged !== null} onOpenChange={(open) => { if (!open) setEnlarged(null); }}>
         <SheetContent className="min-w-full md:min-w-3/4 lg:min-w-1/2">
           <SheetHeader>
-            <SheetTitle>{t("jobDetail.previewOcr")}</SheetTitle>
-            <SheetDescription>{selectedResult?.raw_ocr || ""}</SheetDescription>
+            <SheetTitle>{enlarged?.original_filename}</SheetTitle>
+            <SheetDescription>{enlarged?.raw_ocr && t("jobDetail.ocrText", { text: enlarged.raw_ocr })}</SheetDescription>
           </SheetHeader>
-          <div className="px-4 overflow-y-auto flex flex-col gap-2">
-            <img
-              src={`${API_BASE_URL}/exports/${jobid}/${selectedResult?.temp_file.replace(".pdf", "_thumb.jpg")}`}
-              alt="Ausschnitt"
-            />
+          <div className="overflow-y-auto px-4 pb-4">
+            {enlarged && <img src={previewUrl(job.id, enlarged)} alt={enlarged.original_filename} className="w-full rounded-md border bg-white" />}
           </div>
         </SheetContent>
       </Sheet>

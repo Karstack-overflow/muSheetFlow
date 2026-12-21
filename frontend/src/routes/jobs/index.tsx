@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Package, RefreshCcw, Trash2, Waypoints } from "lucide-react";
+import { Ellipsis, Package, RefreshCcw, Trash2, Waypoints } from "lucide-react";
 import {
   jobsQueryOptions,
   jobDeleteMutationOptions,
@@ -97,7 +97,7 @@ function JobsPage() {
 
   return (
     <div className="flex flex-col gap-2">
-      <h1 className="text-2xl font-bold">{t("jobs.title")}</h1>
+      <h1 className="text-2xl font-semibold">{t("jobs.title")}</h1>
 
       <Table className="rounded-header-md">
         <TableHeader className="bg-muted">
@@ -107,6 +107,7 @@ function JobsPage() {
             <TableHead className="text-right">
               <Button
                 title={t("jobs.refresh")}
+                aria-label={t("jobs.refresh")}
                 variant="ghost"
                 onClick={() => refreshMutation.mutate()}
                 disabled={refreshMutation.isPending || isPending}
@@ -149,8 +150,10 @@ function JobsPage() {
               </TableCell>
               <TableCell className="text-right">
                 <DropdownMenu>
-                  <DropdownMenuTrigger render={<Button variant="ghost" />}>
-                    ...
+                  <DropdownMenuTrigger render={
+                    <Button variant="ghost" size="icon" aria-label={t("jobs.actions", { name: job.project })} />
+                  }>
+                    <Ellipsis />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent
                     align="end"
@@ -158,8 +161,7 @@ function JobsPage() {
                   >
                     <DropdownMenuGroup>
                       {(job.status === "awaiting_assignment" ||
-                        job.status === "completed" ||
-                        job.status === "pending") && (
+                        job.status === "completed") && (
                         <DropdownMenuItem
                           onClick={() =>
                             navigate({
