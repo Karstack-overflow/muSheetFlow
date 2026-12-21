@@ -1,5 +1,5 @@
 import type { VoiceReviewDraft } from "@/lib/types";
-import { api } from "@/lib/api";
+import { api, serverMessage } from "@/lib/api";
 import { FileInfo, Job, JobResult, Mapping, Project, ProjectSettings, VoiceAnalysis, VoiceAssignment, VoiceGroup } from "@/lib/types";
 import { queryClient } from "@/main";
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
@@ -154,7 +154,7 @@ export const projectFilesDeleteMutationOptions = () => {
     onError: (error, variables) => {
       console.error(error);
       toast.error(`Fehler beim Löschen der Dateien im Projekt "${variables.projectName}".`, {
-        description: error.message
+        description: serverMessage(error)
       });
     }
   });
@@ -170,7 +170,7 @@ export const analyzeVoicesMutationOptions = () => {
     },
     onError: (error) => {
       console.error(error);
-      toast.error(`Fehler bei der Stimm-Analyse.`, { description: error.message });
+      toast.error(`Fehler bei der Stimm-Analyse.`, { description: serverMessage(error) });
     },
   });
 }
@@ -196,7 +196,7 @@ export const splitVoicesMutationOptions = () => {
     },
     onError: (error) => {
       console.error(error);
-      toast.error(`Fehler beim Splitten der Stimmen.`, { description: error.message });
+      toast.error(`Fehler beim Splitten der Stimmen.`, { description: serverMessage(error) });
     },
   });
 }
