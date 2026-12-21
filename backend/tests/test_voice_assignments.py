@@ -231,6 +231,23 @@ class ConfirmedAssignmentFlowTests(unittest.TestCase):
         self.assertEqual(self.client.post(split, json=payload).json()["created_files"], ["set_Part (2).pdf"])
         self.assertEqual(previous.read_bytes(), contents)
 
+    def test_reuploaded_identical_source_replaces_its_previous_parts(self):
+        self.upload("set.pdf", ["Klarinette 1 in B", "Horn"])
+        split = "/projects/Serenade/files/set.pdf/split-voices"
+        groups = [{"name": "Klarinette 1", "pages": [0], "assignment": {"instrument": "Klarinette", "voice": "1"}},
+                  {"name": "Horn", "pages": [1], "assignment": {"instrument": "Horn"}}]
+        self.assertEqual(self.client.post(split, json={"groups": groups}).status_code, 200)
+        # Deleting the original clears its split marker; the same file comes back.
+        original = (self.project / "set.pdf").read_bytes()
+        self.client.request("DELETE", "/projects/Serenade/files", json=["set.pdf"])
+        response = self.client.post("/projects/Serenade/upload", files={"files": ("set.pdf", original)})
+        self.assertEqual(response.status_code, 200, response.text)
+        groups[0] = {"name": "Klarinette 2", "pages": [0], "assignment": {"instrument": "Klarinette", "voice": "2"}}
+        response = self.client.post(split, json={"groups": groups})
+        self.assertEqual(response.json()["created_files"], ["set_Klarinette 2.pdf", "set_Horn.pdf"])
+        _, results = self.run_job()
+        self.assertEqual(set(results), {"set_Klarinette 2.pdf", "set_Horn.pdf"})
+
     def test_nested_split_cannot_silently_orphan_parts(self):
         self.upload("set.pdf", ["Horn"])
         payload = {"groups": [{"name": "Part", "pages": [0]}]}
