@@ -140,6 +140,7 @@
     "page": "Page {{n}}",
     "moveLeft": "Move to previous group",
     "moveRight": "Move to next group",
+    "noMergeTarget": "The pages remain in this group. Include another visible group in the export or move the pages individually.",
     "removeGroup": "Remove group",
     "addGroup": "New group",
     "split": "Split",

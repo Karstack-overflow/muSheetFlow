@@ -23,7 +23,7 @@ Die Schreibweise gilt für künftige Analysen aller Projekte dieser Installation
 
 1. Unter **PDFs verwalten** beim Original **Nach Stimmen trennen** öffnen.
 2. **Nur offene Fälle** einschalten. Den Hinweis und die Seitenbilder jeder Gruppe prüfen. Bei mehreren Drucken mit derselben Bezeichnung besonders auf Stimmung, Notenschlüssel und abweichende Noten achten.
-3. Zum Verschieben einer Seite oder Entfernen einer Gruppe zuerst alle Gruppen anzeigen. Dadurch siehst du auch die Zielgruppe. Nach Änderungen an der Seiteneinteilung die betroffenen Gruppen erneut prüfen.
+3. Zum Verschieben einer Seite oder Entfernen einer Gruppe zuerst alle Gruppen anzeigen. Beim Entfernen gehen die Seiten an die vorherige sichtbare, für den Export ausgewählte Gruppe. Fehlt sie, nimmt die nächste passende Gruppe die Seiten auf. Gibt es kein solches Ziel, bleibt die Gruppe zur manuellen Zuordnung stehen. Nach Änderungen an der Seiteneinteilung die betroffenen Gruppen erneut prüfen.
 4. Instrument, Stimme, Stimmung und Schlüssel korrigieren. **Als geprüft markieren** nimmt einen Fall aus dem Filter. Der Filter beeinflusst die Auswahl für den Export nicht. Auch ausgeschlossene Gruppen in der Gesamtansicht kontrollieren.
 5. Bei einer Pause **Entwurf speichern** wählen oder den Dialog über **Schliessen** verlassen. Vor dem Schliessen des Browser-Tabs die Speicherung abwarten. Es gibt einen gemeinsamen Entwurf pro Original. Gleichzeitige Bearbeitung in mehreren Fenstern vermeiden.
 6. **Splitten** übernimmt die Zuordnungen. Ein leeres Instrument führt beim Verarbeiten zu einem neuen OCR-Vorschlag. Der erfolgreiche Vorgang beendet den Entwurf.
