@@ -18,7 +18,7 @@ from core.voice_split import analyze_pdf_voices
 A4 = fitz.paper_rect("a4")
 
 
-def draw(page, header=(), footer=(), fontsize=16, notes=0, clef=None):
+def draw(page, header=(), footer=(), fontsize=16, notes=0, clef=None, staff=0.0):
     for index, line in enumerate(header):
         page.insert_text((50, 40 + index * 22), line, fontsize=fontsize)
     for index, line in enumerate(reversed(footer)):
@@ -27,7 +27,7 @@ def draw(page, header=(), footer=(), fontsize=16, notes=0, clef=None):
         y0 = 160 + system * 100
         for line in range(5):
             y = y0 + line * 8
-            page.draw_line((50, y), (page.rect.width - 50, y), width=0.8)
+            page.draw_line((50, y), (page.rect.width - 50, y), width=0.8, color=(staff,) * 3)
         # Clef outlines: a treble clef reaches above and below the staff, a bass clef
         # sits in its upper part with two dots.
         if clef == "treble":
@@ -53,7 +53,7 @@ def draw(page, header=(), footer=(), fontsize=16, notes=0, clef=None):
 
 def make_set(path, rows):
     """rows: dicts with header, footer, notes (a melody seed), clef, layer ('text', 'scan'
-    or 'garbled'), size, turn and shift (the offset of a scan in points)."""
+    or 'garbled'), staff (the gray of its lines, 0 is black), size, turn and shift (the offset of a scan in points)."""
     with fitz.open() as pdf:
         for row in rows:
             width, height = row.get("size", (A4.width, A4.height))
@@ -62,12 +62,12 @@ def make_set(path, rows):
             page = pdf.new_page(width=height, height=width) if turn else pdf.new_page(width=width, height=height)
             if row.get("layer", "text") == "text":
                 draw(page, row.get("header", ()), row.get("footer", ()), notes=row.get("notes", 0),
-                     clef=row.get("clef"))
+                     clef=row.get("clef"), staff=row.get("staff", 0.0))
                 continue
             with fitz.open() as scratch:
                 source = scratch.new_page(width=width, height=height)
                 draw(source, row.get("header", ()), row.get("footer", ()), fontsize=22,
-                     notes=row.get("notes", 0), clef=row.get("clef"))
+                     notes=row.get("notes", 0), clef=row.get("clef"), staff=row.get("staff", 0.0))
                 pixmap = source.get_pixmap(dpi=150, colorspace=fitz.csGRAY)
             dx, dy = row.get("shift", (0, 0))
             page.insert_image(page.rect + (dx, dy, dx, dy), pixmap=pixmap, rotate=turn)
@@ -185,6 +185,22 @@ class PartLayoutTests(unittest.TestCase):
         self.assertIn("same_label_different_prints", result["groups"][0]["review_reasons"])
         self.assertIn("uncertain_label", result["groups"][3]["review_reasons"])
         self.assertEqual([g["copy"] for g in result["groups"]], [None] * 4)
+
+    def test_reads_the_clef_of_a_pale_print(self):
+        result = analyze([
+            {**first("Trombone 1"), "clef": "bass", "staff": 0.7},
+            {**first("Trumpet 1"), "clef": "treble", "staff": 0.7, "notes": 1},
+            {**first("Oboe"), "staff": 0.7, "notes": 2},
+        ])
+        self.assertEqual([g["clef"] for g in result["groups"]], ["Bass Clef", "Treble Clef", ""])
+
+    def test_unpitched_percussion_gets_no_clef(self):
+        result = analyze([
+            {**first("Drum Set"), "clef": "bass"},
+            {**first("Timpani"), "clef": "bass", "notes": 1},
+        ])
+        self.assertEqual([(g["instrument"], g["clef"]) for g in result["groups"]],
+                         [("Drum Set", ""), ("Timpani", "Bass Clef")])
 
     def test_copies_of_one_print_are_grouped(self):
         part = [first("Clarinet 1 in Bb"), {"footer": ["Clarinet 1 in Bb"], "notes": 2}]

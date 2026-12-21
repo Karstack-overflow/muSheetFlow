@@ -14,7 +14,7 @@ import numpy as np
 import pytesseract
 from PIL import Image
 
-from core.clefs import CLEF_NAMES, detect_clef
+from core.clefs import CLEF_NAMES, UNPITCHED, detect_clef
 from core.mapping import load_mapping
 from core.part_labels import SCORE_NAMES, edit_distance, find_labels, fold, read_label, vocabulary
 from core.pdf_preparation import Preparation
@@ -604,7 +604,7 @@ def analyze_pdf_voices(
         clef_names = CLEF_NAMES.get(target_language, CLEF_NAMES["English"])
         report("clefs", 0, len(groups))
         for done, group in enumerate(groups, 1):
-            if group["kind"] == "part":
+            if group["kind"] == "part" and group["instrument"] not in UNPITCHED:
                 first = group["pages"][0]
                 clef = detect_clef(doc[first], pages[first].get("turn", 0))
                 group["clef"] = clef_names[clef] if clef else ""
