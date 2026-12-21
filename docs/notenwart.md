@@ -21,7 +21,7 @@ Die Schreibweise gilt für künftige Analysen aller Projekte dieser Installation
 
 ## Vollständigen Satz prüfen und unterbrechen
 
-1. Unter **PDFs verwalten** beim Original **Nach Stimmen trennen** öffnen.
+1. Unter **PDFs verwalten** beim Original **Nach Stimmen trennen** öffnen. Die Fortschrittsleiste nennt den aktuellen Arbeitsschritt und zeigt den Zähler für diesen Schritt. Bei Scans laufen Kopfzeilen-OCR und bei Bedarf Fusszeilen-OCR getrennt.
 2. **Nur offene Fälle** einschalten. Den Hinweis und die Seitenbilder jeder Gruppe prüfen. **Seite … vergrössern** öffnet zuerst die Kopfzeile in hoher Auflösung. Mit **Ganze Seite** kannst du bei Bedarf den Rest lesen. Der Auswahlpfeil bei **Instrument** und **Stimme** öffnet die Liste. Du kannst auch eigene Werte eingeben, etwa „Flöte / Piccolo“. Bei mehreren Drucken mit derselben Bezeichnung besonders auf Stimmung, Notenschlüssel und abweichende Noten achten.
 3. Zum Verschieben einer Seite oder Entfernen einer Gruppe zuerst alle Gruppen anzeigen. Beim Entfernen gehen die Seiten an die vorherige sichtbare, für den Export ausgewählte Gruppe. Fehlt sie, nimmt die nächste passende Gruppe die Seiten auf. Gibt es kein solches Ziel, bleibt die Gruppe zur manuellen Zuordnung stehen. Nach Änderungen an der Seiteneinteilung die betroffenen Gruppen erneut prüfen.
 4. Instrument, Stimme, Stimmung und Schlüssel korrigieren. **Als geprüft markieren** nimmt einen Fall aus dem Filter. Der Filter beeinflusst die Auswahl für den Export nicht. Auch ausgeschlossene Gruppen in der Gesamtansicht kontrollieren.

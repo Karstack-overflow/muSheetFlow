@@ -8,11 +8,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, List, Literal, Optional
 from urllib.parse import quote
+from uuid import UUID
 
 import pymupdf as fitz
 import uvicorn
 from fastapi import BackgroundTasks, Body, Depends, FastAPI, File, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
 
@@ -190,12 +191,24 @@ async def save_voice_draft(project_name: str, filename: str, draft: VoiceReviewD
     return {"status": "success"}
 
 
+_voice_progress: dict[tuple[str, str, UUID], dict] = {}
+
+
+@app.get("/projects/{project_name}/files/{filename}/voice-analysis-progress/{progress_id}")
+async def voice_analysis_progress(project_name: str, filename: str, progress_id: UUID):
+    return JSONResponse(
+        _voice_progress.get((project_name, filename, progress_id)),
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 @app.post("/projects/{project_name}/files/{filename}/analyze-voices")
 def analyze_voices(  # Sync, so the slow analysis runs in the thread pool, not the event loop.
     project_name: str,
     filename: str,
     target_language: str = "Deutsch",
     resume_draft: bool = False,
+    progress_id: UUID | None = None,
 ):
     from core.voice_split import analyze_pdf_voices
 
@@ -203,17 +216,28 @@ def analyze_voices(  # Sync, so the slow analysis runs in the thread pool, not t
     if not pdf_filename(filename) or not pdf_path.is_file():
         return Response(status_code=404)
 
+    key = (project_name, filename, progress_id) if progress_id is not None else None
+
+    def report(phase: str, done: int, total: int) -> None:
+        if key is not None:
+            _voice_progress[key] = {"phase": phase, "done": done, "total": total}
+
     try:
+        report("open", 0, 0)
         revision = file_digest(pdf_path)
         if resume_draft:
             draft = load_voice_draft(pdf_path, revision)
             if draft is not None:
                 return {"draft": draft}
-        result = analyze_pdf_voices(str(pdf_path), target_language=target_language)
+        options = {"report": report} if key is not None else {}
+        result = analyze_pdf_voices(str(pdf_path), target_language=target_language, **options)
         result["source_revision"] = revision
         return result
     except Exception as e:
         return Response(status_code=500, content=str(e))
+    finally:
+        if key is not None:
+            _voice_progress.pop(key, None)
 
 
 @app.get("/projects/{project_name}/files/{filename}/voice-preview/{page_index}")
