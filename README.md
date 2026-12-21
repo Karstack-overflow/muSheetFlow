@@ -314,7 +314,9 @@ PDFs and their sidecars are kept in the project's
 jobs read only the active PDFs. Completed export jobs keep their existing
 results. PDFs from older splits that lack provenance stay in the project and
 can be checked manually before export. New assignments record checksums for
-both the source and the part. If the source content changes, the previous
+both the source and the part. Parts with the checksum of the source are
+replaced even after the source was deleted and uploaded again unchanged. If
+the source content changes, the previous
 parts stay active for manual review. Older records without a source checksum
 rely on the original filename, split marker and part checksum. If a part has
 itself been split, replacing its parent is blocked to protect its descendants.
@@ -339,9 +341,14 @@ paths and invalid PDFs abort the upload. Other file types are skipped.
 
 The job compares PDF subject or keywords, first-page header text, the filename
 and the immediate parent folder. Local header OCR can supplement incomplete
-scan labels. Conflicts stay open. Byte-identical imported PDFs are flagged and
+scan labels. A part on which at least two of these sources agree, without a
+conflict, counts as checked. Conflicts, single hints and exact copies stay open. Byte-identical imported PDFs are flagged and
 remain selected until the reviewer excludes them. The review filter never
-changes the ZIP selection. Save the job before leaving to retain the review.
+changes the ZIP selection. Save the job before leaving to retain the review;
+creating the ZIP saves it as well. A job records the digest of every PDF it
+reads. When the project changes afterwards, its ZIP dialog lists the added,
+removed or changed PDFs. While an export or split runs, deleting PDFs answers
+409, as uploading does.
 
 Use **Remember spelling** to add an instrument alias to an existing mapping.
 The explicit action applies to future analyses across projects. A duplicate
@@ -384,5 +391,6 @@ single folder per register.
 
 Title and composer are written to PDF title and author metadata. Arranger and
 publisher are stored as XMP metadata. The manifest lists the metadata, each
-relative path and the optional original's SHA-256 checksum. The server uses this
+relative path with the project PDF it came from (`project_file`), and the
+optional original's SHA-256 checksum. The server uses this
 same manifest to preview paths and build the ZIP.

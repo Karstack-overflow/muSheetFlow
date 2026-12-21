@@ -171,6 +171,7 @@ class ConfirmedAssignmentFlowTests(unittest.TestCase):
         self.assertEqual(set(paths), expected)
         self.assertTrue(expected <= set(names))
         self.assertEqual({v["voice"] for v in manifest["voices"] if v["instrument"] == "Klarinette"}, {"1", "2"})
+        self.assertEqual({v["project_file"] for v in manifest["voices"]}, set(results))
 
     def test_resplit_exports_only_current_voices_and_archives_previous_versions(self):
         self.upload("set.pdf", ["Klarinette 1 in B", "Klarinette 1 in B"])
@@ -231,6 +232,38 @@ class ConfirmedAssignmentFlowTests(unittest.TestCase):
         self.assertEqual(self.client.post(split, json=payload).json()["created_files"], ["set_Part (2).pdf"])
         self.assertEqual(previous.read_bytes(), contents)
 
+    def test_reuploaded_identical_source_replaces_its_previous_parts(self):
+        self.upload("set.pdf", ["Klarinette 1 in B", "Horn"])
+        split = "/projects/Serenade/files/set.pdf/split-voices"
+        groups = [{"name": "Klarinette 1", "pages": [0], "assignment": {"instrument": "Klarinette", "voice": "1"}},
+                  {"name": "Horn", "pages": [1], "assignment": {"instrument": "Horn"}}]
+        self.assertEqual(self.client.post(split, json={"groups": groups}).status_code, 200)
+        # Deleting the original clears its split marker; the same file comes back.
+        original = (self.project / "set.pdf").read_bytes()
+        self.client.request("DELETE", "/projects/Serenade/files", json=["set.pdf"])
+        response = self.client.post("/projects/Serenade/upload", files={"files": ("set.pdf", original)})
+        self.assertEqual(response.status_code, 200, response.text)
+        groups[0] = {"name": "Klarinette 2", "pages": [0], "assignment": {"instrument": "Klarinette", "voice": "2"}}
+        response = self.client.post(split, json={"groups": groups})
+        self.assertEqual(response.json()["created_files"], ["set_Klarinette 2.pdf", "set_Horn.pdf"])
+        _, results = self.run_job()
+        self.assertEqual(set(results), {"set_Klarinette 2.pdf", "set_Horn.pdf"})
+
+    def test_job_reports_parts_changed_after_it_read_them(self):
+        self.upload("set.pdf", ["Klarinette 1 in B", "Horn"])
+        split = "/projects/Serenade/files/set.pdf/split-voices"
+        horn = {"name": "Horn", "pages": [1], "assignment": {"instrument": "Horn"}}
+        self.client.post(split, json={"groups": [
+            {"name": "Klarinette 1", "pages": [0], "assignment": {"instrument": "Klarinette", "voice": "1"}}, horn]})
+        job_id, _ = self.run_job()
+        defaults = f"/jobs/{job_id}/export-defaults"
+        self.assertEqual(self.client.get(defaults).json()["outdated_files"], [])
+        self.client.post(split, json={"groups": [
+            {"name": "Klarinette 2", "pages": [0], "assignment": {"instrument": "Klarinette", "voice": "2"}}, horn]})
+        # The Horn part was written again, so its content changed as well.
+        self.assertEqual(self.client.get(defaults).json()["outdated_files"],
+                         ["set_Horn.pdf", "set_Klarinette 1.pdf", "set_Klarinette 2.pdf"])
+
     def test_nested_split_cannot_silently_orphan_parts(self):
         self.upload("set.pdf", ["Horn"])
         payload = {"groups": [{"name": "Part", "pages": [0]}]}
@@ -246,6 +279,15 @@ class ConfirmedAssignmentFlowTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertTrue((self.project / "set.pdf").exists())
         self.assertEqual(self.client.post("/projects/", json={"name": "one/two"}).status_code, 422)
+
+    def test_files_stay_while_an_export_reads_them(self):
+        self.upload("set.pdf", ["Horn"])
+        with project_voice_lock(self.project):
+            response = self.client.request("DELETE", "/projects/Serenade/files", json=["set.pdf"])
+        self.assertEqual(response.status_code, 409)
+        self.assertTrue((self.project / "set.pdf").exists())
+        response = self.client.request("DELETE", "/projects/Serenade/files", json=["set.pdf"])
+        self.assertEqual(response.json()["deleted_files"], ["set.pdf"])
 
     def test_job_deletion_only_removes_its_own_zip(self):
         self.upload("set.pdf", ["Horn"])

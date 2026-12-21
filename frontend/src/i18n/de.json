@@ -70,6 +70,7 @@
     "deleted": "Dateien erfolgreich gelöscht!"
   },
   "scoreExport": {
+    "outdated": "Das Projekt hat sich seit diesem Auftrag geändert ({{count}} PDF: {{files}}). Dieses ZIP enthält den Stand beim Start des Auftrags. Für die aktuelle Fassung unter Exporteinstellungen einen neuen Auftrag starten.",
     "open": "ZIP-Export vorbereiten",
     "description": "Metadaten und Zielpfade prüfen. Die Vorschau zeigt die tatsächlichen Einträge im ZIP.",
     "title": "Titel",

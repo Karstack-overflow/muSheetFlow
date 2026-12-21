@@ -10,16 +10,18 @@ from core.voice_split import split_pdf_by_groups
 
 
 def _previous_voices(project_path, source, revision):
-    # Legacy records lack a source digest. Deleting the source clears its marker.
-    if not split_source_marker(project_path, source).is_file():
-        return
+    # A record with the digest of this source belongs to it, even when the source was
+    # deleted and uploaded again. Legacy records lack the digest; for them the split
+    # marker, which deleting the source clears, must still show the same source.
+    marked = split_source_marker(project_path, source).is_file()
     sidecar_dir = voice_assignment_path(project_path, source).parent
     for sidecar in sorted(sidecar_dir.glob("*.json")):
         filename = sidecar.stem
         if not pdf_filename(filename) or filename == source:
             continue
         record = load_voice_record(project_path, filename, source=source)
-        if record and record.get("source_revision") in (None, revision):
+        if record and (record.get("source_revision") == revision
+                       or (marked and record.get("source_revision") is None)):
             if split_source_marker(project_path, filename).is_file():
                 raise ValueError(f"{filename} is itself a split source. Resolve its derived voices first.")
             yield filename

@@ -1,8 +1,7 @@
 from core.project_files import pdf_filename, project_voice_lock, split_source_marker
-from core.voice_assignments import load_confirmed_assignment
+from core.voice_assignments import file_digest, load_confirmed_assignment
 from core.score_import import read_source, suggest_part
 from pydantic import BaseModel
-from typing import List, Optional, Dict
 import os
 import uuid
 import pymupdf as fitz
@@ -23,9 +22,6 @@ class ExportJobRequest(BaseModel):
     auto_tight_crop: bool = False
     jpeg_quality: int = 70
     output_format: str = "A4 Portrait"
-
-class FinalizeJobRequest(BaseModel):
-    assignments: Dict[str, str] # temp_filename -> mapped instrument string
 
 jobs_db = {}
 DATA_DIR = os.getenv("DATA_DIR", "../data")
@@ -150,6 +146,24 @@ def _process_single_file(filename, project_path, job_dir, req):
     return result
 
 
+def active_pdfs(project_path):
+    """The project PDFs an export job reads, by name and content digest. Sources that
+    were split are left out; their parts are read instead."""
+    return {
+        f: file_digest(os.path.join(project_path, f)) for f in sorted(os.listdir(project_path))
+        if pdf_filename(f) and not split_source_marker(project_path, f).is_file()
+    }
+
+
+def outdated_inputs(job, project_path):
+    """Names of PDFs added, removed or changed in the project since the job read it."""
+    inputs = job.get("inputs")
+    if not isinstance(inputs, dict) or not os.path.isdir(project_path):
+        return []  # Jobs of older versions did not record their inputs.
+    current = active_pdfs(project_path)
+    return sorted(name for name in inputs.keys() | current.keys() if inputs.get(name) != current.get(name))
+
+
 def background_export_task(job_id: str, project_name: str, req: ExportJobRequest):
     try:
         project_path = os.path.join(UPLOAD_DIR, project_name)
@@ -159,11 +173,9 @@ def background_export_task(job_id: str, project_name: str, req: ExportJobRequest
         jobs_db[job_id]["status"] = "processing"
 
         with project_voice_lock(project_path), ThreadPoolExecutor(max_workers=_MAX_WORKERS) as pool:
-            pdf_files = [
-                f for f in os.listdir(project_path)
-                if pdf_filename(f) and not split_source_marker(project_path, f).is_file()
-            ]
-            pdf_files.sort()
+            inputs = active_pdfs(project_path)
+            jobs_db[job_id]["inputs"] = inputs
+            pdf_files = list(inputs)
             jobs_db[job_id]["total"] = len(pdf_files)
             jobs_db[job_id]["progress"] = 0
 

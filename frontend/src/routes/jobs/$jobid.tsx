@@ -16,7 +16,7 @@ import {
   Loader2,
   Save,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   jobDetailsQueryOptions,
   jobResultsQueryOptions,
@@ -90,8 +90,16 @@ function hasInstrument(result: JobResult) {
   return !["", "unknown", "unknown_instrument"].includes(result.instrument.trim().toLowerCase());
 }
 
+// An imported part whose embedded text, metadata, filename or folder agree in at least
+// two places, without any conflict, needs no extra confirmation. Exact copies stay open.
+function agreedByEvidence(result: JobResult) {
+  return (result.evidence?.length ?? 0) >= 2 && !result.duplicate_of
+    && !["ocr", "conflict", undefined].includes(result.assignment_source);
+}
+
 function needsReview(result: JobResult) {
-  return !result.excluded && (!hasInstrument(result) || !(result.reviewed ?? result.assignment_source === "confirmed"));
+  return !result.excluded && (!hasInstrument(result) ||
+    !(result.reviewed ?? (result.assignment_source === "confirmed" || agreedByEvidence(result))));
 }
 
 function JobEditor({ jobid }: { jobid: string }) {
@@ -111,6 +119,13 @@ function JobEditor({ jobid }: { jobid: string }) {
   const [edits, setEdits] = useState<JobResult[] | null>(null);
   const results = edits ?? jobResults;
   const [onlyOpen, setOnlyOpen] = useState(false);
+  // Unsaved corrections would be lost with the tab; the browser asks first.
+  useEffect(() => {
+    if (!edits) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [edits]);
   const openCount = results.filter(needsReview).length;
   const duplicates = results.filter((part) => part.duplicate_of).length;
   const pages = results.reduce((total, part) => total + (part.page_count ?? 0), 0);
@@ -265,7 +280,9 @@ function JobEditor({ jobid }: { jobid: string }) {
             jobId={jobid}
             results={results}
             onInclude={(index, include) => updatePart(index, { excluded: !include })}
-            onComplete={() => {
+            onComplete={(saved) => {
+              queryClient.setQueryData(["jobs", jobid, "results"], saved);
+              setEdits(null);
               queryClient.invalidateQueries({ queryKey: ["jobs"], refetchType: "all" });
               toast.success(t("jobDetail.finalized"));
             }}

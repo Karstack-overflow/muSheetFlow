@@ -25,6 +25,8 @@ type Defaults = {
   metadata: Metadata;
   metadata_conflicts: (keyof Metadata)[];
   originals: { filename: string; split_source: boolean }[];
+  // PDFs added, removed or changed in the project since this job read it.
+  outdated_files?: string[];
 };
 type Preferences = {
   filename_template: string;
@@ -94,7 +96,7 @@ export default function ScoreExportDialog({
 }: {
   jobId: string;
   results: JobResult[];
-  onComplete: () => void;
+  onComplete: (saved: JobResult[]) => void;
   onInclude: (index: number, include: boolean) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -139,11 +141,15 @@ export default function ScoreExportDialog({
     onError: (cause) => setError(apiError(cause, t("scoreExport.error"))),
   });
   const exportMutation = useMutation({
-    mutationFn: async (plan: { data: Preview; payload: Payload }) =>
-      api.post(`${jobUrl}/finalize`, { ...plan.payload, preview_id: plan.data.preview_id }),
+    mutationFn: async (plan: { data: Preview; payload: Payload }) => {
+      // Keep the corrections, review marks and selection behind this ZIP in the job,
+      // so the review shows them again after a reload or for a later ZIP.
+      await api.post(`${jobUrl}/results`, results);
+      return api.post(`${jobUrl}/finalize`, { ...plan.payload, preview_id: plan.data.preview_id });
+    },
     onSuccess: () => {
       setOpen(false);
-      onComplete();
+      onComplete(results);
     },
     onError: (cause) => {
       setPreview(null);
@@ -187,6 +193,14 @@ export default function ScoreExportDialog({
           <DialogTitle>{t("scoreExport.open")}</DialogTitle>
           <DialogDescription>{t("scoreExport.description")}</DialogDescription>
         </DialogHeader>
+        {!!defaults.data?.outdated_files?.length && (
+          <p role="alert" className="rounded-md border border-amber-600 p-3 text-sm">
+            {t("scoreExport.outdated", {
+              count: defaults.data.outdated_files.length,
+              files: defaults.data.outdated_files.join(", "),
+            })}
+          </p>
+        )}
         <fieldset disabled={busy} className="grid gap-4">
           <div className="grid gap-3 sm:grid-cols-2">
             {fields.map((field) => (

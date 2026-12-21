@@ -16,7 +16,9 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
 
-from api_jobs import ExportJobRequest, background_export_task, jobs_db, load_jobs, save_job_meta, write_job_json
+from api_jobs import (
+    ExportJobRequest, background_export_task, jobs_db, load_jobs, outdated_inputs, save_job_meta, write_job_json,
+)
 from core.export_package import PackageRequest, build_export_plan, metadata_defaults, write_export_zip
 from core.export_settings import ExportSettings, load_export_settings, save_export_settings
 from core.mapping import add_instrument_term, load_mapping, save_mapping, standardize_name
@@ -28,7 +30,7 @@ from core.processor import (
     pdf_page_to_image,
     split_image_vertically,
 )
-from core.project_files import pdf_filename, split_source_marker
+from core.project_files import pdf_filename, project_voice_lock, split_source_marker
 from core.score_import import import_files, source_path
 from core.voice_assignments import ConfirmedAssignment, delete_confirmed_assignment, file_digest
 from core.voice_drafts import VoiceReviewDraft, load_voice_draft, voice_draft_path
@@ -259,15 +261,20 @@ async def delete_files(project_name: str, files: List[str] = Body(...)):
     if not all(pdf_filename(file) for file in files):
         raise HTTPException(400, "Only project PDF filenames can be deleted")
     deleted_files = []
-    for file in files:
-        file_path = os.path.join(project_path, file)
-        if os.path.exists(file_path):
-            os.remove(file_path)
-            split_source_marker(project_path, file).unlink(missing_ok=True)
-            delete_confirmed_assignment(project_path, file)
-            source_path(project_path, file).unlink(missing_ok=True)
-            voice_draft_path(Path(file_path)).unlink(missing_ok=True)
-            deleted_files.append(file)
+    try:
+        # A running export reads these PDFs, and a split may be replacing them.
+        with project_voice_lock(project_path, replacing=True):
+            for file in files:
+                file_path = os.path.join(project_path, file)
+                if os.path.exists(file_path):
+                    os.remove(file_path)
+                    split_source_marker(project_path, file).unlink(missing_ok=True)
+                    delete_confirmed_assignment(project_path, file)
+                    source_path(project_path, file).unlink(missing_ok=True)
+                    voice_draft_path(Path(file_path)).unlink(missing_ok=True)
+                    deleted_files.append(file)
+    except BlockingIOError:
+        raise HTTPException(409, "Wait for the current export or split to finish")
 
     return {"status": "success", "deleted_files": deleted_files}
 
@@ -690,7 +697,8 @@ async def job_export_defaults(job_id: str):
          for path in project_dir.iterdir() if pdf_filename(path.name) and path.is_file()),
         key=lambda file: (not file["split_source"], file["filename"]),
     ) if project_dir.is_dir() else []
-    return {"metadata": metadata, "metadata_conflicts": conflicts, "originals": originals}
+    return {"metadata": metadata, "metadata_conflicts": conflicts, "originals": originals,
+            "outdated_files": outdated_inputs(job, project_dir)}
 
 
 def _plan_job_package(job_id, request):

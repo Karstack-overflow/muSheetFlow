@@ -7,9 +7,9 @@ Pro Werk empfiehlt sich ein eigenes Projekt. Der Verarbeitungsauftrag liest alle
 1. Unter **PDFs verwalten** auf **PDF oder ZIP hinzufügen** klicken. Pro Projekt ein Werk verwenden. Ein Konzertordner mit mehreren Werken wird nicht automatisch nach Titeln getrennt.
 2. Das ZIP auswählen und **Upload starten**. Jede PDF bleibt unverändert. Bei identischen Dateinamen erhält die weitere Datei einen Zusatz wie `(2)`. Der ursprüngliche Pfad steht später bei der Stimme. Das ZIP selbst bitte separat aufbewahren.
 3. Bereits getrennte Stimmen können direkt über **Exporteinstellungen** verarbeitet werden. Enthält das ZIP auch einen Gesamtsatz, diesen vor der Verarbeitung wie unten beschrieben aufteilen.
-4. Im Auftrag **Nur offene Fälle** wählen. Die Karten zeigen die Herkunft der Vorschläge. Bei widersprüchlichen Angaben die Felder anhand der Vorschau ausfüllen und **Als geprüft markieren** wählen. Beim Aufteilen bestätigte Stimmen erscheinen nur dann wieder als offen, wenn du sie bearbeitest oder erneut zur Prüfung öffnest.
+4. Im Auftrag **Nur offene Fälle** wählen. Stimmen, bei denen mindestens zwei Angaben aus Textschicht, PDF-Metadaten, Dateiname oder Ordner übereinstimmen, gelten bereits als geprüft. Offen bleiben Widersprüche, einzelne Hinweise und identische Kopien. Die Karten zeigen die Herkunft der Vorschläge. Bei widersprüchlichen Angaben die Felder anhand der Vorschau ausfüllen und **Als geprüft markieren** wählen. Beim Aufteilen bestätigte Stimmen erscheinen nur dann wieder als offen, wenn du sie bearbeitest oder erneut zur Prüfung öffnest.
 5. Bei identischen PDF-Dateien die benötigten Exemplare über **Ins ZIP aufnehmen** auswählen. Gleiche Dateiinhalte können auch beabsichtigte Mehrfachdrucke sein. Die Auswahl gilt ebenfalls in **ZIP-Export vorbereiten**. Der Filter ändert sie nicht.
-6. Zum Unterbrechen **Zwischenspeichern** wählen. Dadurch bleiben Korrekturen, Prüfstatus und Auswahl in diesem Auftrag erhalten. Vor dem Download die Zielpfade prüfen.
+6. Zum Unterbrechen **Zwischenspeichern** wählen. Dadurch bleiben Korrekturen, Prüfstatus und Auswahl in diesem Auftrag erhalten. **ZIP erstellen** speichert sie ebenfalls. Vor dem Download die Zielpfade prüfen. Wer den Tab mit ungespeicherten Änderungen schliesst, wird vom Browser gewarnt.
 
 ZIP-Archive dürfen höchstens 2 000 Einträge enthalten. Pro Upload sind insgesamt 512 MiB entpackte PDF-Daten aus ZIPs erlaubt. Unterstützt werden unverschlüsselte PDFs in ZIPs mit Deflate oder ohne Komprimierung. Andere Dateitypen und versteckte Dateien werden übersprungen. Fehlerhafte PDFs oder unsichere Pfade verhindern den gesamten Import.
 
@@ -30,14 +30,14 @@ Die Schreibweise gilt für künftige Analysen aller Projekte dieser Installation
 
 ## Eine Korrektur exportieren
 
-Beim erneuten Aufteilen dasselbe Original öffnen. Den vollständigen Satz prüfen und aufteilen, auch wenn nur eine Stimme geändert wurde. Der Vorgang ersetzt alle eindeutig zugeordneten Stimmen dieses Originals. Während eines laufenden Exports warten, bis die Verarbeitung beendet ist.
+Beim erneuten Aufteilen dasselbe Original öffnen. Den vollständigen Satz prüfen und aufteilen, auch wenn nur eine Stimme geändert wurde. Der Vorgang ersetzt alle eindeutig zugeordneten Stimmen dieses Originals, auch wenn das Original zwischendurch gelöscht und unverändert neu hochgeladen wurde. Während eines laufenden Exports warten, bis die Verarbeitung beendet ist. Aufteilen, Hochladen und Löschen werden bis dahin mit einem Hinweis abgelehnt.
 
-Danach unter **Exporteinstellungen** einen **neuen** Auftrag starten. Frühere Aufträge behalten ihren damaligen Stand. Unter **ZIP-Export vorbereiten** die Dateiauswahl prüfen, **Zielpfade anzeigen** wählen und erst danach **ZIP erstellen**. Bei einer Korrektur von Klarinette 3 auf Klarinette 2 darf im neuen ZIP nur die korrigierte Stimme dieses Drucks stehen.
+Danach unter **Exporteinstellungen** einen **neuen** Auftrag starten. Frühere Aufträge behalten ihren damaligen Stand. Öffnest du in einem früheren Auftrag **ZIP-Export vorbereiten**, nennt ein Hinweis die seither geänderten PDFs. Unter **ZIP-Export vorbereiten** die Dateiauswahl prüfen, **Zielpfade anzeigen** wählen und erst danach **ZIP erstellen**. Bei einer Korrektur von Klarinette 3 auf Klarinette 2 darf im neuen ZIP nur die korrigierte Stimme dieses Drucks stehen.
 
 - Frühere Fassungen bleiben im Projekt unter `.previous-voice-splits/` erhalten. Sie belegen Speicherplatz und werden beim Löschen des Projekts mit entfernt.
 - Ältere Dateien ohne Herkunftsnachweis und manuell hinzugefügte PDFs bleiben aktiv. Diese bei Bedarf im ZIP-Dialog abwählen.
 - Wurde eine erzeugte Stimme selbst erneut aufgeteilt, blockiert die Anwendung den Austausch des übergeordneten Satzes. Vor einer Bereinigung die abgeleiteten Stimmen und das Projekt sichern.
-- Das ZIP enthält standardmässig einen Ordner pro Register und ein `manifest.json`. Das unveränderte Original lässt sich zusätzlich auswählen.
+- Das ZIP enthält standardmässig einen Ordner pro Register und ein `manifest.json`. Das Manifest nennt bei jeder Stimme unter `project_file` die PDF im Projekt, aus der sie stammt. Das unveränderte Original lässt sich zusätzlich auswählen.
 
 ## Sicherung und Wiederherstellung mit Docker Compose
 
