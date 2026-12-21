@@ -36,7 +36,9 @@ from core.processor import (
 )
 from core.project_files import pdf_filename, project_voice_lock, split_source_marker
 from core.score_import import import_files, source_path
-from core.voice_assignments import ConfirmedAssignment, delete_confirmed_assignment
+from core.voice_assignments import (
+    ConfirmedAssignment, delete_confirmed_assignment, load_voice_record, normalize_assignment,
+)
 from core.voice_drafts import VoiceReviewDraft, load_voice_draft, voice_draft_path
 
 DATA_DIR = os.getenv("DATA_DIR", "../data")
@@ -144,7 +146,7 @@ async def upload_files(project_name: str, files: List[UploadFile] = File(...)):
 
 
 @app.get("/projects/{project_name}/files")
-async def list_files(project_name: str):
+def list_files(project_name: str):
     project_path = os.path.join(UPLOAD_DIR, project_name)
     if not os.path.exists(project_path):
         return {"error": "Project not found"}
@@ -154,16 +156,22 @@ async def list_files(project_name: str):
         if not pdf_filename(f):
             continue
 
-        file_path = os.path.join(project_path, f)
+        file_path = Path(project_path) / f
+        try:
+            stat = file_path.stat()
+        except FileNotFoundError:
+            continue  # A split running at the same time replaced this part.
+        record = load_voice_record(project_path, f) or {}
         files.append(
             {
                 "filename": f,
+                # What the split review confirmed for this part; the export reads the same record.
+                "assignment": normalize_assignment(record.get("assignment")),
+                "source": record.get("source"),
                 "split_source": split_source_marker(project_path, f).is_file(),
-                "prepared": preparation_path(Path(file_path)).is_file(),
-                "size": os.path.getsize(file_path),
-                "created_at": datetime.fromtimestamp(
-                    os.path.getctime(file_path)
-                ).isoformat(),
+                "prepared": preparation_path(file_path).is_file(),
+                "size": stat.st_size,
+                "created_at": datetime.fromtimestamp(stat.st_ctime).isoformat(),
             }
         )
 
@@ -799,7 +807,7 @@ async def job_export_defaults(job_id: str):
     job, job_dir, project_dir = _job_package_paths(job_id)
     filenames = sorted(path.name for path in job_dir.iterdir()
                        if pdf_filename(path.name) and path.is_file()) if job_dir.is_dir() else []
-    metadata, conflicts = metadata_defaults(job["project"], job_dir, filenames)
+    metadata, conflicts = metadata_defaults(job["project"], job_dir, project_dir, filenames)
     originals = sorted(
         ({"filename": path.name, "split_source": split_source_marker(project_dir, path.name).is_file()}
          for path in project_dir.iterdir() if pdf_filename(path.name) and path.is_file()),
