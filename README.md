@@ -384,5 +384,6 @@ single folder per register.
 
 Title and composer are written to PDF title and author metadata. Arranger and
 publisher are stored as XMP metadata. The manifest lists the metadata, each
-relative path and the optional original's SHA-256 checksum. The server uses this
+relative path with the project PDF it came from (`project_file`), and the
+optional original's SHA-256 checksum. The server uses this
 same manifest to preview paths and build the ZIP.

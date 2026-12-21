@@ -174,6 +174,13 @@ def build_export_plan(project_title, job_dir, project_dir, request):
     if "instrument" not in filename_fields or not has_work:
         raise ValueError("Filename template requires an instrument and a title or a populated archive ID")
     folder_parts = _template_parts(options.folder_template, FOLDER_FIELDS)
+    # The manifest names the project PDF of every part, so the librarian can tell
+    # which version went into the ZIP. The job's PDFs have generated names.
+    try:
+        results = json.loads((Path(job_dir) / "results.json").read_text(encoding="utf-8"))
+        project_files = {r["temp_file"]: r["original_filename"] for r in results}
+    except (OSError, ValueError, TypeError, KeyError):
+        project_files = {}
     entries = []
     folder_owners = {}
     register_folders = {}
@@ -192,7 +199,8 @@ def build_export_plan(project_title, job_dir, project_dir, request):
         if folder_owners.setdefault(_key(folder), register_key) != register_key:
             raise ValueError("The folder template puts distinct registers into the same folder")
         entries.append({
-            **voice, "register": register, "source": filename, "folder": folder,
+            **voice, "register": register, "source": filename,
+            "project_file": project_files.get(filename), "folder": folder,
             "stem": _render(filename_parts, fields, "Voice"),
         })
     _disambiguate(entries)

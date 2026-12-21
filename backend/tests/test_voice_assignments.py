@@ -171,6 +171,7 @@ class ConfirmedAssignmentFlowTests(unittest.TestCase):
         self.assertEqual(set(paths), expected)
         self.assertTrue(expected <= set(names))
         self.assertEqual({v["voice"] for v in manifest["voices"] if v["instrument"] == "Klarinette"}, {"1", "2"})
+        self.assertEqual({v["project_file"] for v in manifest["voices"]}, set(results))
 
     def test_resplit_exports_only_current_voices_and_archives_previous_versions(self):
         self.upload("set.pdf", ["Klarinette 1 in B", "Klarinette 1 in B"])

@@ -37,7 +37,7 @@ Danach unter **Exporteinstellungen** einen **neuen** Auftrag starten. Frühere A
 - Frühere Fassungen bleiben im Projekt unter `.previous-voice-splits/` erhalten. Sie belegen Speicherplatz und werden beim Löschen des Projekts mit entfernt.
 - Ältere Dateien ohne Herkunftsnachweis und manuell hinzugefügte PDFs bleiben aktiv. Diese bei Bedarf im ZIP-Dialog abwählen.
 - Wurde eine erzeugte Stimme selbst erneut aufgeteilt, blockiert die Anwendung den Austausch des übergeordneten Satzes. Vor einer Bereinigung die abgeleiteten Stimmen und das Projekt sichern.
-- Das ZIP enthält standardmässig einen Ordner pro Register und ein `manifest.json`. Das unveränderte Original lässt sich zusätzlich auswählen.
+- Das ZIP enthält standardmässig einen Ordner pro Register und ein `manifest.json`. Das Manifest nennt bei jeder Stimme unter `project_file` die PDF im Projekt, aus der sie stammt. Das unveränderte Original lässt sich zusätzlich auswählen.
 
 ## Sicherung und Wiederherstellung mit Docker Compose
 
