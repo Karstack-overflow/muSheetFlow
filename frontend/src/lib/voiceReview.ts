@@ -1,4 +1,4 @@
-import type { VoiceReviewDraft } from "./types";
+import type { JobResult, VoiceReviewDraft } from "./types";
 
 type Group = VoiceReviewDraft["groups"][number];
 
@@ -20,4 +20,25 @@ export function removeVoiceGroup(
   return remaining.map((group) =>
     group === target ? { ...group, pages, review: true, reviewed: false } : group,
   );
+}
+
+export function hasInstrument(result: JobResult) {
+  return !["", "unknown", "unknown_instrument"].includes(result.instrument.trim().toLowerCase());
+}
+
+function agreedByEvidence(result: JobResult) {
+  if (result.duplicate_of || !result.assignment_source ||
+      result.assignment_source === "ocr" || result.assignment_source === "conflict") {
+    return false;
+  }
+
+  // Filename and folder can repeat a single filing mistake.
+  const sources = new Set(result.evidence?.map((hint) => hint.origin));
+  const pdfHint = sources.has("text") || sources.has("metadata") || sources.has("ocr");
+  return sources.size >= 2 && pdfHint;
+}
+
+export function needsReview(result: JobResult) {
+  return !result.excluded && (!hasInstrument(result) ||
+    !(result.reviewed ?? (result.assignment_source === "confirmed" || agreedByEvidence(result))));
 }
