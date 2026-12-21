@@ -90,11 +90,12 @@ function apiError(error: unknown, fallback: string) {
 }
 
 export default function ScoreExportDialog({
-  jobId, results, onComplete,
+  jobId, results, onComplete, onInclude,
 }: {
   jobId: string;
   results: JobResult[];
   onComplete: () => void;
+  onInclude: (index: number, include: boolean) => void;
 }) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -116,7 +117,6 @@ export default function ScoreExportDialog({
   const [metadata, setMetadata] = useState<Partial<Metadata>>({});
   const [archiveId, setArchiveId] = useState("");
   const [original, setOriginal] = useState("");
-  const [excluded, setExcluded] = useState<string[]>([]);
   const [preview, setPreview] = useState<{ data: Preview; payload: Payload } | null>(null);
   const [error, setError] = useState("");
   const settingsInput = useRef<HTMLInputElement>(null);
@@ -154,7 +154,7 @@ export default function ScoreExportDialog({
   const registers = parseRegisters(preferences.registerLines);
   const metadataConflicts = preview?.data.metadata_conflicts ??
     defaults.data?.metadata_conflicts.filter((field) => metadata[field] === undefined) ?? [];
-  const included = results.filter((result) => !excluded.includes(result.temp_file));
+  const included = results.filter((result) => !result.excluded);
   const names = new Map(results.map((result) => [result.temp_file, result.original_filename]));
 
   function clearPreview() {
@@ -298,13 +298,11 @@ export default function ScoreExportDialog({
             <summary className="cursor-pointer text-sm font-medium">
               {t("scoreExport.selected", { count: included.length, total: results.length })}
             </summary>
-            {results.map((result) => (
+            {results.map((result, index) => (
               <Label key={result.temp_file} className="gap-2">
-                <Checkbox checked={!excluded.includes(result.temp_file)}
+                <Checkbox checked={!result.excluded}
                   onCheckedChange={(checked) => {
-                    setExcluded((current) => checked === true
-                      ? current.filter((file) => file !== result.temp_file)
-                      : [...current, result.temp_file]);
+                    onInclude(index, checked === true);
                     clearPreview();
                   }}
                 />

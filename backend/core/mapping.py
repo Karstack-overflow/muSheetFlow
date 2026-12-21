@@ -1,6 +1,10 @@
-import os
 import json
+import os
 import re
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from core.part_labels import fold, read_label
 
 DATA_DIR = os.getenv("DATA_DIR", "../data")
 MAPPING_FILE = os.path.join(DATA_DIR, "instrument_mapping.json")
@@ -85,7 +89,7 @@ DEFAULT_MAPPING = [
         "Deutsch": "Schlagzeug",
     },
     {"Term": "tamburin, tambourine", "English": "Tambourine", "Deutsch": "Tamburin"},
-    {"Term": "tenorhorn", "English": "Tenorhorn", "Deutsch": "Tenorhorn"},
+    {"Term": "tenorhorn, flicorno tenore", "English": "Tenorhorn", "Deutsch": "Tenorhorn"},
     {
         "Term": "tenorsaxophon, tenor sax, tenor saxophon, tenor saxophone,tenor-saxophon, tenorsax",
         "English": "Tenor Saxophone",
@@ -149,9 +153,34 @@ def save_mapping(mapping):
     names = {_name(entry) for entry in rows}
     own = [entry for entry in rows if defaults.get(_name(entry)) != entry]
     removed = sorted(name for name in defaults if name not in names)
-    with open(MAPPING_FILE, "w", encoding="utf-8") as f:
-        json.dump({"version": 2, "mapping": _sorted(own), "removed_defaults": removed},
-                  f, indent=4, ensure_ascii=False)
+    with TemporaryDirectory(dir=Path(MAPPING_FILE).parent) as temp:
+        staged = Path(temp) / "mapping.json"
+        with staged.open("w", encoding="utf-8") as file:
+            json.dump({"version": 2, "mapping": _sorted(own), "removed_defaults": removed},
+                      file, indent=4, ensure_ascii=False)
+        os.replace(staged, MAPPING_FILE)
+
+
+def add_instrument_term(term, instrument, language):
+    """Extend one existing mapping, never steal a term or store a part number."""
+    term = " ".join(term.split())
+    if (not 2 <= len(term) <= 60 or not re.fullmatch(r"[^\W\d_]+(?:[ -][^\W\d_]+)*\.?", term)
+            or re.search(r"\b(?:I{1,3}|IV|V|Bb|Eb|Sib|Mib|Fa|[BCF])\b", term, re.I)):
+        raise ValueError("Use just the instrument name")
+    rows = load_mapping()
+    targets = [row for row in rows if row[language].casefold() == instrument.strip().casefold()]
+    if len(targets) != 1 or not instrument.strip():
+        raise ValueError("Choose an existing instrument")
+    target = targets[0]
+    for row in rows:
+        if any(fold(t.strip()) == fold(term) for t in row["Term"].split(",")):
+            if row is target:
+                return
+            raise ValueError("Term already assigned to another instrument")
+    target["Term"] = ", ".join(filter(None, [target["Term"], term]))
+    if read_label([term + " 2"], language, rows) != ((target[language], "2", ""), False):
+        raise ValueError("This term cannot be read unambiguously")
+    save_mapping(rows)
 
 
 def standardize_name(filename, target_language="English"):

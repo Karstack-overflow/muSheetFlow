@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 
 import cv2
-import fitz
+import pymupdf as fitz
 import numpy as np
 import pytesseract
 from PIL import Image
@@ -18,7 +18,7 @@ from core.mapping import load_mapping
 from core.part_labels import SCORE_NAMES, edit_distance, find_labels, fold, read_label, vocabulary
 from core.processor import pdf_page_to_image
 from core.score_metadata import read_score_metadata, write_score_metadata
-from core.voice_assignments import save_confirmed_assignment
+from core.voice_assignments import file_digest, save_confirmed_assignment
 
 
 def _format_group_name(instrument: str, voice: str, key: str) -> str:
@@ -526,6 +526,8 @@ def analyze_pdf_voices(
                                  name=_format_group_name(*identity))
                 elif not _compatible(identity, group):
                     group["needs_review"] = True
+                    if "conflicting_footer" not in group["review_reasons"]:
+                        group["review_reasons"].append("conflicting_footer")
                 if number is None and previous_number is not None:
                     number = previous_number + 1
                 total = total or previous_total
@@ -544,13 +546,20 @@ def analyze_pdf_voices(
                     "raw_ocr": [],
                     "thumbnails": [],
                     "inferred_pages": [],
-                    "needs_review": kind == "unknown" or bool(
-                        kind in ("part", "score") and (
-                            page["doubtful"]
-                            or (same_label and number != 1) or (number or 0) > 1
-                        )
-                    ),
+                    "review_reasons": [],
+                    "needs_review": False,
                 }
+                reasons = group["review_reasons"]
+                if kind == "unknown":
+                    reasons.append("unknown_part")
+                elif kind in ("part", "score"):
+                    if page["doubtful"]:
+                        reasons.append("uncertain_label")
+                    if same_label and number != 1:
+                        reasons.append("repeated_label")
+                    if (number or 0) > 1:
+                        reasons.append("starts_after_page_one")
+                group["needs_review"] = bool(reasons)
                 groups.append(group)
 
             group["pages"].append(index)
@@ -583,11 +592,16 @@ def analyze_pdf_voices(
             if copy and copy["number"] > 1:
                 # A further copy starts with the label of the part before it, which alone
                 # would flag it; the pages are the same as those of its first copy.
-                group["needs_review"] = groups[copy["of"]]["needs_review"]
+                first = groups[copy["of"]]
+                group["needs_review"] = first["needs_review"]
+                group["review_reasons"] = list(first["review_reasons"])
         for index, group in enumerate(groups):
             clefs = prints[_label(group)] if group["kind"] == "part" else []
             if len(clefs) > 1 and not (all(clefs) and len(set(clefs)) == len(clefs)):
                 group["needs_review"] = True
+                group["review_reasons"].append("same_label_different_prints")
+            if group["inferred_pages"]:
+                group["review_reasons"].append("inferred_continuation")
             group["copy"] = copies.get(index)
 
         return {
@@ -608,14 +622,14 @@ def _sanitize_filename(name: str, max_length: int = 120) -> str:
     return cleaned[:max_length]
 
 
-def _unique_filename(directory: str, candidate: str) -> str:
-    if not os.path.exists(os.path.join(directory, candidate)):
+def _unique_filename(directory: str, candidate: str, reserved: set[str]) -> str:
+    if candidate not in reserved and not os.path.exists(os.path.join(directory, candidate)):
         return candidate
     stem, ext = os.path.splitext(candidate)
     n = 2
     while True:
         attempt = f"{stem} ({n}){ext}"
-        if not os.path.exists(os.path.join(directory, attempt)):
+        if attempt not in reserved and not os.path.exists(os.path.join(directory, attempt)):
             return attempt
         n += 1
 
@@ -625,6 +639,9 @@ def split_pdf_by_groups(
     groups: list[dict],
     output_dir: str,
     base_filename: str,
+    *,
+    source_revision: str | None = None,
+    reserved_filenames: set[str] | None = None,
 ) -> list[str]:
     """
     Write one PDF per group into output_dir. Groups may select arbitrary
@@ -635,6 +652,8 @@ def split_pdf_by_groups(
     """
     stem, _ = os.path.splitext(base_filename)
     created: list[str] = []
+    source_revision = source_revision or file_digest(pdf_path)
+    reserved = reserved_filenames or set()
     src = fitz.open(pdf_path)
     try:
         voice_metadata = read_score_metadata(src)
@@ -646,18 +665,19 @@ def split_pdf_by_groups(
             out = fitz.open()
             try:
                 for p in pages:
-                    if 0 <= p < src.page_count:
-                        out.insert_pdf(src, from_page=p, to_page=p)
+                    if not 0 <= p < src.page_count:
+                        raise ValueError(f"Page index out of range: {p}")
+                    out.insert_pdf(src, from_page=p, to_page=p)
 
                 if voice_metadata:
                     write_score_metadata(out, voice_metadata)
 
                 safe_name = _sanitize_filename(g.get("name") or "Voice")
-                target = _unique_filename(output_dir, f"{stem}_{safe_name}.pdf")
+                target = _unique_filename(output_dir, f"{stem}_{safe_name}.pdf", reserved)
                 out.save(os.path.join(output_dir, target))
                 save_confirmed_assignment(
                     output_dir, target, g.get("assignment"),
-                    source=os.path.basename(pdf_path), pages=list(pages),
+                    source=os.path.basename(pdf_path), pages=list(pages), source_revision=source_revision,
                 )
                 created.append(target)
             finally:

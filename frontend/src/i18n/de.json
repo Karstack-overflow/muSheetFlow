@@ -100,6 +100,26 @@
     "sourceFile": "Quelldatei"
   },
   "voiceSplit": {
+    "saveDraft": "Entwurf speichern",
+    "draftSaved": "Prüfentwurf gespeichert.",
+    "draftResumed": "Prüfentwurf fortgesetzt.",
+    "draftError": "Der Prüfentwurf konnte nicht gespeichert werden. Öffne die Prüfung neu, wenn sich das PDF geändert hat.",
+    "showAllToMove": "Zum Verschieben von Seiten oder Entfernen einer Gruppe zuerst alle Gruppen anzeigen.",
+    "closeUnsaved": "Ohne Speichern schliessen",
+    "onlyOpen": "Nur offene Fälle ({{count}})",
+    "noOpen": "Keine offenen Fälle.",
+    "markReviewed": "Als geprüft markieren",
+    "reopenReview": "Erneut prüfen",
+    "cancel": "Schliessen",
+    "reasons": {
+      "unknown_part": "Keine eindeutige Stimmbezeichnung erkannt.",
+      "uncertain_label": "Die OCR hat die Stimmbezeichnung nicht eindeutig erkannt.",
+      "conflicting_footer": "Die Angabe in der Fusszeile widerspricht der Stimmgruppe.",
+      "repeated_label": "Die Stimmbezeichnung folgt direkt auf eine Gruppe mit demselben Namen.",
+      "starts_after_page_one": "Die Gruppe beginnt nach Seite 1.",
+      "same_label_different_prints": "Mehrere unterschiedliche Drucke tragen dieselbe Stimmbezeichnung.",
+      "inferred_continuation": "Mindestens eine Seite wurde ohne eigene Stimmbezeichnung zugeordnet."
+    },
     "needsReview": "Seitenzuordnung prüfen",
     "copy": "Exemplar {{number}} von {{count}} (gleicher Druck)",
     "copies": "{{count}} Exemplare (gleicher Druck)",
@@ -121,7 +141,6 @@
     "moveRight": "In nächste Gruppe",
     "removeGroup": "Gruppe entfernen",
     "addGroup": "Neue Gruppe",
-    "cancel": "Abbrechen",
     "split": "Splitten",
     "splitting": "Splitte…",
     "success": "{{count}} Stimm-PDFs erstellt.",
@@ -136,13 +155,36 @@
     },
     "unconfirmed": "Ohne Instrument keine bestätigte Zuordnung – der Exportjob schlägt sie per OCR vor."
   },
+  "review": {
+    "include": "Ins ZIP aufnehmen",
+    "excluded": "Ausgeschlossen",
+    "remember": "Schreibweise merken",
+    "termHelp": "Nur den Instrumentennamen eintragen. Die Regel gilt für künftige Analysen aller Projekte und kann in der Instrumentenzuordnung geändert werden.",
+    "term": "Neue Schreibweise",
+    "addTerm": "Für {{instrument}} speichern",
+    "termSaved": "Schreibweise gespeichert.",
+    "termError": "Bitte den Begriff ohne Nummer oder Stimmung prüfen. Bereits belegte Begriffe bleiben unverändert.",
+    "summary": "{{pages}} Seiten · {{parts}} Stimmen · {{duplicates}} weitere Kopien",
+    "check": "Prüfen",
+    "checked": "Geprüft",
+    "duplicate": "Identisches PDF wie {{file}}. Auswahl im ZIP prüfen.",
+    "origin": {
+      "confirmed": "Beim Aufteilen bestätigt",
+      "ocr": "OCR-Vorschlag",
+      "metadata": "PDF-Metadaten",
+      "text": "Textschicht",
+      "filename": "Dateiname",
+      "folder": "Ordner",
+      "conflict": "Widersprüchliche Angaben"
+    }
+  },
   "upload": {
     "error": "Die PDF-Datei konnte nicht hochgeladen werden.",
-    "addPdfs": "PDFs zum Projekt hinzufügen",
-    "title": "Neue PDFs hochladen",
-    "description": "Ziehe Dateien hierher oder wähle sie gezielt aus.",
+    "addPdfs": "PDF oder ZIP hinzufügen",
+    "title": "PDFs und ZIP-Archive hochladen",
+    "description": "Ein Werk pro Projekt. Ordner im ZIP helfen bei der Zuordnung. Nur PDFs werden importiert.",
     "dropHere": "Dateien hier loslassen",
-    "dragDrop": "PDFs per Drag-and-Drop hinzufügen",
+    "dragDrop": "PDFs oder ZIP hier ablegen",
     "multipleAllowed": "Mehrere Dateien sind möglich. Bereits ausgewählte Dateien bleiben in der Warteschlange erhalten.",
     "selectFiles": "Dateien auswählen",
     "queue": "Warteschlange",
@@ -153,7 +195,7 @@
     "uploading": "Dateien werden hochgeladen",
     "startUpload": "Upload starten",
     "cancel": "Abbrechen",
-    "success": "Dateien erfolgreich hochgeladen!"
+    "success": "{{count}} PDF(s) importiert."
   },
   "rotation": {
     "description": "Drehe die Noten in aufrechte Position. Für bessere Performance wird hier nur Seite 1 angezeigt.",

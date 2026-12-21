@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { RotateCw, RotateCcw, Loader2 } from "lucide-react";
 import { Field, FieldGroup } from "../ui/field";
@@ -10,46 +10,25 @@ import { API_BASE_URL } from "@/lib/api";
 
 export default function RotationTool({
   project,
-  rotationValue,
-  doSplitValue,
-  onRotatationChange,
+  rotationValue: rotation,
+  doSplitValue: doSplit,
+  onRotationChange,
   onSplitChange,
 }: {
   project: string;
   rotationValue: number;
   doSplitValue: boolean;
-  onRotatationChange: (rotation: number) => void;
+  onRotationChange: (rotation: number) => void;
   onSplitChange: (doSplit: boolean) => void;
 }) {
-  const [rotation, setRotation] = useState<number>(rotationValue);
-  const [doSplit, setDoSplit] = useState<boolean>(doSplitValue);
   const [loading, setLoading] = useState(true);
   const { t } = useTranslation();
 
-  const handleRotateRight = () => {
+  const rotate = (degrees: number) => {
     setLoading(true);
-    setRotation((prev) => (prev - 90 < 0 ? 270 : prev - 90));
+    onRotationChange((rotation + degrees + 360) % 360);
   };
-  const handleRotateLeft = () => {
-    setLoading(true);
-    setRotation((prev) => (prev + 90) % 360);
-  };
-  const handleSplitChange = (val: boolean) => {
-    setLoading(true);
-    setDoSplit(val);
-  };
-
-  const imageUrl = useMemo(() => {
-    return `${API_BASE_URL}/projects/${encodeURIComponent(project)}/overlay?base_rotation=${rotation}&do_split=${doSplit}&single_file=true&t=${Date.now()}`;
-  }, [project, rotation, doSplit]);
-
-  useEffect(() => {
-    onRotatationChange(rotation);
-  }, [rotation]);
-
-  useEffect(() => {
-    onSplitChange(doSplit);
-  }, [doSplit]);
+  const imageUrl = `${API_BASE_URL}/projects/${encodeURIComponent(project)}/overlay?base_rotation=${rotation}&do_split=${doSplit}&single_file=true`;
 
   return (
     <div className="space-y-4">
@@ -64,7 +43,10 @@ export default function RotationTool({
                 id="split"
                 name="split"
                 checked={doSplit}
-                onCheckedChange={handleSplitChange}
+                onCheckedChange={(checked) => {
+                  setLoading(true);
+                  onSplitChange(checked);
+                }}
               />
               <Label htmlFor="split">{t("rotation.splitA3")}</Label>
             </Field>
@@ -72,13 +54,13 @@ export default function RotationTool({
           <div className="flex gap-2 justify-end">
             <Button
               variant="outline"
-              onClick={handleRotateLeft}
+              onClick={() => rotate(90)}
             >
               <RotateCcw /> {t("rotation.left")}
             </Button>
             <Button
               variant="outline"
-              onClick={handleRotateRight}
+              onClick={() => rotate(-90)}
             >
               <RotateCw /> {t("rotation.right")}
             </Button>

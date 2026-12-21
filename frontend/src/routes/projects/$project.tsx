@@ -98,7 +98,7 @@ function RouteComponent() {
             project={project}
             rotationValue={settings.rotation}
             doSplitValue={settings.do_split}
-            onRotatationChange={(rot) => updateSettings({ rotation: rot })}
+            onRotationChange={(rot) => updateSettings({ rotation: rot })}
             onSplitChange={(split) => updateSettings({ do_split: split })}
           />
         </TabsContent>

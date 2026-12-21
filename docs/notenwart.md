@@ -1,0 +1,53 @@
+# Vom Notensatz zum geprüften ZIP
+
+Pro Werk empfiehlt sich ein eigenes Projekt. Der Verarbeitungsauftrag liest alle aktiven PDFs eines Projekts. Bereits vorsortierte Einzelstimmen kannst du direkt hochladen. Ein vollständiger Satz und die gleichen Stimmen als Einzeldateien können sonst doppelt im Export auftauchen.
+
+## Vorsortierte Einzelstimmen aus einem ZIP
+
+1. Unter **PDFs verwalten** auf **PDF oder ZIP hinzufügen** klicken. Pro Projekt ein Werk verwenden. Ein Konzertordner mit mehreren Werken wird nicht automatisch nach Titeln getrennt.
+2. Das ZIP auswählen und **Upload starten**. Jede PDF bleibt unverändert. Bei identischen Dateinamen erhält die weitere Datei einen Zusatz wie `(2)`. Der ursprüngliche Pfad steht später bei der Stimme. Das ZIP selbst bitte separat aufbewahren.
+3. Bereits getrennte Stimmen können direkt über **Exporteinstellungen** verarbeitet werden. Enthält das ZIP auch einen Gesamtsatz, diesen vor der Verarbeitung wie unten beschrieben aufteilen.
+4. Im Auftrag **Nur offene Fälle** wählen. Die Karten zeigen die Herkunft der Vorschläge. Bei widersprüchlichen Angaben die Felder anhand der Vorschau ausfüllen und **Als geprüft markieren** wählen. Beim Aufteilen bestätigte Stimmen erscheinen nur dann wieder als offen, wenn du sie bearbeitest oder erneut zur Prüfung öffnest.
+5. Bei identischen PDF-Dateien die benötigten Exemplare über **Ins ZIP aufnehmen** auswählen. Gleiche Dateiinhalte können auch beabsichtigte Mehrfachdrucke sein. Die Auswahl gilt ebenfalls in **ZIP-Export vorbereiten**. Der Filter ändert sie nicht.
+6. Zum Unterbrechen **Zwischenspeichern** wählen. Dadurch bleiben Korrekturen, Prüfstatus und Auswahl in diesem Auftrag erhalten. Vor dem Download die Zielpfade prüfen.
+
+ZIP-Archive dürfen höchstens 2 000 Einträge enthalten. Pro Upload sind insgesamt 512 MiB entpackte PDF-Daten aus ZIPs erlaubt. Unterstützt werden unverschlüsselte PDFs in ZIPs mit Deflate oder ohne Komprimierung. Andere Dateitypen und versteckte Dateien werden übersprungen. Fehlerhafte PDFs oder unsichere Pfade verhindern den gesamten Import.
+
+## Wiederkehrende Schreibweise merken
+
+Nach einer Korrektur ein Instrument aus der vorhandenen Liste wählen. Unter **Schreibweise merken** nur den abweichenden Instrumentennamen eintragen, zum Beispiel `Clarinetto soprano`. Titel, Nummer, Stimmung und Schlüssel weglassen. Die Zuordnung wird erst über die Schaltfläche **Für … speichern** dauerhaft übernommen.
+
+Die Schreibweise gilt für künftige Analysen aller Projekte dieser Installation. Laufende Aufträge und gespeicherte Entwürfe behalten ihre bisherigen Angaben. Die Schreibweise lässt sich in der Instrumentenzuordnung aus der kommaseparierten Begriffsliste entfernen. Bereits belegte Begriffe werden beim Merken nicht umgehängt.
+
+## Vollständigen Satz prüfen und unterbrechen
+
+1. Unter **PDFs verwalten** beim Original **Nach Stimmen trennen** öffnen.
+2. **Nur offene Fälle** einschalten. Den Hinweis und die Seitenbilder jeder Gruppe prüfen. Bei mehreren Drucken mit derselben Bezeichnung besonders auf Stimmung, Notenschlüssel und abweichende Noten achten.
+3. Zum Verschieben einer Seite oder Entfernen einer Gruppe zuerst alle Gruppen anzeigen. Dadurch siehst du auch die Zielgruppe. Nach Änderungen an der Seiteneinteilung die betroffenen Gruppen erneut prüfen.
+4. Instrument, Stimme, Stimmung und Schlüssel korrigieren. **Als geprüft markieren** nimmt einen Fall aus dem Filter. Der Filter beeinflusst die Auswahl für den Export nicht. Auch ausgeschlossene Gruppen in der Gesamtansicht kontrollieren.
+5. Bei einer Pause **Entwurf speichern** wählen oder den Dialog über **Schliessen** verlassen. Vor dem Schliessen des Browser-Tabs die Speicherung abwarten. Es gibt einen gemeinsamen Entwurf pro Original. Gleichzeitige Bearbeitung in mehreren Fenstern vermeiden.
+6. **Splitten** übernimmt die Zuordnungen. Ein leeres Instrument führt beim Verarbeiten zu einem neuen OCR-Vorschlag. Der erfolgreiche Vorgang beendet den Entwurf.
+
+## Eine Korrektur exportieren
+
+Beim erneuten Aufteilen dasselbe Original öffnen. Den vollständigen Satz prüfen und aufteilen, auch wenn nur eine Stimme geändert wurde. Der Vorgang ersetzt alle eindeutig zugeordneten Stimmen dieses Originals. Während eines laufenden Exports warten, bis die Verarbeitung beendet ist.
+
+Danach unter **Exporteinstellungen** einen **neuen** Auftrag starten. Frühere Aufträge behalten ihren damaligen Stand. Unter **ZIP-Export vorbereiten** die Dateiauswahl prüfen, **Zielpfade anzeigen** wählen und erst danach **ZIP erstellen**. Bei einer Korrektur von Klarinette 3 auf Klarinette 2 darf im neuen ZIP nur die korrigierte Stimme dieses Drucks stehen.
+
+- Frühere Fassungen bleiben im Projekt unter `.previous-voice-splits/` erhalten. Sie belegen Speicherplatz und werden beim Löschen des Projekts mit entfernt.
+- Ältere Dateien ohne Herkunftsnachweis und manuell hinzugefügte PDFs bleiben aktiv. Diese bei Bedarf im ZIP-Dialog abwählen.
+- Wurde eine erzeugte Stimme selbst erneut aufgeteilt, blockiert die Anwendung den Austausch des übergeordneten Satzes. Vor einer Bereinigung die abgeleiteten Stimmen und das Projekt sichern.
+- Das ZIP enthält standardmässig einen Ordner pro Register und ein `manifest.json`. Das unveränderte Original lässt sich zusätzlich auswählen.
+
+## Sicherung und Wiederherstellung mit Docker Compose
+
+Vor einem Update alle Aufträge beenden. Im Installationsverzeichnis bei der Standardkonfiguration das **gesamte** Datenverzeichnis einschliesslich der versteckten Ordner sichern. Das Archiv enthält auch Noten und Vorschaubilder. Zugriff beschränken und eine Kopie ausserhalb des Hosts aufbewahren.
+
+```bash
+umask 077
+docker compose -f docker-compose.prod.yml stop
+tar -czf "../musheetflow-$(date +%Y%m%d-%H%M%S).tar.gz" data
+docker compose -f docker-compose.prod.yml start
+```
+
+Zur Wiederherstellung den Dienst stoppen, das vorhandene Verzeichnis `data` unter einem freien Namen zur Seite verschieben und die geprüfte Sicherung im Installationsverzeichnis entpacken. Schreibrechte für den Container prüfen. Danach den Dienst starten und ein Projekt, einen Entwurf und einen ZIP-Export kontrollieren. Die bisherige Kopie bis zur erfolgreichen Kontrolle behalten.

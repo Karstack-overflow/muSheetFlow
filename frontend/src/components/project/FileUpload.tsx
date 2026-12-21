@@ -58,13 +58,13 @@ export default function FileUpload({
 
   const { getInputProps, getRootProps, isDragActive, open } = useDropzone({
     onDrop,
-    accept: { "application/pdf": [".pdf"] },
+    accept: { "application/pdf": [".pdf"], "application/zip": [".zip"] },
     noClick: true,
   });
 
   const uploadMutation = useMutation({
     mutationFn: async (formData: FormData) => {
-      await api.post(`/projects/${encodeURIComponent(project)}/upload`, formData, {
+      return api.post<{ saved_files: string[] }>(`/projects/${encodeURIComponent(project)}/upload`, formData, {
         onUploadProgress: (progressEvent) => {
           const progress = Math.round(
             (progressEvent.loaded * 100) / (progressEvent.total || 1),
@@ -78,11 +78,11 @@ export default function FileUpload({
       toast.error(detail || t("upload.error"));
       setUploadProgress(0);
     },
-    onSuccess: () => {
+    onSuccess: ({ data }) => {
       setFiles([]);
       onUploadComplete();
       setUploadOpen(false);
-      toast.success(t("upload.success"));
+      toast.success(t("upload.success", { count: data.saved_files.length }));
     },
   });
 

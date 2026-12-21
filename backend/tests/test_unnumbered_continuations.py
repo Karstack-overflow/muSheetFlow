@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-import fitz
+import pymupdf as fitz
 
 from core.voice_split import _ocr_upright, analyze_pdf_voices
 
@@ -64,6 +64,7 @@ class UnnumberedContinuationTests(unittest.TestCase):
         groups = result["groups"]
         self.assertEqual([g["pages"] for g in groups], [[0, 1], [2, 3, 4], [5, 6]])
         self.assertEqual([g["inferred_pages"] for g in groups], [[1], [3, 4], [6]])
+        self.assertIn("inferred_continuation", groups[1]["review_reasons"])
         self.assertFalse(any(g["needs_review"] for g in groups))
 
     def test_tolerates_scan_noise_and_performance_directions(self):

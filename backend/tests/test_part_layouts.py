@@ -11,7 +11,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-import fitz
+import pymupdf as fitz
 
 from core.voice_split import analyze_pdf_voices
 
@@ -182,6 +182,8 @@ class PartLayoutTests(unittest.TestCase):
         result = analyze([first("Trombone 1"), first("Oboe 1"), {**first("Trombone 1"), "notes": 1},
                           first("Trumpet I u. I in Bb")])
         self.assertEqual([g["needs_review"] for g in result["groups"]], [True, False, True, True])
+        self.assertIn("same_label_different_prints", result["groups"][0]["review_reasons"])
+        self.assertIn("uncertain_label", result["groups"][3]["review_reasons"])
         self.assertEqual([g["copy"] for g in result["groups"]], [None] * 4)
 
     def test_copies_of_one_print_are_grouped(self):

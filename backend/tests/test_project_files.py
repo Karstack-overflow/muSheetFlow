@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-import fitz
+import pymupdf as fitz
 
 from core.project_files import mark_split_source, pdf_filename, save_uploaded_pdf, split_source_marker
 

@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
 
-import fitz
+import pymupdf as fitz
 
 from core.export_package import PackageOptions, PackageRequest, VoiceAssignment, build_export_plan, write_export_zip
 from core.score_metadata import read_score_metadata, write_score_metadata

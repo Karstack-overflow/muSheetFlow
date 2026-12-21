@@ -10,7 +10,7 @@ import PIL.Image
 PIL.Image.MAX_IMAGE_PIXELS = None
 import cv2
 import numpy as np
-import fitz  # PyMuPDF
+import pymupdf as fitz
 from PIL import Image, ImageDraw
 import io
 import pytesseract

@@ -2,7 +2,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-import fitz
+import pymupdf as fitz
 
 from core.voice_split import split_pdf_by_groups
 
