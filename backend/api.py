@@ -216,6 +216,30 @@ def analyze_voices(  # Sync, so the slow analysis runs in the thread pool, not t
         return Response(status_code=500, content=str(e))
 
 
+@app.get("/projects/{project_name}/files/{filename}/voice-preview/{page_index}")
+def voice_page_preview(
+    project_name: str, filename: str, page_index: int, region: Literal["header", "page"] = "header"
+):
+    path = Path(UPLOAD_DIR) / project_name / filename
+    if not pdf_filename(filename) or not path.is_file():
+        raise HTTPException(404, "PDF not found")
+
+    with fitz.open(path) as document:
+        if not 0 <= page_index < document.page_count:
+            raise HTTPException(404, "Page not found")
+        page = document[page_index]
+        bounds = page.rect
+        if region == "header":
+            bounds.y1 = bounds.y0 + bounds.height * 0.22
+        scale = 1800 / max(bounds.width, bounds.height)
+        image = page.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=bounds, alpha=False, annots=False)
+        return Response(
+            image.tobytes("jpeg", jpg_quality=92),
+            media_type="image/jpeg",
+            headers={"Cache-Control": "no-store"},
+        )
+
+
 @app.post("/projects/{project_name}/files/{filename}/split-voices")
 async def split_voices(
     project_name: str,

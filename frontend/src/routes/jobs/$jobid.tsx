@@ -1,3 +1,4 @@
+import PartAssignmentInput from "@/components/PartAssignmentInput";
 import RememberTerm from "@/components/RememberTerm";
 import ScoreExportDialog from "@/components/jobs/ScoreExportDialog";
 import {
@@ -291,11 +292,9 @@ function JobEditor({ jobid }: { jobid: string }) {
         </div>
 
       </div>
-      {Object.entries({ instrument: instrumentsList, voice: VOICES, key: KEYS }).map(([field, items]) => (
-        <datalist id={`parts-${field}`} key={field}>
-          {items.filter(Boolean).map((value) => <option key={value} value={value} />)}
-        </datalist>
-      ))}
+      <datalist id="parts-key">
+        {KEYS.filter(Boolean).map((value) => <option key={value} value={value} />)}
+      </datalist>
       <ScrollArea className="flex-1 grow min-h-90 w-full">
         <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 3xl:grid-cols-5 gap-4">
           {onlyOpen && !openCount && <p>{t("voiceSplit.noOpen")}</p>}
@@ -337,16 +336,22 @@ function JobEditor({ jobid }: { jobid: string }) {
               </CardHeader>
               <CardContent className="space-y-3">
                 <div className="grid grid-cols-2 gap-2">
-                  {(["instrument", "voice", "key", "clef"] as const).map((field) => (
-                    <label key={field} className="text-xs">
-                      {t(`voiceSplit.fields.${field}`)}
-                      <Input
-                        list={field === "clef" ? undefined : `parts-${field}`}
-                        value={r[field] ?? ""}
-                        onChange={(event) => updatePart(idx, { [field]: event.target.value, reviewed: false })}
-                      />
-                    </label>
-                  ))}
+                  {(["instrument", "voice", "key", "clef"] as const).map((field) => {
+                    const label = t(`voiceSplit.fields.${field}`);
+                    const onChange = (value: string) => updatePart(idx, { [field]: value, reviewed: false });
+                    return (
+                      <div key={field} className="text-xs">
+                        <span>{label}</span>
+                        {field === "instrument" || field === "voice" ? (
+                          <PartAssignmentInput label={label} value={r[field] ?? ""} onChange={onChange}
+                            options={field === "instrument" ? instrumentsList : VOICES} />
+                        ) : (
+                          <Input aria-label={label} list={field === "key" ? "parts-key" : undefined}
+                            value={r[field] ?? ""} onChange={(event) => onChange(event.target.value)} />
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
                 {instrumentsList.includes(r.instrument) && (
                   <RememberTerm language={jobDetails.target_language} instrument={r.instrument}
