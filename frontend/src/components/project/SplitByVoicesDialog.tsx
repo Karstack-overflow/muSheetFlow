@@ -234,11 +234,15 @@ export default function SplitByVoicesDialog({
   };
 
   const removeGroup = (groupIdx: number) => {
+    // The pages go to the visible card before, else after, the removed one. The group
+    // right before it may be a hidden, unselected copy, where they would drop out unseen.
+    const before = visibleNeighbour(groupIdx, -1);
+    const after = visibleNeighbour(groupIdx, 1);
     setGroups((prev) => {
       const next = prev.map((g) => ({ ...g, pages: [...g.pages] }));
       const removed = next.splice(groupIdx, 1)[0];
       if (removed.pages.length > 0) {
-        const fallbackIdx = groupIdx > 0 ? groupIdx - 1 : 0;
+        const fallbackIdx = before >= 0 ? before : Math.max(after - 1, 0);
         if (next.length === 0) {
           next.push({ name: removed.name, assignment: removed.assignment, pages: removed.pages });
         } else {
