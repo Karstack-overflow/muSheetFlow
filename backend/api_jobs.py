@@ -2,7 +2,6 @@ from core.project_files import pdf_filename, project_voice_lock, split_source_ma
 from core.voice_assignments import file_digest, load_confirmed_assignment
 from core.score_import import read_source, suggest_part
 from pydantic import BaseModel
-from typing import List, Optional, Dict
 import os
 import uuid
 import pymupdf as fitz
@@ -23,9 +22,6 @@ class ExportJobRequest(BaseModel):
     auto_tight_crop: bool = False
     jpeg_quality: int = 70
     output_format: str = "A4 Portrait"
-
-class FinalizeJobRequest(BaseModel):
-    assignments: Dict[str, str] # temp_filename -> mapped instrument string
 
 jobs_db = {}
 DATA_DIR = os.getenv("DATA_DIR", "../data")

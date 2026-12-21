@@ -297,7 +297,7 @@ def _page_evidence(doc, target_language, mapping, want_thumbnail):
 
 def _classify(evidence, target_language, mapping, title_words):
     # Title words never name the instrument: "Trompeten-Echo" is no trumpet part.
-    header, footer, words = evidence["header"], evidence["footer"], evidence["words"]
+    header, footer = evidence["header"], evidence["footer"]
     kind, identity, doubtful = _header_identity(header, target_language, mapping, title_words)
     source = "header"
     if kind == "unknown" and not evidence["blank"]:

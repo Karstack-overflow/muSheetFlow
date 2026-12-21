@@ -11,7 +11,7 @@ PIL.Image.MAX_IMAGE_PIXELS = None
 import cv2
 import numpy as np
 import pymupdf as fitz
-from PIL import Image, ImageDraw
+from PIL import Image
 import io
 import pytesseract
 from core.mapping import standardize_name
