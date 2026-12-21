@@ -94,7 +94,7 @@ export default function ScoreExportDialog({
 }: {
   jobId: string;
   results: JobResult[];
-  onComplete: () => void;
+  onComplete: (saved: JobResult[]) => void;
   onInclude: (index: number, include: boolean) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -139,11 +139,15 @@ export default function ScoreExportDialog({
     onError: (cause) => setError(apiError(cause, t("scoreExport.error"))),
   });
   const exportMutation = useMutation({
-    mutationFn: async (plan: { data: Preview; payload: Payload }) =>
-      api.post(`${jobUrl}/finalize`, { ...plan.payload, preview_id: plan.data.preview_id }),
+    mutationFn: async (plan: { data: Preview; payload: Payload }) => {
+      // Keep the corrections, review marks and selection behind this ZIP in the job,
+      // so the review shows them again after a reload or for a later ZIP.
+      await api.post(`${jobUrl}/results`, results);
+      return api.post(`${jobUrl}/finalize`, { ...plan.payload, preview_id: plan.data.preview_id });
+    },
     onSuccess: () => {
       setOpen(false);
-      onComplete();
+      onComplete(results);
     },
     onError: (cause) => {
       setPreview(null);

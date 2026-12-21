@@ -144,6 +144,12 @@ export default function SplitByVoicesDialog({
     });
 
   const hasChanges = !!sourceRevision && (groups !== saved?.groups || separateSets !== saved?.separateSets);
+  useEffect(() => {
+    if (!open || !hasChanges) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [open, hasChanges]);
   const closeReview = () => {
     if (saveDraft.isPending || splitMutation.isPending) return;
     if (hasChanges) saveReview(true);
