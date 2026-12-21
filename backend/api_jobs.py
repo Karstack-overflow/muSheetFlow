@@ -1,5 +1,5 @@
 from core.project_files import pdf_filename, project_voice_lock, split_source_marker
-from core.voice_assignments import file_digest, load_confirmed_assignment
+from core.voice_assignments import file_digest, load_voice_record, normalize_assignment
 from core.score_import import read_source, suggest_part
 from pydantic import BaseModel
 import os
@@ -85,10 +85,11 @@ def _process_single_file(filename, project_path, job_dir, req):
 
     source_path = os.path.join(project_path, filename)
 
+    record = load_voice_record(project_path, filename) or {}
     out_bytes, first_page_cropped = process_pdf_document_pct(
         source_path,
         base_rotation=req.rotation,
-        do_split=req.do_split,
+        do_split=req.do_split and not record.get("source_regions"),  # Already cut before voice review.
         crop_x=req.crop["x"],
         crop_y=req.crop["y"],
         crop_w=req.crop["width"],
@@ -109,7 +110,7 @@ def _process_single_file(filename, project_path, job_dir, req):
 
     raw_text = ""
     mapped_info = {"instrument": "Unknown", "voice": "", "key": ""}
-    confirmed = load_confirmed_assignment(project_path, filename)
+    confirmed = normalize_assignment(record.get("assignment"))
 
     source = read_source(project_path, filename) if confirmed is None else None
     if source:

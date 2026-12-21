@@ -17,6 +17,7 @@ from PIL import Image
 from core.clefs import CLEF_NAMES, detect_clef
 from core.mapping import load_mapping
 from core.part_labels import SCORE_NAMES, edit_distance, find_labels, fold, read_label, vocabulary
+from core.pdf_preparation import Preparation
 from core.processor import pdf_page_to_image
 from core.score_metadata import read_score_metadata, write_score_metadata
 from core.voice_assignments import file_digest, save_confirmed_assignment
@@ -485,6 +486,7 @@ def analyze_pdf_voices(
     target_language: str = "Deutsch",
     include_thumbnails: bool = True,
     report: AnalysisProgress = _ignore_progress,
+    preparation: Preparation | None = None,
 ) -> dict:
     """Group the pages of a set into parts and flag ambiguous pages.
 
@@ -497,6 +499,8 @@ def analyze_pdf_voices(
     groups = []
     mapping = load_mapping()
     with fitz.open(pdf_path) as doc:
+        if preparation:
+            preparation.apply(doc)
         pages = _page_evidence(doc, target_language, mapping, include_thumbnails, report)
         report("group", 0, len(pages))
         title_words = _title_words(pages, (read_score_metadata(doc) or {}).get("title"), mapping)
@@ -671,6 +675,7 @@ def split_pdf_by_groups(
     *,
     source_revision: str | None = None,
     reserved_filenames: set[str] | None = None,
+    preparation: Preparation | None = None,
 ) -> list[str]:
     """
     Write one PDF per group into output_dir. Groups may select arbitrary
@@ -685,6 +690,7 @@ def split_pdf_by_groups(
     reserved = reserved_filenames or set()
     src = fitz.open(pdf_path)
     try:
+        layout = preparation.apply(src) if preparation else None
         voice_metadata = read_score_metadata(src)
         for g in groups:
             pages = g.get("pages") or []
@@ -707,6 +713,7 @@ def split_pdf_by_groups(
                 save_confirmed_assignment(
                     output_dir, target, g.get("assignment"),
                     source=os.path.basename(pdf_path), pages=list(pages), source_revision=source_revision,
+                    source_regions=[layout[p] for p in pages] if layout else None,
                 )
                 created.append(target)
             finally:

@@ -4,8 +4,10 @@ import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
 
+from core.pdf_preparation import Preparation, ReviewSource, StaleReview
+from core.voice_drafts import voice_draft_path
 from core.project_files import mark_split_source, pdf_filename, project_voice_lock, split_source_marker
-from core.voice_assignments import file_digest, load_voice_record, voice_assignment_path
+from core.voice_assignments import load_voice_record, voice_assignment_path
 from core.voice_split import split_pdf_by_groups
 
 
@@ -31,11 +33,17 @@ def replace_voice_split(project_path, source, groups, *, source_revision=None):
     project = Path(project_path)
     with project_voice_lock(project, replacing=True), TemporaryDirectory(dir=project) as directory:
         staging = Path(directory)
-        revision = source_revision or file_digest(project / source)
+        review = ReviewSource.load(project / source)
+        prepared = review.plan != Preparation()
+        if (prepared or source_revision is not None) and source_revision != review.revision:
+            raise StaleReview()
+        # Archive the previous split of this original even after changing the cut.
+        revision = review.digest
         previous = list(_previous_voices(project, source, revision))
         reserved = {path.name for path in project.iterdir()} - set(previous)
         created = split_pdf_by_groups(
             str(project / source), groups, directory, source, source_revision=revision, reserved_filenames=reserved,
+            preparation=review.plan if prepared else None,
         )
         if not created:
             return created
@@ -69,4 +77,5 @@ def replace_voice_split(project_path, source, groups, *, source_revision=None):
             if archive:
                 shutil.rmtree(archive, ignore_errors=True)
             raise
+        voice_draft_path(project / source).unlink(missing_ok=True)
         return created
