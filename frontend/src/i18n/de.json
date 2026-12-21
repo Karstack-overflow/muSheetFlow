@@ -168,7 +168,7 @@
       "instrument": "Instrument",
       "voice": "Stimme",
       "key": "Stimmung",
-      "clef": "Schlüssel"
+      "clef": "Notenschlüssel"
     },
     "unconfirmed": "Ohne Instrument keine bestätigte Zuordnung – der Exportjob schlägt sie per OCR vor."
   },

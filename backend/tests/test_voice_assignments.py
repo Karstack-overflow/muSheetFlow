@@ -124,6 +124,17 @@ class ConfirmedAssignmentFlowTests(unittest.TestCase):
         with ZipFile(self.exports / response.json()["file"]) as archive:
             return [v["path"] for v in preview["manifest"]["voices"]], archive.namelist(), json.loads(archive.read("manifest.json"))
 
+    def test_single_pdf_download_uses_canonical_key(self):
+        self.upload("set.pdf", ["Clarinet 1"])
+        job_id, results = self.run_job()
+        for key, suffix in [("B", "%20Bb"), ("B♭", "%20Bb"), ("", ""), ("A", "%20A")]:
+            with self.subTest(key=key):
+                response = self.client.get(f"/jobs/{job_id}/download_single", params={
+                    "temp_file": results["set.pdf"]["temp_file"], "instrument": "Clarinet 1", "key": key,
+                })
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(response.headers["content-disposition"].endswith(f"Clarinet%201{suffix}.pdf"))
+
     def test_voice_analysis_progress_is_available_while_running_and_cleared_afterwards(self):
         self.upload("set.pdf", ["Horn 1", "Horn 2"])
         path = "/projects/Serenade/files/set.pdf"
