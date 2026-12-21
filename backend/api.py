@@ -12,7 +12,7 @@ from uuid import UUID
 
 import pymupdf as fitz
 import uvicorn
-from fastapi import BackgroundTasks, Body, Depends, FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import BackgroundTasks, Body, Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
@@ -309,8 +309,9 @@ def analyze_voices(  # Sync, so the slow analysis runs in the thread pool, not t
 @app.get("/projects/{project_name}/files/{filename}/voice-preview/{page_index}")
 def voice_page_preview(
     project_name: str, filename: str, page_index: int, region: Literal["header", "page", "original"] = "header",
-    revision: str | None = None,
+    revision: str | None = None, turn: int = Query(0, ge=-1, le=1),
 ):
+    """Render a page; turn sets a sideways scan upright by quarter turns counterclockwise."""
     path = _project_pdf(project_name, filename)
     with fitz.open(path) as document:
         source = ReviewSource.load(path)
@@ -323,6 +324,8 @@ def voice_page_preview(
         index, box = layout[page_index]
         page = document[index]
         crop_page(page, box)
+        if turn:
+            page.set_rotation((page.rotation - 90 * turn) % 360)
         bounds = page.rect
         if region == "header":
             bounds.y1 = bounds.y0 + bounds.height * 0.22

@@ -32,8 +32,13 @@ def _format_group_name(instrument: str, voice: str, key: str) -> str:
     return " ".join(parts)
 
 
-def _make_thumbnail_b64(image_pil, max_width: int = 480, quality: int = 75) -> str:
-    img = image_pil
+# Large enough for a turned page to keep the full preview width.
+_THUMBNAIL_SIZE = 800
+
+
+def _make_thumbnail_b64(image_pil, turn: int = 0, max_width: int = 480, quality: int = 75) -> str:
+    """Encode a small preview, turned upright by quarter turns counterclockwise."""
+    img = image_pil.rotate(90 * turn, expand=True) if turn else image_pil
     if img.mode != "RGB":
         img = img.convert("RGB")
     w, h = img.size
@@ -271,7 +276,7 @@ def _page_evidence(doc, target_language, mapping, want_thumbnail, report):
             if not _readable(header + footer):
                 header = footer = ""
             evidence = {"header": header, "footer": footer, "blank": False,
-                        "size": (page.rect.width, page.rect.height), "thumbnail": None}
+                        "size": (page.rect.width, page.rect.height), "thumbnail": None, "turn": 0}
             kind = _header_identity(header, target_language, mapping)[0]
             image = None
             if kind == "unknown" and (not header.strip() or page.get_images()):
@@ -280,7 +285,8 @@ def _page_evidence(doc, target_language, mapping, want_thumbnail, report):
             if want_thumbnail:
                 if image is None:
                     image = pdf_page_to_image(page, dpi=100)
-                evidence["thumbnail"] = _make_thumbnail_b64(image)
+                image.thumbnail((_THUMBNAIL_SIZE, _THUMBNAIL_SIZE))
+                evidence["thumbnail"] = image  # Encoded once the orientation is known.
             pages.append(evidence)
             report("render", len(pages), len(doc))
         header_pages = {future: number for number, future in headers.items()}
@@ -311,6 +317,8 @@ def _page_evidence(doc, target_language, mapping, want_thumbnail, report):
                 pages[number]["footer"] = future.result()[1] + "\n" + pages[number]["footer"]
                 report("footers", done, len(footer_pages))
     for evidence in pages:
+        if evidence["thumbnail"]:
+            evidence["thumbnail"] = _make_thumbnail_b64(evidence["thumbnail"], evidence["turn"])
         evidence["words"] = {fold(word) for word in _HEADER_WORD.findall(evidence["header"])}
         evidence["confident_words"] = {
             fold(word) for word in _HEADER_WORD.findall(evidence.get("confident_header", evidence["header"]))
@@ -575,6 +583,7 @@ def analyze_pdf_voices(
                     "pages": [],
                     "raw_ocr": [],
                     "thumbnails": [],
+                    "turns": [],
                     "inferred_pages": [],
                     "review_reasons": [],
                     "needs_review": False,
@@ -594,6 +603,7 @@ def analyze_pdf_voices(
 
             group["pages"].append(index)
             group["raw_ocr"].append(page["raw_text"])
+            group["turns"].append(page["turn"])
             if page["thumbnail"]:
                 group["thumbnails"].append(page["thumbnail"])
             previous_number = number
@@ -606,7 +616,7 @@ def analyze_pdf_voices(
         for done, group in enumerate(groups, 1):
             if group["kind"] == "part" and group["instrument"] not in UNPITCHED:
                 first = group["pages"][0]
-                clef = detect_clef(doc[first], pages[first].get("turn", 0))
+                clef = detect_clef(doc[first], pages[first]["turn"])
                 group["clef"] = clef_names[clef] if clef else ""
             report("clefs", done, len(groups))
         copies, candidates = _copies(doc, groups, report)

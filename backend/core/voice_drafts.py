@@ -8,6 +8,7 @@ class DraftPage(BaseModel):
     page: NonNegativeInt
     thumbnail: str | None = Field(default=None, pattern=r"^data:image/jpeg;base64,[A-Za-z0-9+/]+=*$")
     inferred: bool = False
+    turn: int = Field(default=0, ge=-1, le=1)
 
 
 class DraftCopy(BaseModel):

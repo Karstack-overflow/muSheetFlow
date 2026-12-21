@@ -7,12 +7,18 @@ nothing at all. Sets are digital, have an unusable text layer or are phone scans
 import random
 import shutil
 import unittest
+from base64 import b64decode
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+import numpy as np
 import pymupdf as fitz
+from fastapi.testclient import TestClient
+from PIL import Image
 
+import api
 from core.voice_split import analyze_pdf_voices
 
 A4 = fitz.paper_rect("a4")
@@ -255,6 +261,26 @@ class ScannedSetTests(unittest.TestCase):
             ([1], "Trombone", "2", "", False),
             ([2], "Oboe", "", "", False),
         ])
+
+    def test_previews_of_sideways_cards_are_upright(self):
+        card = {"size": (420, 595), "layer": "scan", **first("Flute 1", "Festival March")}
+        with TemporaryDirectory() as directory, patch.object(api, "UPLOAD_DIR", directory):
+            path = Path(directory) / "March" / "set.pdf"
+            path.parent.mkdir()
+            make_set(path, [card, {**card, "turn": 90}, {**card, "turn": 270}])
+            client = TestClient(api.app)
+            url = "/projects/March/files/set.pdf"
+            analysis = client.post(url + "/analyze-voices").json()
+            turns = [turn for group in analysis["groups"] for turn in group["turns"]]
+            thumbnails = [b64decode(image.split(",")[1]) for group in analysis["groups"] for image in group["thumbnails"]]
+            pages = [client.get(f"{url}/voice-preview/{page}?region=page&turn={turn}").content
+                     for page, turn in enumerate(turns)]
+        self.assertEqual(turns[0], 0)
+        self.assertEqual(sorted(turns), [-1, 0, 1])
+        for images in (thumbnails, pages):
+            upright, *turned = [np.asarray(Image.open(BytesIO(data)).convert("L").resize((210, 297))) for data in images]
+            for image in turned:
+                self.assertGreater(np.corrcoef(upright.ravel(), image.ravel())[0, 1], 0.9)
 
     def test_scans_of_one_print_are_copies(self):
         part = {"layer": "scan", **first("Trombone 1", "Festival March")}
