@@ -20,7 +20,8 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Checkbox } from "../ui/checkbox";
 import { Label } from "../ui/label";
-import { analyzeVoicesMutationOptions, mappingsQueryOptions, splitVoicesMutationOptions } from "@/lib/queries";
+import { Progress, ProgressLabel } from "../ui/progress";
+import { analyzeVoicesMutationOptions, mappingsQueryOptions, splitVoicesMutationOptions, voiceAnalysisProgressOptions } from "@/lib/queries";
 import { queryClient } from "@/main";
 import { api } from "@/lib/api";
 import { removeVoiceGroup } from "@/lib/voiceReview";
@@ -129,6 +130,10 @@ export default function SplitByVoicesDialog({
   };
 
   const analyzeMutation = useMutation(analyzeVoicesMutationOptions());
+  const { data: progress } = useQuery({
+    ...voiceAnalysisProgressOptions(project, filename, analyzeMutation.variables?.progressId ?? ""),
+    enabled: open && analyzeMutation.isPending && !!analyzeMutation.variables?.progressId,
+  });
   const splitMutation = useMutation(splitVoicesMutationOptions());
   const saveDraft = useMutation({
     mutationFn: ({ draft }: { draft: VoiceReviewDraft; close: boolean; sets: Set<number> }) =>
@@ -169,8 +174,11 @@ export default function SplitByVoicesDialog({
   useEffect(() => {
     if (!open) return;
     let current = true;
+    // getRandomValues also works on HTTP when the app is opened on the local network.
+    const progressId = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+      (byte) => byte.toString(16).padStart(2, "0")).join("");
     analyzeMutation.mutate(
-      { projectName: project, filename, targetLanguage },
+      { projectName: project, filename, targetLanguage, progressId },
       {
         onSuccess: (data) => {
           if (!current) return;
@@ -329,9 +337,18 @@ export default function SplitByVoicesDialog({
         )}
         <div className="flex-1 overflow-y-auto -mx-4 px-4 py-2">
           {isAnalyzing ? (
-            <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" />
-              {t("voiceSplit.analyzing")}
+            <div className="mx-auto max-w-md px-4 py-12 text-sm">
+              <Progress value={progress?.total ? progress.done * 100 / progress.total : null}>
+                <ProgressLabel className="flex items-center gap-2">
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  {progress ? t(`voiceSplit.progress.${progress.phase}`) : t("voiceSplit.analyzing")}
+                </ProgressLabel>
+                {!!progress?.total && (
+                  <span className="ml-auto tabular-nums text-muted-foreground">
+                    {t("voiceSplit.progress.count", { done: progress.done, total: progress.total })}
+                  </span>
+                )}
+              </Progress>
             </div>
           ) : groups.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">

@@ -1,4 +1,4 @@
-import type { VoiceReviewDraft } from "@/lib/types";
+import type { VoiceAnalysisProgress, VoiceReviewDraft } from "@/lib/types";
 import { api, serverMessage } from "@/lib/api";
 import { FileInfo, Job, JobResult, Mapping, Project, ProjectSettings, VoiceAnalysis, VoiceAssignment, VoiceGroup } from "@/lib/types";
 import { queryClient } from "@/main";
@@ -160,11 +160,31 @@ export const projectFilesDeleteMutationOptions = () => {
   });
 }
 
+function voiceFilePath(project: string, filename: string) {
+  return `/projects/${encodeURIComponent(project)}/files/${encodeURIComponent(filename)}`;
+}
+
+export const voiceAnalysisProgressOptions = (project: string, filename: string, progressId: string) =>
+  queryOptions({
+    queryKey: ["voice-analysis-progress", project, filename, progressId],
+    queryFn: async ({ signal }) => {
+      const res = await api.get<VoiceAnalysisProgress | null>(
+        `${voiceFilePath(project, filename)}/voice-analysis-progress/${progressId}`, { signal },
+      );
+      return res.data;
+    },
+    refetchInterval: 750,
+    retry: false,
+    gcTime: 0,
+  });
+
 export const analyzeVoicesMutationOptions = () => {
   return mutationOptions({
-    mutationFn: async ({ projectName, filename, targetLanguage }: { projectName: string; filename: string; targetLanguage: string }) => {
+    mutationFn: async ({ projectName, filename, targetLanguage, progressId }: {
+      projectName: string; filename: string; targetLanguage: string; progressId: string;
+    }) => {
       const res = await api.post<VoiceAnalysis | { draft: VoiceReviewDraft }>(
-        `/projects/${encodeURIComponent(projectName)}/files/${encodeURIComponent(filename)}/analyze-voices?target_language=${encodeURIComponent(targetLanguage)}&resume_draft=true`,
+        `${voiceFilePath(projectName, filename)}/analyze-voices?target_language=${encodeURIComponent(targetLanguage)}&resume_draft=true&progress_id=${progressId}`,
       );
       return res.data;
     },

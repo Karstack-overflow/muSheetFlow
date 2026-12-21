@@ -4,7 +4,8 @@ import os
 import re
 import unicodedata
 from collections import Counter, defaultdict
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from hashlib import sha256
 
 import cv2
@@ -249,10 +250,18 @@ def _render_scan(page):
     return margins, blank, Image.fromarray(image)
 
 
-def _page_evidence(doc, target_language, mapping, want_thumbnail):
+AnalysisProgress = Callable[[str, int, int], None]
+
+
+def _ignore_progress(phase: str, done: int, total: int) -> None:
+    pass
+
+
+def _page_evidence(doc, target_language, mapping, want_thumbnail, report):
     """Read header and footer of every page; scanned margins are OCRed in parallel."""
     pages = []
     margins = {}
+    report("render", 0, len(doc))
     with ThreadPoolExecutor(max_workers=_OCR_WORKERS) as pool:
         headers = {}
         for page in doc:
@@ -272,7 +281,16 @@ def _page_evidence(doc, target_language, mapping, want_thumbnail):
                     image = pdf_page_to_image(page, dpi=100)
                 evidence["thumbnail"] = _make_thumbnail_b64(image)
             pages.append(evidence)
-        readings = {number: future.result() for number, future in headers.items()}
+            report("render", len(pages), len(doc))
+        header_pages = {future: number for number, future in headers.items()}
+        readings = {}
+        if header_pages:
+            report("headers", 0, len(header_pages))
+            for done, future in enumerate(as_completed(header_pages), 1):
+                readings[header_pages[future]] = future.result()
+                report("headers", done, len(header_pages))
+        # Keep page order for orientation voting, even when OCR finishes out of order.
+        readings = {number: readings[number] for number in headers}
         footers = {}
         for number, turn in _choose_orientations(readings).items():
             header, _, confident = readings[number][turn]
@@ -283,10 +301,14 @@ def _page_evidence(doc, target_language, mapping, want_thumbnail):
             # Read the footer only when the heading has no label: usually one OCR run per page.
             if footer_image is not None and _header_identity(header, target_language, mapping)[0] == "unknown":
                 footers[number] = pool.submit(_ocr_margin, footer_image)
-        for number, future in footers.items():
-            # A footer label needs confidently read text: the footer of a page without
-            # one holds only the last system, whose notes OCR may read as a name.
-            pages[number]["footer"] = future.result()[1] + "\n" + pages[number]["footer"]
+        footer_pages = {future: number for number, future in footers.items()}
+        if footer_pages:
+            report("footers", 0, len(footer_pages))
+            for done, future in enumerate(as_completed(footer_pages), 1):
+                number = footer_pages[future]
+                # Ignore weak OCR hits from the notes on unlabeled pages.
+                pages[number]["footer"] = future.result()[1] + "\n" + pages[number]["footer"]
+                report("footers", done, len(footer_pages))
     for evidence in pages:
         evidence["words"] = {fold(word) for word in _HEADER_WORD.findall(evidence["header"])}
         evidence["confident_words"] = {
@@ -412,7 +434,7 @@ def _same_print(ink, other):
     return min(covered(ink, other), covered(other, ink)) >= _SAME_PRINT
 
 
-def _copies(doc, groups):
+def _copies(doc, groups, report=_ignore_progress):
     """Find parts that occur as several copies of one print.
 
     Returns ({group index: {"of": first copy, "number": n, "count": copies}}, candidates):
@@ -435,6 +457,7 @@ def _copies(doc, groups):
     prints = []  # [first index, [member indices]]
     candidates = []
     for index, group in enumerate(groups):
+        report("copies", index, len(groups))
         if group["kind"] != "part" or labels[_label(group)] < 2:
             continue
         for first, members in prints:
@@ -453,6 +476,7 @@ def _copies(doc, groups):
         for first, members in prints if len(members) > 1
         for number, member in enumerate(members, 1)
     }
+    report("copies", len(groups), len(groups))
     return copies, candidates
 
 
@@ -460,6 +484,7 @@ def analyze_pdf_voices(
     pdf_path: str,
     target_language: str = "Deutsch",
     include_thumbnails: bool = True,
+    report: AnalysisProgress = _ignore_progress,
 ) -> dict:
     """Group the pages of a set into parts and flag ambiguous pages.
 
@@ -472,7 +497,8 @@ def analyze_pdf_voices(
     groups = []
     mapping = load_mapping()
     with fitz.open(pdf_path) as doc:
-        pages = _page_evidence(doc, target_language, mapping, include_thumbnails)
+        pages = _page_evidence(doc, target_language, mapping, include_thumbnails, report)
+        report("group", 0, len(pages))
         title_words = _title_words(pages, (read_score_metadata(doc) or {}).get("title"), mapping)
         for page in pages:
             _classify(page, target_language, mapping, title_words)
@@ -569,14 +595,17 @@ def analyze_pdf_voices(
             previous_number = number
             previous_total = total or (previous_total if continuation else None)
             previous_size = page["size"]
+            report("group", index + 1, len(pages))
 
         clef_names = CLEF_NAMES.get(target_language, CLEF_NAMES["English"])
-        for group in groups:
+        report("clefs", 0, len(groups))
+        for done, group in enumerate(groups, 1):
             if group["kind"] == "part":
                 first = group["pages"][0]
                 clef = detect_clef(doc[first], pages[first].get("turn", 0))
                 group["clef"] = clef_names[clef] if clef else ""
-        copies, candidates = _copies(doc, groups)
+            report("clefs", done, len(groups))
+        copies, candidates = _copies(doc, groups, report)
         for index, copy in copies.items():
             # Copies of one print share its clef, even where a scan hides it.
             groups[index]["clef"] = groups[copy["of"]]["clef"] or groups[index]["clef"]

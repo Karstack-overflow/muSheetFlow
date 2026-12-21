@@ -1,10 +1,13 @@
 """Confirmed split-dialog assignments must reach the job, the preview and the ZIP."""
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Event
 import unittest
 from unittest.mock import patch
+from uuid import uuid4
 from zipfile import ZipFile
 
 import pymupdf as fitz
@@ -120,6 +123,35 @@ class ConfirmedAssignmentFlowTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         with ZipFile(self.exports / response.json()["file"]) as archive:
             return [v["path"] for v in preview["manifest"]["voices"]], archive.namelist(), json.loads(archive.read("manifest.json"))
+
+    def test_voice_analysis_progress_is_available_while_running_and_cleared_afterwards(self):
+        self.upload("set.pdf", ["Horn 1", "Horn 2"])
+        path = "/projects/Serenade/files/set.pdf"
+        progress_id = uuid4()
+        progress_url = f"{path}/voice-analysis-progress/{progress_id}"
+        reported = Event()
+        finish = Event()
+        self.assertIsNone(self.client.get(progress_url).json())
+
+        def pause_analysis(_path, target_language, report):
+            report("headers", 1, 2)
+            reported.set()
+            if not finish.wait(5):
+                raise RuntimeError("Analysis check did not finish")
+            return {"groups": [], "page_count": 2}
+
+        with patch("core.voice_split.analyze_pdf_voices", side_effect=pause_analysis):
+            with ThreadPoolExecutor(max_workers=1) as executor:
+                request = executor.submit(self.client.post, f"{path}/analyze-voices?progress_id={progress_id}")
+                try:
+                    self.assertTrue(reported.wait(5))
+                    status = TestClient(api.app).get(progress_url).json()
+                    self.assertEqual(status, {"phase": "headers", "done": 1, "total": 2})
+                    self.assertIsNone(self.client.get(f"{path}/voice-analysis-progress/{uuid4()}").json())
+                finally:
+                    finish.set()
+                self.assertEqual(request.result(timeout=5).status_code, 200)
+        self.assertIsNone(self.client.get(progress_url).json())
 
     def test_voice_preview_renders_requested_page_and_header_without_changing_source(self):
         from io import BytesIO

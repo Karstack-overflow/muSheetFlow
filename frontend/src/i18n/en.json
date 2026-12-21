@@ -134,6 +134,16 @@
     "kinds": {"score": "Conductor score", "cover": "Cover", "instrument_list": "Instrument list", "advertisement": "Advertisement", "unknown": "Unidentified page"},
     "title": "Split by voices — {{filename}}",
     "description": "The PDF is analyzed page by page. Pages are grouped into voices by work title, part label in header or footer, and page numbers. You can move pages between groups, rename groups, or add new groups.",
+    "progress": {
+      "open": "Check PDF and draft",
+      "render": "Prepare pages and thumbnails",
+      "headers": "Read headers (OCR)",
+      "footers": "Read footers (OCR)",
+      "group": "Group pages into parts",
+      "clefs": "Check clefs",
+      "copies": "Compare duplicates",
+      "count": "{{done}} of {{total}}"
+    },
     "analyzing": "Analyzing pages…",
     "noGroups": "No voices detected.",
     "selectValue": "Select {{field}}",

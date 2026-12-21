@@ -72,6 +72,12 @@ export type VoiceGroup = {
   thumbnails: string[]
 }
 
+export type VoiceAnalysisProgress = {
+  phase: "open" | "render" | "headers" | "footers" | "group" | "clefs" | "copies";
+  done: number;
+  total: number;
+}
+
 export type VoiceAnalysis = {
   duplicate_candidates?: { groups: number[]; reason: string }[]
   groups: VoiceGroup[]

@@ -134,6 +134,16 @@
     "kinds": {"score": "Dirigentenpartitur", "cover": "Deckblatt", "instrument_list": "Instrumentenverzeichnis", "advertisement": "Werbung", "unknown": "Unbekannte Seite"},
     "title": "Nach Stimmen trennen — {{filename}}",
     "description": "Das PDF wird seitenweise analysiert. Seiten werden anhand von Werktitel, Stimmbezeichnung in Kopf- oder Fußzeile und Seitenzahlen zu Stimm-Gruppen zusammengefasst. Du kannst Seiten zwischen Gruppen verschieben, Gruppen umbenennen oder neue Gruppen anlegen.",
+    "progress": {
+      "open": "PDF und Entwurf prüfen",
+      "render": "Seiten und Vorschaubilder vorbereiten",
+      "headers": "Kopfzeilen lesen (OCR)",
+      "footers": "Fusszeilen lesen (OCR)",
+      "group": "Seiten zu Stimmen gruppieren",
+      "clefs": "Notenschlüssel prüfen",
+      "copies": "Dubletten vergleichen",
+      "count": "{{done}} von {{total}}"
+    },
     "analyzing": "Analysiere Seiten…",
     "noGroups": "Keine Stimmen erkannt.",
     "selectValue": "{{field}} auswählen",
