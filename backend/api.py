@@ -519,6 +519,7 @@ async def start_export(
     jobs_db[job_id] = {
         "id": job_id,
         "project": project_name,
+        "created_at": datetime.now().astimezone().isoformat(timespec="seconds"),
         "status": "pending",
         "progress": 0,
         "total": 0,

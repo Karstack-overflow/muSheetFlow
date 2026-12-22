@@ -2,7 +2,7 @@
   "nav": {
     "home": "Home",
     "projects": "Score Projects",
-    "jobs": "Jobs",
+    "jobs": "Finished parts",
     "mapping": "Instruments",
     "about": "About",
     "navigation": "Navigation",
@@ -50,16 +50,17 @@
     "deleted": "Project \"{{name}}\" was deleted!",
     "name": "Name of the work",
     "empty": "No projects yet.",
-    "deleteJobs_one": "Also delete its job and ZIP",
-    "deleteJobs_other": "Also delete its {{count}} jobs and their ZIPs",
-    "deleteJobsHint": "Otherwise everything stays available under “Jobs”.",
-    "jobRunning": "A job is still running for this project. Wait for it to finish."
+    "deleteJobs_one": "Also delete the finished parts and their ZIP",
+    "deleteJobs_other": "Also delete the finished parts of {{count}} runs and their ZIPs",
+    "deleteJobsHint": "Otherwise everything stays available under “Finished parts”.",
+    "jobRunning": "This project is still being processed. Wait for it to finish."
   },
   "project": {
     "managePdfs": "Scores and parts",
     "adjustFormatting": "Orientation",
     "crop": "Crop",
-    "exportSettings": "Processing"
+    "exportSettings": "Processing",
+    "finishedParts": "Go to the finished parts"
   },
   "preparation": {
     "title": "Prepare PDF",
@@ -123,7 +124,7 @@
     "splitInto_other": "Split into {{count}} parts"
   },
   "scoreExport": {
-    "outdated": "The project changed after this job read it ({{count}} PDF: {{files}}). This ZIP contains the parts as they were when the job started. Start a new job under \"Processing\" in the project for the current version.",
+    "outdated": "The project changed since these parts were processed ({{count}} PDF: {{files}}). This ZIP contains the parts as they were then. Start the processing again under \"Processing\" in the project for the current version.",
     "open": "Create ZIP",
     "description": "Check the details of the work, look at the contents, create the ZIP.",
     "title": "Title",
@@ -280,7 +281,9 @@
     "pageCount_other": "{{count}} pages",
     "pageOf": "Page {{page}} of {{total}}",
     "previousPage": "Previous page",
-    "nextPage": "Next page"
+    "nextPage": "Next page",
+    "checkedParts": "Checked parts ({{count}})",
+    "checkedHint": "Nothing left to do here. Open a part to correct it."
   },
   "upload": {
     "error": "Could not upload the PDF.",
@@ -339,20 +342,21 @@
     "error": "Processing could not be started."
   },
   "jobs": {
-    "title": "Jobs",
+    "title": "Finished parts",
     "project": "Project",
     "status": "Status",
-    "refresh": "Refresh job list",
+    "refresh": "Refresh list",
     "assignInstruments": "Review parts",
     "downloadZip": "Download ZIP",
-    "deleteJob": "Delete job",
-    "noJobs": "No jobs available.",
-    "deleteTitle": "Delete job \"{{name}}\"",
-    "deleteConfirm": "Delete the job \"{{name}}\" and its ZIP? The scores in the project are kept.",
+    "deleteJob": "Delete",
+    "noJobs": "No finished parts yet. They appear once you start the processing in a project.",
+    "deleteTitle": "Delete finished parts \"{{name}}\"",
+    "deleteConfirm": "Delete the finished parts \"{{name}}\" and their ZIP? The scores in the project are kept.",
     "cancel": "Cancel",
     "deleteForever": "Delete permanently",
-    "deleted": "Job \"{{name}}\" deleted",
-    "actions": "Actions for {{name}}"
+    "deleted": "Finished parts \"{{name}}\" deleted",
+    "actions": "Actions for {{name}}",
+    "created": "Created"
   },
   "jobDetail": {
     "assignInstruments": "Review parts",
@@ -366,14 +370,14 @@
     "topPlacement": "Move preview down",
     "leftPlacement": "Move preview right",
     "downloadSingleVoice": "Download single voice",
-    "assignHint": "Compare each assignment with the head of the page. Then create the ZIP, sorted by register.",
+    "assignHint": "Check the open parts against the page headings. Then create the ZIP, sorted by register.",
     "saved": "Saved",
     "viewSettings": "Language and preview",
     "outputLanguageLocked": "Save your changes before switching the language.",
     "processing": "Processing parts",
-    "processingHint": "You can leave this page. The job continues in the background.",
+    "processingHint": "You can leave this page. The processing continues in the background.",
     "failed": "\"{{project}}\" could not be processed",
-    "allChecked": "All parts are checked. You can create the ZIP now.",
+    "allChecked": "Everything is checked. You can create the ZIP now.",
     "ocrText": "Recognized text: {{text}}",
     "leave": "There are unsaved changes. Leave the page anyway?"
   },
@@ -417,7 +421,7 @@
     "no": "no"
   },
   "errors": {
-    "jobDelete": "The job could not be deleted.",
+    "jobDelete": "The finished parts could not be deleted.",
     "mappingSave": "The instruments could not be saved.",
     "projectCreate": "The project could not be created.",
     "projectDelete": "The project could not be deleted.",

@@ -6,6 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
 import unittest
+from datetime import datetime
 from unittest.mock import patch
 from uuid import uuid4
 from zipfile import ZipFile
@@ -224,6 +225,7 @@ class ConfirmedAssignmentFlowTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
 
         job_id, results = self.run_job()
+        self.assertIsNotNone(datetime.fromisoformat(api.jobs_db[job_id]["created_at"]).tzinfo)
         self.assertEqual(set(results), {"set_Klarinette 1 B.pdf", "set_Klarinette 2 B.pdf", "set_Horn.pdf"})
         second = results["set_Klarinette 2 B.pdf"]
         self.assertEqual((second["instrument"], second["voice"], second["key"], second["assignment_source"]),

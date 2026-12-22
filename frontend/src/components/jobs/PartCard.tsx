@@ -23,13 +23,14 @@ function downloadUrl(jobId: string, part: JobResult) {
 }
 
 /** One finished part in a job: the head of its first page, its assignment and its review state. */
-export default function PartCard({ jobId, part, options, language, previewOffset, onChange, onPreview }: {
+export default function PartCard({ jobId, part, options, language, previewOffset, onChange, onReviewed, onPreview }: {
   jobId: string;
   part: JobResult;
   options: ReturnType<typeof partAssignmentOptions>;
   language: string;
   previewOffset: { top: number; left: number };
   onChange: (changes: Partial<JobResult>) => void;
+  onReviewed: (reviewed: boolean) => void;
   onPreview: () => void;
 }) {
   const { t } = useTranslation();
@@ -88,7 +89,7 @@ export default function PartCard({ jobId, part, options, language, previewOffset
         </Label>
         <footer className="mt-auto flex items-center gap-2">
           <Button variant={open ? "default" : "outline"} className="grow" disabled={!hasInstrument(part) || part.excluded}
-            onClick={() => onChange({ reviewed: open })}>
+            onClick={() => onReviewed(open)}>
             {open ? <Check /> : <RotateCcw />}
             {t(open ? "voiceSplit.markReviewed" : "voiceSplit.reopenReview")}
           </Button>

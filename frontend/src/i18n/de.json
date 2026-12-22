@@ -2,7 +2,7 @@
   "nav": {
     "home": "Start",
     "projects": "Notenprojekte",
-    "jobs": "Aufträge",
+    "jobs": "Fertige Noten",
     "mapping": "Instrumente",
     "about": "Über",
     "navigation": "Navigation",
@@ -50,16 +50,17 @@
     "deleted": "Projekt \"{{name}}\" wurde gelöscht!",
     "name": "Name des Werks",
     "empty": "Noch keine Projekte.",
-    "deleteJobs_one": "Auch den zugehörigen Auftrag mit seinem ZIP löschen",
-    "deleteJobs_other": "Auch die {{count}} zugehörigen Aufträge mit ihren ZIPs löschen",
-    "deleteJobsHint": "Ohne Häkchen bleibt unter „Aufträge“ alles erhalten.",
-    "jobRunning": "Für dieses Projekt läuft noch ein Auftrag. Warte, bis er fertig ist."
+    "deleteJobs_one": "Auch die fertigen Noten mit ihrem ZIP löschen",
+    "deleteJobs_other": "Auch die fertigen Noten aus {{count}} Verarbeitungen mit ihren ZIPs löschen",
+    "deleteJobsHint": "Ohne Häkchen bleibt unter „Fertige Noten“ alles erhalten.",
+    "jobRunning": "Die Verarbeitung dieses Projekts läuft noch. Warte, bis sie fertig ist."
   },
   "project": {
     "managePdfs": "Noten und Stimmen",
     "adjustFormatting": "Ausrichtung",
     "crop": "Zuschnitt",
-    "exportSettings": "Verarbeitung"
+    "exportSettings": "Verarbeitung",
+    "finishedParts": "Zu den fertigen Noten"
   },
   "preparation": {
     "title": "PDF vorbereiten",
@@ -123,7 +124,7 @@
     "splitInto_other": "Aufgeteilt in {{count}} Stimmen"
   },
   "scoreExport": {
-    "outdated": "Das Projekt hat sich seit diesem Auftrag geändert ({{count}} PDF: {{files}}). Dieses ZIP enthält den Stand beim Start des Auftrags. Starte im Projekt unter „Verarbeitung“ einen neuen Auftrag, um die aktuelle Fassung zu erhalten.",
+    "outdated": "Das Projekt hat sich seit dieser Verarbeitung geändert ({{count}} PDF: {{files}}). Dieses ZIP enthält den Stand von damals. Starte im Projekt unter „Verarbeitung“ neu, um die aktuelle Fassung zu erhalten.",
     "open": "ZIP erstellen",
     "description": "Angaben zum Werk prüfen, Inhalt ansehen, ZIP erstellen.",
     "title": "Titel",
@@ -280,7 +281,9 @@
     "pageCount_other": "{{count}} Seiten",
     "pageOf": "Seite {{page}} von {{total}}",
     "previousPage": "Vorherige Seite",
-    "nextPage": "Nächste Seite"
+    "nextPage": "Nächste Seite",
+    "checkedParts": "Geprüfte Stimmen ({{count}})",
+    "checkedHint": "Hier ist nichts mehr zu tun. Zum Korrigieren eine Stimme aufklappen."
   },
   "upload": {
     "error": "Die PDF-Datei konnte nicht hochgeladen werden.",
@@ -339,20 +342,21 @@
     "error": "Die Verarbeitung konnte nicht gestartet werden."
   },
   "jobs": {
-    "title": "Aufträge",
+    "title": "Fertige Noten",
     "project": "Projekt",
     "status": "Status",
-    "refresh": "Aufträge aktualisieren",
+    "refresh": "Liste aktualisieren",
     "assignInstruments": "Stimmen prüfen",
     "downloadZip": "ZIP herunterladen",
-    "deleteJob": "Auftrag löschen",
-    "noJobs": "Noch keine Aufträge.",
-    "deleteTitle": "Auftrag „{{name}}“ löschen",
-    "deleteConfirm": "Soll der Auftrag „{{name}}“ mit seinem ZIP gelöscht werden? Die Noten im Projekt bleiben erhalten.",
+    "deleteJob": "Löschen",
+    "noJobs": "Noch keine fertigen Noten. Sie entstehen, wenn du in einem Projekt die Verarbeitung startest.",
+    "deleteTitle": "Fertige Noten „{{name}}“ löschen",
+    "deleteConfirm": "Sollen die fertigen Noten „{{name}}“ mit ihrem ZIP gelöscht werden? Die Noten im Projekt bleiben erhalten.",
     "cancel": "Abbrechen",
     "deleteForever": "Unwiderruflich löschen",
-    "deleted": "Auftrag „{{name}}“ gelöscht",
-    "actions": "Aktionen für {{name}}"
+    "deleted": "Fertige Noten „{{name}}“ gelöscht",
+    "actions": "Aktionen für {{name}}",
+    "created": "Erstellt"
   },
   "jobDetail": {
     "assignInstruments": "Stimmen prüfen",
@@ -366,14 +370,14 @@
     "topPlacement": "Vorschau nach unten verschieben",
     "leftPlacement": "Vorschau nach rechts verschieben",
     "downloadSingleVoice": "Einzelne Stimme herunterladen",
-    "assignHint": "Kontrolliere die Zuordnung am Notenkopf. Danach erstellst du das ZIP, sortiert nach Registern.",
+    "assignHint": "Kontrolliere die offenen Stimmen am Notenkopf. Danach erstellst du das ZIP, sortiert nach Registern.",
     "saved": "Gespeichert",
     "viewSettings": "Sprache und Vorschau",
     "outputLanguageLocked": "Speichere zuerst deine Änderungen, um die Sprache zu wechseln.",
     "processing": "Stimmen werden verarbeitet",
-    "processingHint": "Du kannst die Seite verlassen. Der Auftrag läuft im Hintergrund weiter.",
+    "processingHint": "Du kannst die Seite verlassen. Die Verarbeitung läuft im Hintergrund weiter.",
     "failed": "„{{project}}“ konnte nicht verarbeitet werden",
-    "allChecked": "Alle Stimmen sind geprüft. Du kannst jetzt das ZIP erstellen.",
+    "allChecked": "Alles geprüft. Du kannst jetzt das ZIP erstellen.",
     "ocrText": "Erkannter Text: {{text}}",
     "leave": "Es gibt ungespeicherte Änderungen. Seite trotzdem verlassen?"
   },
@@ -417,7 +421,7 @@
     "no": "nein"
   },
   "errors": {
-    "jobDelete": "Der Auftrag konnte nicht gelöscht werden.",
+    "jobDelete": "Die fertigen Noten konnten nicht gelöscht werden.",
     "mappingSave": "Die Instrumente konnten nicht gespeichert werden.",
     "projectCreate": "Das Projekt konnte nicht erstellt werden.",
     "projectDelete": "Das Projekt konnte nicht gelöscht werden.",
