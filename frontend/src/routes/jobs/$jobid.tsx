@@ -1,23 +1,23 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { createFileRoute, useBlocker } from "@tanstack/react-router";
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { AlertCircleIcon, ChevronDown, Download, FileSpreadsheet, Loader2, Save } from "lucide-react";
+import { AlertCircleIcon, ChevronDown, CircleCheck, Download, FileSpreadsheet, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 
 import { LoadingActivity } from "@/components/LoadingActivity";
 import { SuccessBadge, WarningBadge } from "@/components/StatusBadges";
-import PartCard, { previewUrl } from "@/components/jobs/PartCard";
+import CheckedPart from "@/components/jobs/CheckedPart";
+import PartCard from "@/components/jobs/PartCard";
+import PartPreview from "@/components/jobs/PartPreview";
 import ScoreExportDialog from "@/components/jobs/ScoreExportDialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Progress, ProgressLabel } from "@/components/ui/progress";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Slider } from "@/components/ui/slider";
 import { API_BASE_URL } from "@/lib/api";
 import { PART_ASSIGNMENT_FIELDS, partAssignmentOptions } from "@/lib/constants";
@@ -110,7 +110,7 @@ function JobEditor({ job }: { job: Job }) {
 
   const [previewOffset, setPreviewOffset] = useState({ top: 0, left: 0 });
   const [enlarged, setEnlarged] = useState<JobResult | null>(null);
-  const [onlyOpen, setOnlyOpen] = useState(false);
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [edits, setEdits] = useState<JobResult[] | null>(null);
   const results = edits ?? jobResults;
 
@@ -138,6 +138,29 @@ function JobEditor({ job }: { job: Job }) {
     ));
   };
 
+  const toggle = (file: string) => setExpanded((prev) => {
+    const next = new Set(prev);
+    if (!next.delete(file)) next.add(file);
+    return next;
+  });
+
+  // A checked part being corrected stays where it was opened, so its card does not jump away while typing.
+  const entries = results.map((part, index) => ({ part, index }));
+  const isOpen = ({ part }: { part: JobResult }) => needsReview(part) && !expanded.has(part.temp_file);
+  const open = entries.filter(isOpen);
+  const checked = entries.filter((entry) => !isOpen(entry));
+
+  const card = (part: JobResult, index: number) => (
+    <PartCard jobId={job.id} part={part} options={options} language={job.target_language}
+      previewOffset={previewOffset}
+      onChange={(changes) => updatePart(index, changes)}
+      onReviewed={(reviewed) => {
+        updatePart(index, { reviewed });
+        if (expanded.has(part.temp_file)) toggle(part.temp_file);
+      }}
+      onPreview={() => setEnlarged(part)} />
+  );
+
   const downloadPartList = () => {
     const header = [
       ...PART_ASSIGNMENT_FIELDS.map((field) => t(`voiceSplit.fields.${field}`)),
@@ -162,10 +185,6 @@ function JobEditor({ job }: { job: Job }) {
         {openCount > 0
           ? <WarningBadge>{t("voiceSplit.openCount", { count: openCount })}</WarningBadge>
           : <SuccessBadge>{t("voiceSplit.noOpen")}</SuccessBadge>}
-        <Label className="font-normal">
-          <Checkbox checked={onlyOpen} onCheckedChange={(value) => setOnlyOpen(value === true)} />
-          {t("voiceSplit.onlyOpen")}
-        </Label>
         <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
           <Button variant="ghost" onClick={downloadPartList} title={t("partList.description")}>
             <FileSpreadsheet />
@@ -227,29 +246,37 @@ function JobEditor({ job }: { job: Job }) {
         </div>
       </details>
 
-      {onlyOpen && !openCount && (
-        <p className="py-12 text-center text-muted-foreground">{t("jobDetail.allChecked")}</p>
+      {results.length > 0 && !openCount && (!hasZip || edits) && (
+        <p role="status" className="flex items-center gap-2 rounded-xl bg-green-600/10 p-4 font-medium text-green-800 dark:text-green-300">
+          <CircleCheck className="size-5 shrink-0" aria-hidden="true" />
+          {t("jobDetail.allChecked")}
+        </p>
       )}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4">
-        {results.map((part, index) => onlyOpen && !needsReview(part) ? null : (
-          <PartCard key={part.temp_file} jobId={job.id} part={part} options={options} language={job.target_language}
-            previewOffset={previewOffset}
-            onChange={(changes) => updatePart(index, changes)}
-            onPreview={() => setEnlarged(part)} />
-        ))}
-      </div>
-
-      <Sheet open={enlarged !== null} onOpenChange={(open) => { if (!open) setEnlarged(null); }}>
-        <SheetContent className="min-w-full md:min-w-3/4 lg:min-w-1/2">
-          <SheetHeader>
-            <SheetTitle>{enlarged?.original_filename}</SheetTitle>
-            <SheetDescription>{enlarged?.raw_ocr && t("jobDetail.ocrText", { text: enlarged.raw_ocr })}</SheetDescription>
-          </SheetHeader>
-          <div className="overflow-y-auto px-4 pb-4">
-            {enlarged && <img src={previewUrl(job.id, enlarged)} alt={enlarged.original_filename} className="w-full rounded-md border bg-white" />}
+      {open.length > 0 && (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4">
+          {open.map(({ part, index }) => <Fragment key={part.temp_file}>{card(part, index)}</Fragment>)}
+        </div>
+      )}
+      {checked.length > 0 && (
+        <section className="space-y-2">
+          <div>
+            <h2 className="text-lg font-semibold">{t("review.checkedParts", { count: checked.length })}</h2>
+            <p className="text-sm text-muted-foreground">{t("review.checkedHint")}</p>
           </div>
-        </SheetContent>
-      </Sheet>
+          <ul className="divide-y rounded-xl border">
+            {checked.map(({ part, index }) => (
+              <CheckedPart key={part.temp_file} part={part} expanded={expanded.has(part.temp_file)}
+                onToggle={() => toggle(part.temp_file)}
+                onInclude={(include) => updatePart(index, { excluded: !include })}
+                onPreview={() => setEnlarged(part)}>
+                {card(part, index)}
+              </CheckedPart>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {enlarged && <PartPreview jobId={job.id} part={enlarged} onClose={() => setEnlarged(null)} />}
     </div>
   );
 }

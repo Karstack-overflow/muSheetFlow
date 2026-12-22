@@ -44,6 +44,7 @@ import {
 } from "@/components/ui/hover-card";
 import { useTranslation } from "react-i18next";
 import { API_BASE_URL } from "@/lib/api";
+import { newestFirst } from "@/lib/jobs";
 
 export const Route = createFileRoute("/jobs/")({
   component: JobsPage,
@@ -57,7 +58,8 @@ function JobsPage() {
   const [jobToDelete, setJobToDelete] = useState<Job | null>(null);
 
   const navigate = useNavigate({ from: Route.fullPath });
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
 
   const deleteMutation = useMutation({
     ...jobDeleteMutationOptions(),
@@ -103,6 +105,7 @@ function JobsPage() {
         <TableHeader className="bg-muted">
           <TableRow>
             <TableHead>{t("jobs.project")}</TableHead>
+            <TableHead>{t("jobs.created")}</TableHead>
             <TableHead>{t("jobs.status")}</TableHead>
             <TableHead className="text-right">
               <Button
@@ -124,7 +127,7 @@ function JobsPage() {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {jobs.map((job) => (
+          {newestFirst(jobs).map((job) => (
             <TableRow key={job.id}>
               <TableCell
                 className="w-full cursor-pointer"
@@ -144,6 +147,9 @@ function JobsPage() {
                     <JobStatus job={job} />
                   </HoverCardContent>
                 </HoverCard>
+              </TableCell>
+              <TableCell className="text-muted-foreground tabular-nums">
+                {job.created_at ? date.format(new Date(job.created_at)) : "–"}
               </TableCell>
               <TableCell>
                 <JobStatus job={job} />

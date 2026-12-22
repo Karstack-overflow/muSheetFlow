@@ -1,13 +1,18 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useRef } from "react";
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import FileList from "@/components/project/FileList";
 import CropTool from "@/components/project/CropTool";
 import RotationTool from "@/components/project/RotationTool";
 import ExportSettings from "@/components/project/ExportSettings";
 import type { Crop } from "react-image-crop";
 import type { ProjectSettings } from "@/lib/types";
+import { useTranslation } from "react-i18next";
+import { ArrowRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { latestJob } from "@/lib/jobs";
 import {
+  jobsQueryOptions,
   projectFilesQueryOptions,
   projectSettingsQueryOptions,
   projectSettingsMutationOptions,
@@ -43,6 +48,11 @@ function RouteComponent() {
     projectSettingsQueryOptions(project),
   );
 
+  const { t } = useTranslation();
+  const { data: jobs = [] } = useQuery(jobsQueryOptions());
+  const projectJobs = jobs.filter((job) => job.project.trim() === project.trim());
+  const latest = latestJob(projectJobs);
+
   const settingsMutation = useMutation(projectSettingsMutationOptions());
 
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(null);
@@ -70,7 +80,16 @@ function RouteComponent() {
 
   return (
     <div className="flex flex-col gap-2">
-      <h1 className="text-2xl font-semibold">{project}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold">{project}</h1>
+        {projectJobs.length > 0 && (
+          <Button variant="outline" nativeButton={false}
+            render={latest ? <Link to="/jobs/$jobid" params={{ jobid: latest.id }} /> : <Link to="/jobs" />}>
+            {t("project.finishedParts")}
+            <ArrowRight />
+          </Button>
+        )}
+      </div>
       <Tabs
         value={files.length > 0 ? settings.tab : "upload"}
         className="gap-4"

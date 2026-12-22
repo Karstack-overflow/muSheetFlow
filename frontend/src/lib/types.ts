@@ -1,6 +1,8 @@
 export type Job = {
   id: string
   project: string
+  /** Missing in jobs of older versions. */
+  created_at?: string
   status: string
   progress: number
   total: number
