@@ -1,18 +1,17 @@
-const KEYS = ["C", "Bb", "Eb", "F"];
+import type { PartOptions } from "./types";
+
 const VOICES = ["1", "2", "3", "4", "5", "6", "7", "8"];
-const CLEFS = {
-  Deutsch: ["Violinschlüssel", "Bassschlüssel", "Altschlüssel", "Tenorschlüssel", "Schlagzeugschlüssel"],
-  English: ["Treble Clef", "Bass Clef", "Alto Clef", "Tenor Clef", "Percussion Clef"],
-};
 
 export const PART_ASSIGNMENT_FIELDS = ["instrument", "voice", "key", "clef"] as const;
 
-export function partAssignmentOptions(instrumentNames: string[], targetLanguage: string) {
+export function partAssignmentOptions(
+  instrumentNames: string[], { keys, clefs }: PartOptions, targetLanguage: string,
+) {
   return {
     instrument: instrumentNames,
     voice: VOICES,
-    key: KEYS,
-    clef: CLEFS[targetLanguage === "English" ? "English" : "Deutsch"],
+    key: keys,
+    clef: clefs.map((clef) => clef[targetLanguage === "English" ? "English" : "Deutsch"]),
   };
 }
 

@@ -86,7 +86,7 @@ _OCR_DPI = 300
 # often read with less and are kept.
 _MIN_CONFIDENCE = 60
 _SURE_CONFIDENCE = 80
-_OCR_WORKERS = min(4, os.cpu_count() or 1)
+_OCR_WORKERS = min(8, os.cpu_count() or 1)
 # Phone scans of one set differ by a few percent in size.
 _FORMAT_TOLERANCE = 0.06
 

@@ -21,8 +21,9 @@ from api_jobs import (
     ExportJobRequest, background_export_task, jobs_db, load_jobs, outdated_inputs, save_job_meta, write_job_json,
 )
 from core.export_package import (
-    PackageRequest, build_export_plan, metadata_defaults, normalize_export_key, write_export_zip,
+    PackageRequest, WorkDetails, build_export_plan, load_work_details, metadata_defaults, normalize_export_key, write_export_zip,
 )
+from core.part_options import PartOptions, load_part_options, save_part_options
 from core.export_settings import ExportSettings, load_export_settings, save_export_settings
 from core.mapping import add_instrument_term, load_mapping, save_mapping, standardize_name
 from core.pdf_preparation import Preparation, ReviewSource, StaleReview, crop_page, preparation_path
@@ -77,7 +78,7 @@ class ProjectCreate(BaseModel):
         return validate_project_name(v.strip())
 
 
-class ProjectSettings(BaseModel):
+class ProjectSettings(WorkDetails):
     rotation: int = 0
     do_split: bool = False
     crop_x: float = 5
@@ -91,6 +92,7 @@ class ProjectSettings(BaseModel):
     target_language: str = "Deutsch"
     tab: str = "upload"
     output_format: str = "A4 Portrait"
+    auto_tight_crop: bool = False
 
 
 def _settings_path(project_name: str) -> str:
@@ -658,6 +660,19 @@ async def remember_term(rule: InstrumentTerm):
     return {"status": "success"}
 
 
+# -- PART OPTIONS API --
+
+@app.get("/part-options")
+async def get_part_options():
+    return load_part_options()
+
+
+@app.put("/part-options")
+async def update_part_options(options: PartOptions):
+    save_part_options(options)
+    return options
+
+
 # -- CROP PREVIEW API --
 
 @app.get("/projects/{project_name}/preview_crop")
@@ -816,7 +831,8 @@ async def job_export_defaults(job_id: str):
          for path in project_dir.iterdir() if pdf_filename(path.name) and path.is_file()),
         key=lambda file: (not file["split_source"], file["filename"]),
     ) if project_dir.is_dir() else []
-    return {"metadata": metadata, "metadata_conflicts": conflicts, "originals": originals,
+    return {"metadata": metadata, "archive_id": load_work_details(project_dir).archive_id,
+            "metadata_conflicts": conflicts, "originals": originals,
             "outdated_files": outdated_inputs(job, project_dir)}
 
 

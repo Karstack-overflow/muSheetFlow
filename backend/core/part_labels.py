@@ -133,11 +133,13 @@ def _confusable(word, term):
             and frozenset(differences[0]) in _CONFUSABLE)
 
 
-_ORDINAL = re.compile(r"([1-9])(?:st|nd|rd|th|er|e|o|º)")
+# No band part is numbered 9: OCR reads a printed bass clef as "9:".
+_BASS_CLEF = "9"
+_ORDINAL = re.compile(r"([1-8])(?:st|nd|rd|th|er|e|o|º)")
 
 
 def _number(token):
-    if token.isdigit() and 1 <= int(token) <= 9:
+    if token.isdigit() and 1 <= int(token) <= 8:
         return token
     if _ORDINAL.fullmatch(token):  # 1st, 2nd, 1er, 2e
         return token[0]
@@ -235,6 +237,7 @@ def _read_label(words, start, end):
             index -= 2
         else:
             break
+    guessed = _BASS_CLEF in words[max(0, start - 3):start]
     if not numbers and start == 1 and words[0] in _OCR_NUMBERS:
         # A roman numeral at the start of the line, read as l or |: "L FLUGELHORN".
         numbers.append(_OCR_NUMBERS[words[0]])
@@ -251,14 +254,18 @@ def _read_label(words, start, end):
         elif word in _PITCHES and not key and (word not in _SHORT_PITCHES or index == 0):
             key = _PITCHES[word]
             index += 1
+        elif word == _BASS_CLEF:
+            # After the key it is the clef; next to part numbers one of them was misread.
+            guessed = guessed or not key or tokens[index - 1][0] in _CONNECTORS
+            index += 1
         elif number:
             numbers.append(number)
             guessed = guessed or glued or not _number(word)
             index += 1
         elif (word in _CONNECTORS and numbers
-              and (_number(following) or following in _OCR_NUMBERS)):
+              and (_number(following) or following in _OCR_NUMBERS or following == _BASS_CLEF)):
             # "I u. I" names the same part twice: one of the numerals was misread.
-            guessed = guessed or (_number(following) or _OCR_NUMBERS[following]) == numbers[-1]
+            guessed = guessed or (_number(following) or _OCR_NUMBERS.get(following)) == numbers[-1]
             index += 1
         elif (len(word) <= 3 and not key and index + 2 < len(tokens)
               and tokens[index + 1][0] in _KEY_PREFIX and tokens[index + 2][0] in _PITCHES):

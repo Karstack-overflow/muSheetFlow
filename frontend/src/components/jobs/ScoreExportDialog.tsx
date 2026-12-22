@@ -25,6 +25,7 @@ const fields = ["title", "composer", "arranger", "publisher"] as const;
 type Metadata = Record<(typeof fields)[number], string>;
 type Defaults = {
   metadata: Metadata;
+  archive_id: string;
   metadata_conflicts: (keyof Metadata)[];
   originals: { filename: string; split_source: boolean }[];
   // PDFs added, removed or changed in the project since this job read it.
@@ -130,7 +131,7 @@ export default function ScoreExportDialog({
     onError: (cause) => setError(apiError(cause, t("scoreExport.settingsNotSaved"))),
   });
   const [metadata, setMetadata] = useState<Partial<Metadata>>({});
-  const [archiveId, setArchiveId] = useState("");
+  const [editedArchiveId, setArchiveId] = useState<string | null>(null);
   const [original, setOriginal] = useState("");
   const [preview, setPreview] = useState<{ data: Preview; payload: Payload } | null>(null);
   const [error, setError] = useState("");
@@ -169,6 +170,7 @@ export default function ScoreExportDialog({
       setError(apiError(cause, t("scoreExport.error")));
     },
   });
+  const archiveId = editedArchiveId ?? defaults.data?.archive_id ?? "";
   const busy = previewMutation.isPending || exportMutation.isPending;
   const registers = parseRegisters(preferences.registerLines);
   const metadataConflicts = preview?.data.metadata_conflicts ??

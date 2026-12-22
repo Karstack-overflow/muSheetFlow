@@ -1,7 +1,7 @@
 import i18n from "@/i18n/i18n";
 import { api, serverMessage } from "@/lib/api";
 import type {
-  FileInfo, Job, JobResult, Mapping, Project, ProjectSettings, VoiceAnalysis, VoiceAnalysisProgress,
+  FileInfo, Job, JobResult, Mapping, PartOptions, Project, ProjectSettings, VoiceAnalysis, VoiceAnalysisProgress,
   VoiceAssignment, VoiceGroup, VoiceReviewDraft,
 } from "@/lib/types";
 import { queryClient } from "@/main";
@@ -22,6 +22,18 @@ export const mappingsQueryOptions = () =>
       const res = await api.get<Mapping[]>("/mapping");
       return res.data;
     },
+  })
+
+export const partOptionsQueryOptions = () =>
+  queryOptions({
+    queryKey: ["part-options"],
+    queryFn: async () => (await api.get<PartOptions>("/part-options")).data,
+  })
+
+export const partOptionsSaveMutationOptions = () =>
+  mutationOptions({
+    mutationFn: async (options: PartOptions) => (await api.put<PartOptions>("/part-options", options)).data,
+    onError: showError("partOptionsSave"),
   })
 
 export const jobsQueryOptions = () =>

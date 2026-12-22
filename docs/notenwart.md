@@ -38,7 +38,7 @@ Die A3-Teilung beim Export wird für so vorbereitete Stimmen übersprungen. Der 
 ## Vollständigen Satz prüfen und unterbrechen
 
 1. Unter **Noten und Stimmen** beim Original **Nach Stimmen trennen** öffnen. Die Fortschrittsleiste nennt den aktuellen Arbeitsschritt und zeigt den Zähler für diesen Schritt. Bei Scans laufen Kopfzeilen-OCR und bei Bedarf Fusszeilen-OCR getrennt.
-2. **Nur offene Fälle** einschalten. Den Hinweis und die Seitenbilder jeder Gruppe prüfen. Ein Klick auf ein Seitenbild öffnet zuerst die Kopfzeile in hoher Auflösung. Mit **Ganze Seite** kannst du bei Bedarf den Rest lesen. Quer gescannte Marschkarten werden aufrecht angezeigt, die PDFs selbst werden dabei nicht gedreht. Ein Klick in **Instrument**, **Stimme**, **Stimmung** oder **Notenschlüssel** öffnet die jeweilige Liste, Tippen filtert sie. Eigene Werte bleiben in beiden Prüfansichten möglich. Fehlende Angaben kannst du leer lassen. Bei mehreren Drucken mit derselben Bezeichnung besonders auf Stimmung, Notenschlüssel und abweichende Noten achten.
+2. **Nur offene Fälle** einschalten. Den Hinweis und die Seitenbilder jeder Gruppe prüfen. Ein Klick auf ein Seitenbild öffnet zuerst die Kopfzeile in hoher Auflösung. Mit **Ganze Seite** kannst du bei Bedarf den Rest lesen. Quer gescannte Marschkarten werden aufrecht angezeigt, die PDFs selbst werden dabei nicht gedreht. Ein Klick in **Instrument**, **Stimme**, **Stimmung** oder **Notenschlüssel** öffnet die jeweilige Liste, Tippen filtert sie. Eigene Werte bleiben in beiden Prüfansichten möglich. Fehlende Angaben kannst du leer lassen, das **×** im Feld entfernt eine falsche. Welche Stimmungen und Schlüssel zur Auswahl stehen, legst du unter **Instrumente** im Reiter **Stimmungen und Schlüssel** fest. Bei mehreren Drucken mit derselben Bezeichnung besonders auf Stimmung, Notenschlüssel und abweichende Noten achten.
 3. Zum Verschieben einer Seite oder Zusammenlegen von Gruppen zuerst alle Gruppen anzeigen. **Mit Nachbargruppe zusammenlegen** löscht keine Seiten. Sie gehen an die vorherige sichtbare, für den Export ausgewählte Gruppe. Fehlt sie, nimmt die nächste passende Gruppe die Seiten auf. Gibt es kein solches Ziel, bleibt die Gruppe zur manuellen Zuordnung stehen. Ein Versehen lässt sich über **Rückgängig** in der Meldung zurücknehmen. Soll eine Gruppe gar nicht ausgegeben werden, stattdessen **PDF erstellen** abwählen. Beginnt mitten in einer Gruppe eine andere Stimme, unter dem Seitenbild **Neue Stimme ab hier** wählen. Hat die App ein Exemplar nicht als gleichen Druck erkannt, fasst **Weiteres Exemplar von S. …** es mit dem ersten zusammen. Vorher die Noten vergleichen, denn unter derselben Bezeichnung können auch verschiedene Fassungen liegen. Nach Änderungen an der Seiteneinteilung die betroffenen Gruppen erneut prüfen.
 4. Instrument, Stimme, Stimmung und Notenschlüssel korrigieren. Beim Export werden die Stimmungen `B`, `B♭` und `Bb` einheitlich als `Bb` ausgegeben. **Als geprüft markieren** nimmt einen Fall aus dem Filter. Der Filter beeinflusst die Auswahl für den Export nicht. Auch ausgeschlossene Gruppen in der Gesamtansicht kontrollieren.
 5. Bei einer Pause **Entwurf speichern** wählen oder den Dialog über **Schliessen** verlassen. Vor dem Schliessen des Browser-Tabs die Speicherung abwarten. Es gibt einen gemeinsamen Entwurf pro Original. Gleichzeitige Bearbeitung in mehreren Fenstern vermeiden.
@@ -47,6 +47,10 @@ Die A3-Teilung beim Export wird für so vorbereitete Stimmen übersprungen. Der 
 ## Quer gescannte Marschkarten aufrichten
 
 Liegen alle Karten eines Projekts quer im PDF, nach dem Aufteilen im Schritt **Ausrichtung** auf **Links** oder **Rechts** klicken, bis die Noten aufrecht stehen. Die Drehung gilt für alle Stimmen des nächsten Auftrags. Für Karten im Querformat unter **Verarbeitung** das Ausgabeformat **A4 Querformat** wählen, sonst werden sie auf die Breite einer Hochformatseite verkleinert.
+
+## Angaben zum Werk vorab eintragen
+
+Titel, Komponist, Arrangeur, Verlag und Archiv-ID kannst du jederzeit im Projekt unter **Angaben zum Werk** eintragen. Sie werden automatisch gespeichert und stehen beim Erstellen des ZIP schon im Dialog. Vorlagen und Register gelten für alle Projekte und bleiben nach dem ersten Mal gespeichert.
 
 ## Eine Korrektur exportieren
 
@@ -69,6 +73,7 @@ Alles liegt im Datenverzeichnis `data` auf deinem Server. Eine Datenbank gibt es
 | Entwürfe der Stimmprüfung | `uploads/<Projekt>/.voice-drafts/` | Teil der Sicherung |
 | Zuordnungen eines Auftrags | `exports/<Auftrag>/results.json` | **Stimmenliste** (CSV für Excel oder LibreOffice), `manifest.json` im ZIP |
 | Schreibweisen der Instrumente | `instrument_mapping.json` | Datei kopieren |
+| Auswahl der Stimmungen und Schlüssel | `part_options.json` | Datei kopieren |
 | Vorlagen und Register | `export_settings.json` | **Als Datei sichern** im Dialog **ZIP erstellen** |
 
 Die **Stimmenliste** steht auf der Auftragsseite. Sie enthält alle Stimmen mit Seitenzahl und dem Vermerk, ob sie ins ZIP kommen, und zeigt den Stand auf dem Bildschirm. Die Dateinamen im ZIP enthalten den Notenschlüssel nur, wenn sich zwei Stimmen sonst nicht unterscheiden. Wer ihn immer im Namen will, ergänzt `{clef}` in der Dateinamensvorlage.

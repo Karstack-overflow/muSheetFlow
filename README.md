@@ -181,6 +181,7 @@ muSheetFlow/
 │   ├── core/
 │   │   ├── processor.py        # PDF/image transformation pipeline
 │   │   ├── mapping.py          # Instrument name standardization
+│   │   ├── part_options.py     # Transpositions and clefs offered in the reviews
 │   │   ├── part_labels.py      # Part labels in headers and OCR text
 │   │   ├── pdf_preparation.py  # Per-sheet layout for analysis, preview and splitting
 │   │   ├── clefs.py            # Clef at the start of the first staff
@@ -209,7 +210,7 @@ muSheetFlow/
 3. **Split** — Optionally divide pages for two-page spreads
 4. **Crop & Format** — Percentage-based crop with customizable canvas formatting (A4 Portrait, A4 Landscape, or As cropped)
 5. **Enhance** — Dynamic contrast optimization
-6. **OCR** — Extract instrument name from the top section of each page
+6. **OCR** — Extract instrument name from the top section of each page; the top quarter also becomes the searchable text layer
 7. **Reconstruct** — Embed images into PDF with searchable text layer
 
 ## Local voice-analysis benchmark
@@ -241,7 +242,7 @@ an alternative part. Words of the work title never name the instrument, so
 *Trompeten-Echo* is no trumpet part, and copyright lines such as *Edition Hohner*
 are skipped. A page whose header names several instruments on lines of their own
 is taken as a conductor score and flagged. Pages are read in parallel, by up to
-four Tesseract processes with one thread each.
+eight Tesseract processes with one thread each.
 
 Scanned march cards often lie sideways in the PDF. When the staff lines of a
 scanned page run vertically, its header is read in both turns and the turn with

@@ -15,7 +15,10 @@ import { Input } from "@/components/ui/input";
 import {
   mappingsQueryOptions,
   mappingSaveMutationOptions,
+  partOptionsQueryOptions,
 } from "../lib/queries";
+import PartOptionsEditor from "@/components/PartOptionsEditor";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Mapping } from "@/lib/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { queryClient } from "@/main";
@@ -23,14 +26,33 @@ import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 
 export const Route = createFileRoute("/mapping")({
-  component: MappingPage,
+  component: InstrumentsPage,
   loader: async ({ context: { queryClient } }) => {
-    return await queryClient.ensureQueryData(mappingsQueryOptions());
+    await Promise.all([
+      queryClient.ensureQueryData(mappingsQueryOptions()),
+      queryClient.ensureQueryData(partOptionsQueryOptions()),
+    ]);
   },
   staticData: { title: "nav.mapping", icon: TableIcon, sortIndex: 30 },
 });
 
-function MappingPage() {
+function InstrumentsPage() {
+  const { t } = useTranslation();
+  // Both panels stay mounted, so switching between them keeps unsaved edits.
+  return (
+    <Tabs defaultValue="instruments" className="gap-4">
+      <h1 className="text-2xl font-semibold">{t("mapping.title")}</h1>
+      <TabsList>
+        <TabsTrigger value="instruments" className="px-3">{t("mapping.title")}</TabsTrigger>
+        <TabsTrigger value="options" className="px-3">{t("partOptions.title")}</TabsTrigger>
+      </TabsList>
+      <TabsContent value="instruments" keepMounted><MappingEditor /></TabsContent>
+      <TabsContent value="options" keepMounted><PartOptionsEditor /></TabsContent>
+    </Tabs>
+  );
+}
+
+function MappingEditor() {
   const { data: mappings } = useSuspenseQuery(mappingsQueryOptions());
   const [mappingCopy, setMappingCopy] = useState(JSON.stringify(mappings));
   const [mapping, setMapping] = useState<Mapping[]>(mappings || []);
@@ -68,9 +90,8 @@ function MappingPage() {
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-96px)] gap-2">
+    <div className="flex flex-col h-[calc(100vh-192px)] min-h-80 gap-2">
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold">{t("mapping.title")}</h1>
         <p className="text-sm text-muted-foreground">
           {t("mapping.description")}
         </p>

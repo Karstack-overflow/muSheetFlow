@@ -245,7 +245,8 @@
     "splitHere": "New part from here",
     "splitFromPage": "New part from page {{n}}",
     "merged": "P. {{range}}: now in \"{{name}}\".",
-    "undo": "Undo"
+    "undo": "Undo",
+    "clearValue": "Clear {{field}}"
   },
   "review": {
     "include": "Include in ZIP",
@@ -413,6 +414,25 @@
     "projectDelete": "The project could not be deleted.",
     "filesDelete": "The files could not be deleted.",
     "voiceAnalysis": "The parts could not be recognized.",
-    "voiceSplit": "The parts could not be created."
+    "voiceSplit": "The parts could not be created.",
+    "partOptionsSave": "Could not save the transpositions and clefs."
+  },
+  "partOptions": {
+    "title": "Transpositions and clefs",
+    "description": "The reviews offer these entries in every project.",
+    "keys": "Transpositions",
+    "keysHint": "Existing parts keep their value, even if you remove an entry.",
+    "clefs": "Clefs",
+    "clefsHint": "Only treble and bass clefs are recognized automatically.",
+    "newKey": "New transposition, e.g. B",
+    "clefGerman": "German name",
+    "clefEnglish": "English name",
+    "add": "Add",
+    "saved": "Transpositions and clefs saved."
+  },
+  "workDetails": {
+    "heading": "Details of the work",
+    "empty": "Title, composer, arranger and publisher for the ZIP",
+    "hint": "Saved automatically and used when you create the ZIP."
   }
 }

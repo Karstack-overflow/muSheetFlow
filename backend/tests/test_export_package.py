@@ -71,6 +71,17 @@ class ExportPackageTests(unittest.TestCase):
             write_export_zip(package, self.job, self.project, manifest)
         self.assertEqual(package.read_bytes(), package_bytes)
 
+    def test_details_entered_in_the_project_outweigh_embedded_metadata(self):
+        self.make_pdf(self.job / "part.pdf")
+        (self.project / "settings.json").write_text(
+            json.dumps({"rotation": 90, "title": "Entered", "composer": " A. Example "}), encoding="utf-8")
+        request = PackageRequest(assignments={"part.pdf": VoiceAssignment(instrument="Horn")})
+        metadata = build_export_plan("Project", self.job, self.project, request)["manifest"]["metadata"]
+        self.assertEqual((metadata["title"], metadata["composer"]), ("Entered", "A. Example"))
+        request.options.composer = ""
+        metadata = build_export_plan("Project", self.job, self.project, request)["manifest"]["metadata"]
+        self.assertEqual(metadata["composer"], "")
+
     def test_global_collisions_use_key_then_clef_then_number(self):
         assignments = {}
         for count, (name, key, clef) in enumerate([

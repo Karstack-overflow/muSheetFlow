@@ -13,6 +13,7 @@ import {
   projectSettingsMutationOptions,
 } from "@/lib/queries";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
+import WorkDetailsCard from "@/components/project/WorkDetailsCard";
 import { JobTabs } from "@/components/project/JobTabs";
 import { queryClient } from "@/main";
 
@@ -77,7 +78,8 @@ function RouteComponent() {
       >
         <JobTabs hasFiles={files.length > 0} />
 
-        <TabsContent value="upload">
+        <TabsContent value="upload" className="space-y-4">
+          <WorkDetailsCard project={project} details={settings} onChange={updateSettings} />
           <FileList
             project={project}
             files={files}
