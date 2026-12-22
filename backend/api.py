@@ -21,7 +21,8 @@ from api_jobs import (
     ExportJobRequest, background_export_task, confirm_reviewed_parts, delete_job_files, jobs_db, latest_job, load_jobs, outdated_inputs, save_job_meta, write_job_json,
 )
 from core.export_package import (
-    PackageRequest, WorkDetails, build_export_plan, load_work_details, metadata_defaults, normalize_export_key, write_export_zip,
+    PackageRequest, WorkDetails, build_export_plan, check_templates, load_work_details, metadata_defaults,
+    normalize_export_key, write_export_zip,
 )
 from core.part_options import PartOptions, load_part_options, save_part_options
 from core.export_settings import ExportSettings, load_export_settings, save_export_settings
@@ -692,6 +693,10 @@ async def get_export_settings():
 
 @app.put("/export-settings")
 async def update_export_settings(settings: ExportSettings):
+    try:
+        check_templates(settings.filename_template, settings.folder_template)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     save_export_settings(settings)
     return settings
 

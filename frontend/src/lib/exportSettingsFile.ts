@@ -4,35 +4,19 @@ export type ExportSettings = {
   filename_template: string;
   folder_template: string;
   default_register: string;
-  registerLines: string;
+  /** Instrument name to register folder. */
+  registers: Record<string, string>;
 };
 
 const TYPE = "musheetflow-export-settings";
 const TEXT_FIELDS = ["filename_template", "folder_template", "default_register"] as const;
 
-/** The settings as the server stores them: the settings file without type and version. */
-export type StoredExportSettings = {
-  filename_template: string;
-  folder_template: string;
-  default_register: string;
-  registers: Record<string, string>;
-};
-
-export function storedSettings(settings: ExportSettings, registers: Record<string, string>): StoredExportSettings {
-  return {
-    filename_template: settings.filename_template,
-    folder_template: settings.folder_template,
-    default_register: settings.default_register,
-    registers,
-  };
-}
-
-export function settingsFile(settings: ExportSettings, registers: Record<string, string>) {
-  const data = { type: TYPE, version: 1, ...storedSettings(settings, registers) };
+export function settingsFile({ filename_template, folder_template, default_register, registers }: ExportSettings) {
+  const data = { type: TYPE, version: 1, filename_template, folder_template, default_register, registers };
   return new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json" });
 }
 
-/** Read stored settings; returns null when they are incomplete or the dialog cannot show them. */
+/** Read stored settings; returns null when they are incomplete or invalid. */
 export function fromStoredSettings(data: unknown): ExportSettings | null {
   if (typeof data !== "object" || data === null) return null;
   const record = data as Record<string, unknown>;
@@ -49,7 +33,7 @@ export function fromStoredSettings(data: unknown): ExportSettings | null {
     filename_template: record.filename_template as string,
     folder_template: record.folder_template as string,
     default_register: record.default_register as string,
-    registerLines: entries.map(([instrument, register]) => `${instrument} = ${register}`).join("\n"),
+    registers: registers as Record<string, string>,
   };
 }
 

@@ -1,13 +1,13 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Folder, ListTree, Loader2, Package } from "lucide-react";
+import { ExternalLink, Folder, ListTree, Loader2, Package } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Link } from "@tanstack/react-router";
 import { api } from "@/lib/api";
-import { downloadFile } from "@/lib/download";
-import { windBandPreset } from "@/lib/registerPreset";
-import {
-  fromStoredSettings, readSettingsFile, settingsFile, storedSettings, type StoredExportSettings,
-} from "@/lib/exportSettingsFile";
+import { completeRegisters } from "@/lib/exportFolders";
+import { exportSettingsQueryOptions, resolveExportSettings } from "@/lib/exportSettings";
+import type { ExportSettings } from "@/lib/exportSettingsFile";
+import { mappingsQueryOptions } from "@/lib/queries";
 import type { JobResult } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -17,10 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 
-// Settings of versions that kept them in the browser; read until settings are saved on the server.
-const storageKey = "musheetflow.export-templates";
 const fields = ["title", "composer", "arranger", "publisher"] as const;
 type Metadata = Record<(typeof fields)[number], string>;
 type Defaults = {
@@ -31,17 +28,10 @@ type Defaults = {
   // PDFs added, removed or changed in the project since this job read it.
   outdated_files?: string[];
 };
-type Preferences = {
-  filename_template: string;
-  folder_template: string;
-  default_register: string;
-  registerLines: string;
-};
 type Assignment = Pick<JobResult, "instrument" | "voice" | "key" | "clef">;
 type Payload = {
   assignments: Record<string, Assignment>;
-  options: Partial<Metadata> & Omit<Preferences, "registerLines"> & {
-    registers: Record<string, string>;
+  options: Partial<Metadata> & ExportSettings & {
     original_filename: string | null;
     archive_id: string;
   };
@@ -51,42 +41,6 @@ type Preview = {
   metadata_conflicts: (keyof Metadata)[];
   manifest: { voices: { path: string; source: string }[]; original: { path: string } | null };
 };
-
-function readPreferences(language: string, stored: unknown): Preferences {
-  const fromServer = fromStoredSettings(stored);
-  if (fromServer) return fromServer;
-  const defaults = {
-    filename_template: "{title} - {instrument} {voice}.pdf",
-    folder_template: "{register}",
-    ...windBandPreset(language),
-  };
-  try {
-    const saved = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
-    // Settings saved without any register mapping get the wind band preset.
-    const keys = (Object.keys(defaults) as (keyof Preferences)[]).filter((key) =>
-      saved?.registerLines?.trim() || (key !== "registerLines" && key !== "default_register"));
-    for (const key of keys) {
-      if (typeof saved?.[key] === "string") defaults[key] = saved[key];
-    }
-  } catch {
-    // Settings still work when browser storage is unavailable.
-  }
-  return defaults;
-}
-
-function parseRegisters(text: string) {
-  const entries: [string, string][] = [];
-  const seen = new Set<string>();
-  for (const line of text.split("\n")) {
-    if (!line.trim()) continue;
-    const [instrument, register, ...rest] = line.split("=").map((part) => part.trim());
-    const key = instrument.toLowerCase();
-    if (!instrument || !register || rest.length || seen.has(key)) return null;
-    entries.push([instrument, register]);
-    seen.add(key);
-  }
-  return Object.fromEntries(entries);
-}
 
 function groupByFolder<Entry extends { path: string }>(entries: Entry[]) {
   const folders = new Map<string, Entry[]>();
@@ -116,26 +70,11 @@ export default function ScoreExportDialog({
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
-  // Settings live on the server, so every browser and device uses the same ones.
-  const stored = useQuery({
-    queryKey: ["export-settings"],
-    queryFn: async () => (await api.get<StoredExportSettings | null>("/export-settings")).data,
-    enabled: open,
-  });
-  const [edited, setPreferences] = useState<Preferences | null>(null);
-  const preferences = edited ?? readPreferences(i18n.language, stored.data);
-  const saveSettings = useMutation({
-    mutationFn: async (settings: StoredExportSettings) =>
-      (await api.put<StoredExportSettings>("/export-settings", settings)).data,
-    onSuccess: (settings) => queryClient.setQueryData(["export-settings"], settings),
-    onError: (cause) => setError(apiError(cause, t("scoreExport.settingsNotSaved"))),
-  });
   const [metadata, setMetadata] = useState<Partial<Metadata>>({});
   const [editedArchiveId, setArchiveId] = useState<string | null>(null);
   const [original, setOriginal] = useState("");
   const [preview, setPreview] = useState<{ data: Preview; payload: Payload } | null>(null);
   const [error, setError] = useState("");
-  const settingsInput = useRef<HTMLInputElement>(null);
   const jobUrl = `/jobs/${encodeURIComponent(jobId)}`;
   const defaults = useQuery({
     queryKey: ["jobs", jobId, "export-defaults"],
@@ -143,15 +82,23 @@ export default function ScoreExportDialog({
     enabled: open,
   });
   const previewMutation = useMutation({
-    mutationFn: async (payload: Payload) => {
+    mutationFn: async ({ assignments }: Pick<Payload, "assignments">) => {
+      // Read again each time: the folders may just have been changed in another tab.
+      const [stored, mappings] = await Promise.all([
+        queryClient.fetchQuery(exportSettingsQueryOptions()), queryClient.fetchQuery(mappingsQueryOptions()),
+      ]);
+      const settings = resolveExportSettings(stored, i18n.language);
+      const payload: Payload = {
+        assignments,
+        options: {
+          ...settings, registers: completeRegisters(settings.registers, mappings),
+          ...metadata, original_filename: original || null, archive_id: archiveId,
+        },
+      };
       const response = await api.post<Preview>(`${jobUrl}/export-preview`, payload);
       return { data: response.data, payload };
     },
-    onSuccess: (plan) => {
-      setPreview(plan);
-      // The current export proceeds even if the settings cannot be saved.
-      saveSettings.mutate(storedSettings(preferences, plan.payload.options.registers));
-    },
+    onSuccess: setPreview,
     onError: (cause) => setError(apiError(cause, t("scoreExport.error"))),
   });
   const exportMutation = useMutation({
@@ -172,7 +119,6 @@ export default function ScoreExportDialog({
   });
   const archiveId = editedArchiveId ?? defaults.data?.archive_id ?? "";
   const busy = previewMutation.isPending || exportMutation.isPending;
-  const registers = parseRegisters(preferences.registerLines);
   const metadataConflicts = preview?.data.metadata_conflicts ??
     defaults.data?.metadata_conflicts.filter((field) => metadata[field] === undefined) ?? [];
   const included = results.filter((result) => !result.excluded);
@@ -190,15 +136,10 @@ export default function ScoreExportDialog({
 
   function previewPaths() {
     clearPreview();
-    if (!registers) return;
-    const { filename_template, folder_template, default_register } = preferences;
     const assignments = Object.fromEntries(included.map(({ temp_file, instrument, voice, key, clef }) => [
       temp_file, { instrument, voice, key, clef },
     ]));
-    previewMutation.mutate({
-      assignments,
-      options: { filename_template, folder_template, default_register, ...metadata, registers, original_filename: original || null, archive_id: archiveId },
-    });
+    previewMutation.mutate({ assignments });
   }
 
   return (
@@ -257,67 +198,6 @@ export default function ScoreExportDialog({
               })}
             </p>
           )}
-          <details className="space-y-3">
-            <summary className="cursor-pointer text-sm font-medium">{t("scoreExport.templates")}</summary>
-            {(["filename_template", "folder_template", "default_register"] as const).map((field) => (
-              <Label key={field} className="grid gap-1">
-                {t(`scoreExport.${field}`)}
-                <Input value={preferences[field]} maxLength={field === "default_register" ? 120 : 240}
-                  onChange={(event) => {
-                    setPreferences({ ...preferences, [field]: event.target.value });
-                    clearPreview();
-                  }}
-                />
-              </Label>
-            ))}
-            <p className="text-xs text-muted-foreground">
-              {t("scoreExport.placeholders")} <code>title, composer, arranger, instrument, register, voice, key, clef, archive_id</code>
-            </p>
-            <Label className="grid gap-1">
-              {t("scoreExport.registers")}
-              <Textarea rows={8} value={preferences.registerLines} placeholder={t("scoreExport.registerExample")}
-                onChange={(event) => {
-                  setPreferences({ ...preferences, registerLines: event.target.value });
-                  clearPreview();
-                }}
-              />
-            </Label>
-            {!registers && <p role="alert" className="text-sm text-destructive">{t("scoreExport.invalidRegisters")}</p>}
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => {
-                setPreferences({ ...preferences, ...windBandPreset(i18n.language) });
-                clearPreview();
-              }}>
-                {t("scoreExport.windBandPreset")}
-              </Button>
-              <Button type="button" variant="outline" size="sm" disabled={!registers} onClick={() => {
-                if (!registers) return;
-                downloadFile("musheetflow-export-settings.json", settingsFile(preferences, registers));
-              }}>
-                {t("scoreExport.saveSettings")}
-              </Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => settingsInput.current?.click()}>
-                {t("scoreExport.loadSettings")}
-              </Button>
-              <input ref={settingsInput} type="file" accept="application/json,.json" hidden
-                onChange={async (event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = "";
-                  if (!file) return;
-                  const loaded = readSettingsFile(await file.text());
-                  if (!loaded) {
-                    setError(t("scoreExport.invalidSettings"));
-                    return;
-                  }
-                  setError("");
-                  setPreferences(loaded);
-                  clearPreview();
-                  const loadedRegisters = parseRegisters(loaded.registerLines);
-                  if (loadedRegisters) saveSettings.mutate(storedSettings(loaded, loadedRegisters));
-                }}
-              />
-            </div>
-          </details>
           <Label className="grid gap-1">
             {t("scoreExport.original")}
             <Select value={original} items={originalChoices} disabled={busy}
@@ -348,6 +228,11 @@ export default function ScoreExportDialog({
             ))}
           </details>
         </fieldset>
+        {/* A new tab keeps what was entered here. */}
+        <Link to="/mapping" search={{ tab: "folders" }} target="_blank" onClick={clearPreview}
+          className="inline-flex w-fit items-center gap-1.5 text-sm text-primary underline-offset-4 hover:underline">
+          <ExternalLink className="size-4" aria-hidden="true" /> {t("scoreExport.editFolders")}
+        </Link>
         {(error || defaults.isError) && <p role="alert" className="text-sm text-destructive">{error || t("scoreExport.error")}</p>}
         {preview && (
           <section className="space-y-2" ref={(node) => node?.scrollIntoView({ block: "nearest" })}>
@@ -383,7 +268,7 @@ export default function ScoreExportDialog({
               {t("scoreExport.create")}
             </Button>
           ) : (
-            <Button onClick={previewPaths} disabled={busy || included.length === 0 || !registers}>
+            <Button onClick={previewPaths} disabled={busy || included.length === 0}>
               {previewMutation.isPending ? <Loader2 className="animate-spin" /> : <ListTree />}
               {t("scoreExport.preview")}
             </Button>
