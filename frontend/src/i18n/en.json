@@ -26,7 +26,7 @@
     "step2Title": "2. Add scores",
     "step2Desc": "Upload the scanned set, single parts or a ZIP.",
     "step3Title": "3. Split parts",
-    "step3Desc": "Split a full set by voices, check the open cases and start processing.",
+    "step3Desc": "Split a full set by voices, check the open cases and create the ZIP.",
     "step4Title": "4. Check and export",
     "step4Desc": "Compare the assignments with the head of the page and create the ZIP.",
     "tech": "Technology",
@@ -57,8 +57,7 @@
   },
   "project": {
     "managePdfs": "Scores",
-    "exportSettings": "Processing",
-    "finishedParts": "Go to the finished parts",
+    "exportSettings": "ZIP",
     "prepare": "Prepare",
     "parts": "Parts"
   },
@@ -134,9 +133,9 @@
     "emptyTitle": "Add your scores",
     "selectAll": "Select all files",
     "select": "Select {{name}}",
-    "continue": "Continue to processing",
-    "exported_one": "{{count}} PDF will be processed",
-    "exported_other": "{{count}} PDFs will be processed",
+    "continue": "Continue to the ZIP",
+    "exported_one": "{{count}} PDF goes into the ZIP",
+    "exported_other": "{{count}} PDFs go into the ZIP",
     "splitInto_one": "Split into {{count}} part",
     "splitInto_other": "Split into {{count}} parts",
     "next": "Continue",
@@ -144,7 +143,7 @@
     "uploaded_other": "{{count}} PDFs uploaded"
   },
   "scoreExport": {
-    "outdated": "The project changed since these parts were processed ({{count}} PDF: {{files}}). This ZIP contains the parts as they were then. Start the processing again under \"Processing\" in the project for the current version.",
+    "outdated": "The project has changed since ({{count}} PDF: {{files}}). This ZIP contains the former state. Open the “ZIP” step of the project to get the current version.",
     "open": "Create ZIP",
     "description": "Check the details of the work, look at the contents, create the ZIP.",
     "title": "Title",
@@ -328,15 +327,14 @@
     "success": "Imported {{count}} PDF(s)."
   },
   "export": {
-    "title": "Processing",
     "deskew": "Auto-straighten",
     "deskewDesc": "Automatically straightens crooked scanned scores. Works best when the skew is not too extreme.",
     "contrast": "Auto-contrast",
     "contrastDesc": "Automatically improves the contrast of scanned scores. Works best when scores are slightly faded or unevenly lit.",
     "removeWhitePages": "Remove blank pages",
     "removeWhitePagesDesc": "Skips pages that contain (almost) no black pixels (notes).",
-    "autoTightCrop": "Auto tight crop per page",
-    "autoTightCropDesc": "Within the manual crop, detects the bounding box of the actual notes on each page and scales it to A4.",
+    "autoTightCrop": "Remove empty margins automatically",
+    "autoTightCropDesc": "Finds the music on every page and enlarges it to A4. Trim fixed margins in “Prepare”.",
     "quality": "Output quality",
     "outputFormat": "Output format",
     "selectOutputFormat": "Select format",
@@ -347,10 +345,6 @@
     "selectLanguage": "Select OCR language",
     "german": "German",
     "english": "English",
-    "bgNote": "What happens next",
-    "bgNoteDesc": "The PDFs are processed in the background. Then you review the parts and create the ZIP.",
-    "starting": "Starting...",
-    "startProcessing": "Start processing",
     "error": "Processing could not be started."
   },
   "jobs": {
@@ -361,7 +355,7 @@
     "assignInstruments": "Review parts",
     "downloadZip": "Download ZIP",
     "deleteJob": "Delete",
-    "noJobs": "No finished parts yet. They appear once you start the processing in a project.",
+    "noJobs": "No finished parts yet. They are made when you open the “ZIP” step of a project.",
     "deleteTitle": "Delete finished parts \"{{name}}\"",
     "deleteConfirm": "Delete the finished parts \"{{name}}\" and their ZIP? The scores in the project are kept.",
     "cancel": "Cancel",
@@ -376,7 +370,7 @@
     "outputLanguageDesc": "In this language, the instruments will be output for filenames.",
     "german": "German",
     "english": "English",
-    "save": "Save",
+    "save": "Save again",
     "downloadZip": "Download ZIP",
     "finalized": "ZIP created. You can download it now.",
     "topPlacement": "Move preview down",
@@ -385,13 +379,14 @@
     "assignHint": "Check the open parts against the page headings. Then create the ZIP, sorted by register.",
     "saved": "Saved",
     "viewSettings": "Language and preview",
-    "outputLanguageLocked": "Save your changes before switching the language.",
+    "outputLanguageLocked": "The changes are still being saved.",
     "processing": "Processing parts",
     "processingHint": "You can leave this page. The processing continues in the background.",
     "failed": "\"{{project}}\" could not be processed",
     "allChecked": "Everything is checked. You can create the ZIP now.",
     "ocrText": "Recognized text: {{text}}",
-    "leave": "There are unsaved changes. Leave the page anyway?"
+    "saving": "Saving…",
+    "previewSettings": "Move the preview"
   },
   "mapping": {
     "title": "Instruments",
@@ -440,7 +435,8 @@
     "filesDelete": "The files could not be deleted.",
     "voiceAnalysis": "The parts could not be recognized.",
     "voiceSplit": "The parts could not be created.",
-    "partOptionsSave": "Could not save the transpositions and clefs."
+    "partOptionsSave": "Could not save the transpositions and clefs.",
+    "jobResults": "Corrections not saved"
   },
   "partOptions": {
     "title": "Transpositions and clefs",
@@ -471,5 +467,14 @@
     "header": "Top of the first page",
     "remove": "Delete {{name}}",
     "saveError": "Part not saved"
+  },
+  "zip": {
+    "options": "Appearance of the pages",
+    "optionsHint": "Format, contrast, quality",
+    "settingsChanged": "The appearance was changed. Process the pages again to apply it.",
+    "process": "Process the pages",
+    "processAgain": "Process again",
+    "processAnyway": "Process anyway",
+    "openReview": "The parts of this PDF are still being checked: {{files}}. Finish that first, so that all parts end up in the ZIP."
   }
 }

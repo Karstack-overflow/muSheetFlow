@@ -9,6 +9,8 @@ export type Job = {
   target_language: "Deutsch" | "English"
   error?: string
   result_file?: string
+  /** How the pages were drawn. Missing in jobs of older versions. */
+  page_settings?: Record<string, unknown>
 }
 
 export type Mapping = {

@@ -23,6 +23,7 @@ original project's. Like the original, it is licensed under the [GPL-3.0](LICENS
 - **Voice splitting** — Suggest instrument, part, key and clef, review the page groups and create separate PDFs that retain the source PDF's embedded title and author when available
 - **Export pipeline** — Generate enhanced PDFs with searchable text layers
 - **ZIP by register** — One folder per register with a `manifest.json`; the part list is also available as CSV
+- **Automatic processing** — Finished parts are made when the ZIP step opens; unchanged confirmed parts are reused
 - **Job tracking** — Background processing with real-time progress monitoring
 
 ## Tech Stack

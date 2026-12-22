@@ -26,7 +26,7 @@
     "step2Title": "2. Noten hinzufügen",
     "step2Desc": "Lade den gescannten Satz, einzelne Stimmen oder ein ZIP hoch.",
     "step3Title": "3. Stimmen trennen",
-    "step3Desc": "Trenne einen ganzen Satz nach Stimmen, prüfe die offenen Fälle und starte die Verarbeitung.",
+    "step3Desc": "Trenne einen ganzen Satz nach Stimmen, prüfe die offenen Fälle und erstelle das ZIP.",
     "step4Title": "4. Prüfen und exportieren",
     "step4Desc": "Kontrolliere die Zuordnungen am Notenkopf und erstelle das ZIP.",
     "tech": "Technik",
@@ -57,8 +57,7 @@
   },
   "project": {
     "managePdfs": "Noten",
-    "exportSettings": "Verarbeitung",
-    "finishedParts": "Zu den fertigen Noten",
+    "exportSettings": "ZIP",
     "prepare": "Vorbereiten",
     "parts": "Stimmen"
   },
@@ -134,9 +133,9 @@
     "emptyTitle": "Noten hinzufügen",
     "selectAll": "Alle Dateien auswählen",
     "select": "{{name}} auswählen",
-    "continue": "Weiter zur Verarbeitung",
-    "exported_one": "{{count}} PDF geht in die Verarbeitung",
-    "exported_other": "{{count}} PDFs gehen in die Verarbeitung",
+    "continue": "Weiter zum ZIP",
+    "exported_one": "{{count}} PDF kommt ins ZIP",
+    "exported_other": "{{count}} PDFs kommen ins ZIP",
     "splitInto_one": "Aufgeteilt in {{count}} Stimme",
     "splitInto_other": "Aufgeteilt in {{count}} Stimmen",
     "next": "Weiter",
@@ -144,7 +143,7 @@
     "uploaded_other": "{{count}} PDFs hochgeladen"
   },
   "scoreExport": {
-    "outdated": "Das Projekt hat sich seit dieser Verarbeitung geändert ({{count}} PDF: {{files}}). Dieses ZIP enthält den Stand von damals. Starte im Projekt unter „Verarbeitung“ neu, um die aktuelle Fassung zu erhalten.",
+    "outdated": "Das Projekt hat sich seither geändert ({{count}} PDF: {{files}}). Dieses ZIP enthält den Stand von damals. Öffne im Projekt den Schritt „ZIP“, um die aktuelle Fassung zu erhalten.",
     "open": "ZIP erstellen",
     "description": "Angaben zum Werk prüfen, Inhalt ansehen, ZIP erstellen.",
     "title": "Titel",
@@ -328,15 +327,14 @@
     "success": "{{count}} PDF(s) importiert."
   },
   "export": {
-    "title": "Verarbeitung",
     "deskew": "Auto-Begradigung",
     "deskewDesc": "Begradigt schief eingescannte Noten automatisch. Funktioniert am besten, wenn die Schieflage nicht zu extrem ist.",
     "contrast": "Auto-Kontrast",
     "contrastDesc": "Verbessert automatisch den Kontrast der eingescannten Noten. Funktioniert am besten, wenn die Noten leicht verblasst oder ungleichmässig beleuchtet sind.",
     "removeWhitePages": "Leere Seiten überspringen",
     "removeWhitePagesDesc": "Verwirft Seiten, die (fast) keine schwarzen Pixel (Noten) enthalten.",
-    "autoTightCrop": "Automatischer enger Zuschnitt pro Seite",
-    "autoTightCropDesc": "Erkennt innerhalb des manuellen Zuschnitts pro Seite den Bereich der Noten und skaliert ihn auf A4.",
+    "autoTightCrop": "Leere Ränder automatisch entfernen",
+    "autoTightCropDesc": "Sucht auf jeder Seite den Bereich der Noten und vergrössert ihn auf A4. Feste Ränder schneidest du unter „Vorbereiten“ weg.",
     "quality": "Ausgabequalität",
     "outputFormat": "Ausgabeformat",
     "selectOutputFormat": "Format wählen",
@@ -347,10 +345,6 @@
     "selectLanguage": "OCR Sprache wählen",
     "german": "Deutsch",
     "english": "English",
-    "bgNote": "So geht es weiter",
-    "bgNoteDesc": "Die PDFs werden im Hintergrund verarbeitet. Danach prüfst du die Stimmen und erstellst das ZIP.",
-    "starting": "Starte...",
-    "startProcessing": "Verarbeitung starten",
     "error": "Die Verarbeitung konnte nicht gestartet werden."
   },
   "jobs": {
@@ -361,7 +355,7 @@
     "assignInstruments": "Stimmen prüfen",
     "downloadZip": "ZIP herunterladen",
     "deleteJob": "Löschen",
-    "noJobs": "Noch keine fertigen Noten. Sie entstehen, wenn du in einem Projekt die Verarbeitung startest.",
+    "noJobs": "Noch keine fertigen Noten. Sie entstehen, wenn du in einem Projekt den Schritt „ZIP“ öffnest.",
     "deleteTitle": "Fertige Noten „{{name}}“ löschen",
     "deleteConfirm": "Sollen die fertigen Noten „{{name}}“ mit ihrem ZIP gelöscht werden? Die Noten im Projekt bleiben erhalten.",
     "cancel": "Abbrechen",
@@ -376,7 +370,7 @@
     "outputLanguageDesc": "In dieser Sprache werden die Instrumente für Dateinamen ausgegeben.",
     "german": "Deutsch",
     "english": "English",
-    "save": "Speichern",
+    "save": "Erneut speichern",
     "downloadZip": "ZIP herunterladen",
     "finalized": "ZIP erstellt. Du kannst es jetzt herunterladen.",
     "topPlacement": "Vorschau nach unten verschieben",
@@ -385,13 +379,14 @@
     "assignHint": "Kontrolliere die offenen Stimmen am Notenkopf. Danach erstellst du das ZIP, sortiert nach Registern.",
     "saved": "Gespeichert",
     "viewSettings": "Sprache und Vorschau",
-    "outputLanguageLocked": "Speichere zuerst deine Änderungen, um die Sprache zu wechseln.",
+    "outputLanguageLocked": "Die Änderungen werden noch gespeichert.",
     "processing": "Stimmen werden verarbeitet",
     "processingHint": "Du kannst die Seite verlassen. Die Verarbeitung läuft im Hintergrund weiter.",
     "failed": "„{{project}}“ konnte nicht verarbeitet werden",
     "allChecked": "Alles geprüft. Du kannst jetzt das ZIP erstellen.",
     "ocrText": "Erkannter Text: {{text}}",
-    "leave": "Es gibt ungespeicherte Änderungen. Seite trotzdem verlassen?"
+    "saving": "Wird gespeichert…",
+    "previewSettings": "Vorschau verschieben"
   },
   "mapping": {
     "title": "Instrumente",
@@ -440,7 +435,8 @@
     "filesDelete": "Die Dateien konnten nicht gelöscht werden.",
     "voiceAnalysis": "Die Stimmen konnten nicht erkannt werden.",
     "voiceSplit": "Die Stimmen konnten nicht erstellt werden.",
-    "partOptionsSave": "Die Stimmungen und Schlüssel konnten nicht gespeichert werden."
+    "partOptionsSave": "Die Stimmungen und Schlüssel konnten nicht gespeichert werden.",
+    "jobResults": "Korrekturen nicht gespeichert"
   },
   "partOptions": {
     "title": "Stimmungen und Schlüssel",
@@ -471,5 +467,14 @@
     "header": "Kopf der ersten Seite",
     "remove": "{{name}} löschen",
     "saveError": "Stimme nicht gespeichert"
+  },
+  "zip": {
+    "options": "Darstellung der Noten",
+    "optionsHint": "Format, Kontrast, Qualität",
+    "settingsChanged": "Die Darstellung wurde geändert. Verarbeite die Noten neu, damit sie gilt.",
+    "process": "Noten verarbeiten",
+    "processAgain": "Neu verarbeiten",
+    "processAnyway": "Trotzdem verarbeiten",
+    "openReview": "Hier ist die Prüfung der Stimmen noch offen: {{files}}. Schliesse sie zuerst ab, damit alle Stimmen im ZIP landen."
   }
 }

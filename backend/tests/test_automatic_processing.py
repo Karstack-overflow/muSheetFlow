@@ -1,0 +1,123 @@
+"""Only synthetic PDFs: what a repeated run of a project keeps and what it computes again."""
+import json
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+import pymupdf as fitz
+from fastapi.testclient import TestClient
+
+import api
+import api_jobs
+
+HORN = {"instrument": "Horn", "voice": "1", "key": "F", "clef": ""}
+
+
+class AutomaticProcessingTests(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.project = Path(directory.name) / "uploads" / "Suite"
+        self.exports = Path(directory.name) / "exports"
+        self.project.mkdir(parents=True)
+        self.exports.mkdir()
+        self.jobs = {}
+        for module in (api, api_jobs):
+            for name, value in (("UPLOAD_DIR", str(self.project.parent)), ("OUTPUT_DIR", str(self.exports)),
+                                ("jobs_db", self.jobs)):
+                patcher = patch.object(module, name, value)
+                patcher.start()
+                self.addCleanup(patcher.stop)
+        self.client = TestClient(api.app)
+        for name in ("a.pdf", "b.pdf"):
+            self.write(name, name)
+        self.assign("a.pdf")
+
+    def write(self, name, text):
+        with fitz.open() as pdf:
+            pdf.new_page(width=300, height=400).insert_text((30, 200), text)
+            pdf.save(self.project / name)
+
+    def assign(self, name, **changes):
+        response = self.client.put(f"/projects/Suite/files/{name}/assignment", json={**HORN, **changes})
+        self.assertEqual(response.status_code, 200, response.text)
+
+    def run_job(self, **settings):
+        """Start a run and return its results and the PDFs drawn again."""
+        from core import processor
+        drawn = []
+        original = processor.process_pdf_document_pct
+
+        def draw(path, **options):
+            drawn.append(Path(path).name)
+            return original(path, **options)
+
+        body = {"crop": {"x": 0, "y": 0, "width": 100, "height": 100}, "auto_deskew": False, "auto_enhance": False,
+                "automatic": True, **settings}
+        with patch.object(processor, "process_pdf_document_pct", draw):
+            self.job_id = self.client.post("/projects/Suite/export", json=body).json()["job_id"]
+        self.assertEqual(self.jobs[self.job_id]["status"], "awaiting_assignment", self.jobs[self.job_id].get("error"))
+        results = {part["original_filename"]: part for part in self.client.get(f"/jobs/{self.job_id}/results").json()}
+        return results, sorted(drawn)
+
+    def outdated(self):
+        return self.client.get("/projects/Suite/processing").json()["outdated_files"]
+
+    def test_draws_only_what_changed(self):
+        self.assertIsNone(self.client.get("/projects/Suite/processing").json()["job"])
+        self.assertEqual(self.run_job()[1], ["a.pdf", "b.pdf"])
+        self.assertEqual(self.outdated(), [])
+        self.assign("a.pdf", voice="2")
+        self.assertEqual(self.outdated(), ["a.pdf"])
+        results, drawn = self.run_job()
+        self.assertEqual(drawn, ["b.pdf"])  # Not confirmed, so its suggestion is made again.
+        self.assertEqual(results["a.pdf"]["voice"], "2")
+        self.assertTrue((self.exports / self.job_id / results["a.pdf"]["temp_file"]).is_file())
+        self.write("a.pdf", "new pages")
+        self.assign("a.pdf")
+        self.assertIn("a.pdf", self.run_job()[1])
+        self.assertIn("a.pdf", self.run_job(jpeg_quality=40)[1])
+
+    def test_reviewed_parts_and_exclusions_survive_the_next_run(self):
+        results, _ = self.run_job()
+        results["b.pdf"].update(HORN, voice="3", reviewed=True)
+        results["a.pdf"]["excluded"] = True
+        url = f"/jobs/{self.job_id}/results"
+        self.assertEqual(self.client.post(url, json=list(results.values())).status_code, 200)
+        self.assertEqual(self.outdated(), [])
+        results, drawn = self.run_job()
+        self.assertEqual(drawn, [])
+        self.assertEqual((results["b.pdf"]["voice"], results["b.pdf"]["assignment_source"]), ("3", "confirmed"))
+        self.assertTrue(results["a.pdf"]["excluded"])
+
+    def test_corrections_in_an_older_job_leave_the_project_alone(self):
+        results, _ = self.run_job(automatic=False)
+        old = self.job_id
+        self.jobs[old]["created_at"] = "2000-01-01T00:00:00+00:00"
+        self.run_job()
+        results["a.pdf"].update(voice="9", reviewed=True)
+        self.assertEqual(self.client.post(f"/jobs/{old}/results", json=list(results.values())).status_code, 200)
+        record = json.loads((self.project / ".voice-assignments" / "a.pdf.json").read_text())
+        self.assertEqual(record["assignment"], HORN)
+
+    def test_replaces_only_automatic_runs_without_a_zip(self):
+        self.run_job(automatic=False)
+        manual = self.job_id
+        self.run_job()
+        replaced = self.job_id
+        self.run_job()
+        with_zip = self.job_id
+        self.jobs[with_zip].update(status="completed", result_file=f"export-{with_zip}.zip")
+        self.run_job()
+        self.assertEqual(set(self.jobs), {manual, with_zip, self.job_id})
+        self.assertFalse((self.exports / replaced).exists())
+
+    def test_automatic_start_joins_a_running_job(self):
+        self.jobs["busy"] = {"id": "busy", "project": "Suite", "status": "processing"}
+        response = self.client.post("/projects/Suite/export", json={"crop": {}, "automatic": True})
+        self.assertEqual(response.json(), {"job_id": "busy"})
+
+
+if __name__ == "__main__":
+    unittest.main()

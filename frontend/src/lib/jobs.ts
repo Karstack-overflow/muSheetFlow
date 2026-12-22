@@ -1,4 +1,4 @@
-import type { Job } from "./types";
+import type { Job, ProjectSettings } from "./types";
 
 const started = (job: Job) => (job.created_at ? Date.parse(job.created_at) : 0);
 
@@ -7,8 +7,28 @@ export function newestFirst(jobs: Job[]) {
   return [...jobs].sort((a, b) => started(b) - started(a));
 }
 
-/** The job a project should link to, or undefined if it is unclear which one is newest. */
-export function latestJob(jobs: Job[]) {
-  const [latest] = newestFirst(jobs);
-  return jobs.length === 1 || latest?.created_at ? latest : undefined;
+/** The request that processes a project with its settings. */
+export function processingRequest(settings: ProjectSettings) {
+  return {
+    rotation: settings.rotation,
+    do_split: settings.do_split,
+    crop: { x: settings.crop_x, y: settings.crop_y, width: settings.crop_w, height: settings.crop_h },
+    target_language: settings.target_language,
+    output_format: settings.output_format || "A4 Portrait",
+    auto_deskew: settings.auto_deskew ?? true,
+    auto_enhance: settings.auto_enhance ?? true,
+    remove_white_pages: settings.remove_white_pages ?? false,
+    auto_tight_crop: settings.auto_tight_crop ?? false,
+    jpeg_quality: settings.jpeg_quality ?? 70,
+  };
+}
+
+/** Whether the pages of a job would look different with the current settings. */
+export function settingsChanged(job: Job, settings: ProjectSettings) {
+  const request: Record<string, unknown> = processingRequest(settings);
+  if (job.target_language !== settings.target_language) return true;
+  const { crop, ...rest } = job.page_settings ?? {};
+  const before = { ...rest, ...(crop as Record<string, unknown> | undefined) };
+  const now = { ...request, ...(request.crop as Record<string, unknown>) };
+  return Object.entries(now).some(([name, value]) => name in before && before[name as keyof typeof before] !== value);
 }
