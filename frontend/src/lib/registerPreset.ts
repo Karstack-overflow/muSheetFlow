@@ -47,8 +47,7 @@ const WIND_BAND: { de: string; en: string; instruments: string[] }[] = [
 
 export function windBandPreset(language: string) {
   const german = language.startsWith("de");
-  const lines = WIND_BAND.flatMap((register) =>
-    register.instruments.map((instrument) => `${instrument} = ${german ? register.de : register.en}`),
-  );
-  return { registerLines: lines.join("\n"), default_register: german ? "Sonstige" : "Other" };
+  const registers = Object.fromEntries(WIND_BAND.flatMap((register) =>
+    register.instruments.map((instrument) => [instrument, german ? register.de : register.en])));
+  return { registers, default_register: german ? "Sonstige" : "Other" };
 }

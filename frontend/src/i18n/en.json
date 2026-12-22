@@ -151,19 +151,14 @@
     "arranger": "Arranger",
     "publisher": "Publisher",
     "archiveId": "Archive ID (optional)",
-    "templates": "Templates and registers",
     "filename_template": "Filename template",
-    "folder_template": "Register folder template",
-    "default_register": "Register for unmapped parts",
+    "folder_template": "Folder name template",
+    "default_register": "Folder for all other instruments",
     "placeholders": "Put placeholders in braces.",
-    "registers": "Register mapping (instrument = register)",
-    "registerExample": "Clarinet = Woodwind\nTrumpet = Brass",
-    "invalidRegisters": "Use one unique instrument and one register name per line.",
-    "windBandPreset": "Use wind band registers",
+    "windBandPreset": "Use wind band folders",
     "saveSettings": "Back up as file",
     "loadSettings": "Load from file",
     "invalidSettings": "The file holds no muSheetFlow export settings.",
-    "settingsNotSaved": "The settings could not be saved on the server.",
     "original": "Include the unchanged original in the ZIP",
     "selected": "Select files ({{count}} of {{total}})",
     "preview": "Continue to contents",
@@ -173,7 +168,8 @@
     "contents": "Contents of the ZIP",
     "manifest": "parts and clefs, machine-readable",
     "noOriginal": "No original",
-    "again": "Create new ZIP"
+    "again": "Create new ZIP",
+    "editFolders": "Change folders and file names"
   },
   "voiceSplit": {
     "saveDraft": "Save draft",
@@ -483,5 +479,24 @@
     "processAgain": "Process again",
     "processAnyway": "Process anyway",
     "openReview": "The parts of this PDF are still being checked: {{files}}. Finish that first, so that all parts end up in the ZIP."
+  },
+  "folders": {
+    "title": "Folders in the ZIP",
+    "description": "Choose the ZIP folder of every instrument. This applies to all projects.",
+    "byInstrument": "Instruments",
+    "byInstrumentHint": "Pick a folder or type a new name.",
+    "folders": "Folders",
+    "foldersHint": "A new name applies to all instruments in the folder. The leading number sets the order.",
+    "rename": "Rename folder “{{name}}”",
+    "folderOf": "Folder for {{name}}",
+    "instruments_one": "{{count}} instrument",
+    "instruments_other": "{{count}} instruments",
+    "missing_one": "{{count}} instrument without a folder goes to “{{folder}}”",
+    "missing_other": "{{count}} instruments without a folder go to “{{folder}}”",
+    "templates": "File names, backup and restore",
+    "saved": "Folders saved.",
+    "saveError": "The folders could not be saved.",
+    "loadError": "The folders could not be loaded.",
+    "loaded": "File loaded. Choose “Save” to apply it."
   }
 }

@@ -51,6 +51,15 @@ class ExportSettingsTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 422)
         self.assertFalse(self.file.exists())
 
+    def test_rejects_templates_no_zip_could_use(self):
+        for template in ("", "{unknown}", "{title", "a/{register}"):
+            for field in ("filename_template", "folder_template"):
+                with self.subTest(template=template, field=field):
+                    response = self.client.put("/export-settings", json={**SETTINGS, field: template})
+                    self.assertEqual(response.status_code, 422)
+                    self.assertIsInstance(response.json()["detail"], str)
+        self.assertFalse(self.file.exists())
+
     def test_unreadable_or_foreign_files_count_as_not_saved(self):
         for content in ("{", json.dumps({"type": "other", "version": 1, **SETTINGS}), "[]"):
             with self.subTest(content=content):

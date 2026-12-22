@@ -55,7 +55,7 @@ Liegen Karten quer im PDF, sie vor dem Aufteilen im Schritt **Vorbereiten** dreh
 
 ## Angaben zum Werk vorab eintragen
 
-Titel, Komponist, Arrangeur, Verlag und Archiv-ID kannst du jederzeit im Projekt unter **Angaben zum Werk** eintragen. Sie werden automatisch gespeichert und stehen beim Erstellen des ZIP schon im Dialog. Vorlagen und Register gelten für alle Projekte und bleiben nach dem ersten Mal gespeichert.
+Titel, Komponist, Arrangeur, Verlag und Archiv-ID kannst du jederzeit im Projekt unter **Angaben zum Werk** eintragen. Sie werden automatisch gespeichert und stehen beim Erstellen des ZIP schon im Dialog. In welchem Ordner jedes Instrument im ZIP landet, legst du unter **Instrumente** im Reiter **Ordner im ZIP** fest. Das gilt für alle Projekte. Einen Ordner benennst du unter **Ordner** für alle seine Instrumente auf einmal um. Instrumente ohne Ordner kommen in den Ordner für alle übrigen. Am Schluss **Speichern** wählen.
 
 ## Eine Korrektur exportieren
 
@@ -80,7 +80,7 @@ Alles liegt im Datenverzeichnis `data` auf deinem Server. Eine Datenbank gibt es
 | Zuordnungen der fertigen Noten | `exports/<ID>/results.json` | **Stimmenliste** (CSV für Excel oder LibreOffice), `manifest.json` im ZIP |
 | Schreibweisen der Instrumente | `instrument_mapping.json` | Datei kopieren |
 | Auswahl der Stimmungen und Schlüssel | `part_options.json` | Datei kopieren |
-| Vorlagen und Register | `export_settings.json` | **Als Datei sichern** im Dialog **ZIP erstellen** |
+| Ordner im ZIP und Dateinamen | `export_settings.json` | **Als Datei sichern** unter **Instrumente**, Reiter **Ordner im ZIP** |
 
 Die **Stimmenliste** steht bei den fertigen Noten. Sie enthält alle Stimmen mit Seitenzahl und dem Vermerk, ob sie ins ZIP kommen, und zeigt den Stand auf dem Bildschirm. Die Dateinamen im ZIP enthalten den Notenschlüssel nur, wenn sich zwei Stimmen sonst nicht unterscheiden. Wer ihn immer im Namen will, ergänzt `{clef}` in der Dateinamensvorlage.
 

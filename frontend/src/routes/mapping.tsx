@@ -17,6 +17,7 @@ import {
   mappingSaveMutationOptions,
   partOptionsQueryOptions,
 } from "../lib/queries";
+import ExportFoldersEditor from "@/components/ExportFoldersEditor";
 import PartOptionsEditor from "@/components/PartOptionsEditor";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Mapping } from "@/lib/types";
@@ -25,7 +26,13 @@ import { queryClient } from "@/main";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 
+const tabs = ["instruments", "options", "folders"] as const;
+
 export const Route = createFileRoute("/mapping")({
+  validateSearch: (search: Record<string, unknown>): { tab?: (typeof tabs)[number] } => {
+    const tab = tabs.find((name) => name === search.tab);
+    return tab ? { tab } : {};
+  },
   component: InstrumentsPage,
   loader: async ({ context: { queryClient } }) => {
     await Promise.all([
@@ -38,16 +45,20 @@ export const Route = createFileRoute("/mapping")({
 
 function InstrumentsPage() {
   const { t } = useTranslation();
-  // Both panels stay mounted, so switching between them keeps unsaved edits.
+  const { tab = "instruments" } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  // All panels stay mounted, so switching between them keeps unsaved edits.
   return (
-    <Tabs defaultValue="instruments" className="gap-4">
+    <Tabs value={tab} onValueChange={(next) => navigate({ search: { tab: next }, replace: true })} className="gap-4">
       <h1 className="text-2xl font-semibold">{t("mapping.title")}</h1>
       <TabsList>
         <TabsTrigger value="instruments" className="px-3">{t("mapping.title")}</TabsTrigger>
         <TabsTrigger value="options" className="px-3">{t("partOptions.title")}</TabsTrigger>
+        <TabsTrigger value="folders" className="px-3">{t("folders.title")}</TabsTrigger>
       </TabsList>
       <TabsContent value="instruments" keepMounted><MappingEditor /></TabsContent>
       <TabsContent value="options" keepMounted><PartOptionsEditor /></TabsContent>
+      <TabsContent value="folders" keepMounted><ExportFoldersEditor /></TabsContent>
     </Tabs>
   );
 }

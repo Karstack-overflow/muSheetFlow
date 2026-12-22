@@ -99,6 +99,12 @@ def _template_parts(template, allowed):
     return parts
 
 
+def check_templates(filename_template, folder_template):
+    """Raise ValueError for templates no ZIP could be made with."""
+    _template_parts(filename_template, FILE_FIELDS)
+    _template_parts(folder_template, FOLDER_FIELDS)
+
+
 def _render(parts, values, fallback):
     missing = "\x00"
     text = "".join(

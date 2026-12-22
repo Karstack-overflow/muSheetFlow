@@ -151,19 +151,14 @@
     "arranger": "Arrangeur",
     "publisher": "Verlag",
     "archiveId": "Archiv-ID (optional)",
-    "templates": "Vorlagen und Register",
     "filename_template": "Dateinamensvorlage",
-    "folder_template": "Vorlage für den Registerordner",
-    "default_register": "Register für nicht zugeordnete Stimmen",
+    "folder_template": "Vorlage für den Ordnernamen",
+    "default_register": "Ordner für alle übrigen Instrumente",
     "placeholders": "Platzhalter in geschweiften Klammern.",
-    "registers": "Registerzuordnung (Instrument = Register)",
-    "registerExample": "Klarinette = Holzbläser\nTrompete = Blechbläser",
-    "invalidRegisters": "Je Zeile ein eindeutiges Instrument mit einem Registernamen angeben.",
-    "windBandPreset": "Blasorchester-Register einsetzen",
+    "windBandPreset": "Blasorchester-Ordner einsetzen",
     "saveSettings": "Als Datei sichern",
     "loadSettings": "Aus Datei laden",
     "invalidSettings": "Die Datei enthält keine muSheetFlow-Exporteinstellungen.",
-    "settingsNotSaved": "Die Einstellungen konnten nicht auf dem Server gespeichert werden.",
     "original": "Unverändertes Original ins ZIP aufnehmen",
     "selected": "Dateien auswählen ({{count}} von {{total}})",
     "preview": "Weiter zum Inhalt",
@@ -173,7 +168,8 @@
     "contents": "Inhalt des ZIP",
     "manifest": "Stimmen und Schlüssel maschinenlesbar",
     "noOriginal": "Kein Original",
-    "again": "Neues ZIP erstellen"
+    "again": "Neues ZIP erstellen",
+    "editFolders": "Ordner und Dateinamen ändern"
   },
   "voiceSplit": {
     "saveDraft": "Entwurf speichern",
@@ -483,5 +479,24 @@
     "processAgain": "Neu verarbeiten",
     "processAnyway": "Trotzdem verarbeiten",
     "openReview": "Hier ist die Prüfung der Stimmen noch offen: {{files}}. Schliesse sie zuerst ab, damit alle Stimmen im ZIP landen."
+  },
+  "folders": {
+    "title": "Ordner im ZIP",
+    "description": "Lege fest, in welchem Ordner jedes Instrument im ZIP landet. Das gilt für alle Projekte.",
+    "byInstrument": "Instrumente",
+    "byInstrumentHint": "Wähle einen Ordner aus oder tippe einen neuen Namen ein.",
+    "folders": "Ordner",
+    "foldersHint": "Ein neuer Name gilt für alle Instrumente im Ordner. Die Zahl vorne bestimmt die Reihenfolge.",
+    "rename": "Ordner „{{name}}“ umbenennen",
+    "folderOf": "Ordner für {{name}}",
+    "instruments_one": "{{count}} Instrument",
+    "instruments_other": "{{count}} Instrumente",
+    "missing_one": "{{count}} Instrument ohne Ordner kommt in „{{folder}}“",
+    "missing_other": "{{count}} Instrumente ohne Ordner kommen in „{{folder}}“",
+    "templates": "Dateinamen, Sichern und Laden",
+    "saved": "Ordner gespeichert.",
+    "saveError": "Die Ordner konnten nicht gespeichert werden.",
+    "loadError": "Die Ordner konnten nicht geladen werden.",
+    "loaded": "Datei geladen. Mit „Speichern“ übernimmst du sie."
   }
 }
