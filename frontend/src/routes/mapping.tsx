@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Plus, Save, Trash2, Table as TableIcon, Loader2 } from "lucide-react";
+import { Plus, Save, Trash2, Loader2 } from "lucide-react";
 import {
   Table,
   TableHeader,
@@ -40,7 +40,7 @@ export const Route = createFileRoute("/mapping")({
       queryClient.ensureQueryData(partOptionsQueryOptions()),
     ]);
   },
-  staticData: { title: "nav.mapping", icon: TableIcon, sortIndex: 30 },
+  staticData: { title: "nav.mapping" },
 });
 
 function InstrumentsPage() {
@@ -51,11 +51,11 @@ function InstrumentsPage() {
   return (
     <Tabs value={tab} onValueChange={(next) => navigate({ search: { tab: next }, replace: true })} className="gap-4">
       <h1 className="text-2xl font-semibold">{t("mapping.title")}</h1>
-      <TabsList>
+      <div className="overflow-x-auto"><TabsList>
         <TabsTrigger value="instruments" className="px-3">{t("mapping.title")}</TabsTrigger>
         <TabsTrigger value="options" className="px-3">{t("partOptions.title")}</TabsTrigger>
         <TabsTrigger value="folders" className="px-3">{t("folders.title")}</TabsTrigger>
-      </TabsList>
+      </TabsList></div>
       <TabsContent value="instruments" keepMounted><MappingEditor /></TabsContent>
       <TabsContent value="options" keepMounted><PartOptionsEditor /></TabsContent>
       <TabsContent value="folders" keepMounted><ExportFoldersEditor /></TabsContent>
@@ -176,7 +176,7 @@ function MappingEditor() {
                     aria-label={t("mapping.remove", { name: row.Deutsch || row.Term })}
                     title={t("mapping.remove", { name: row.Deutsch || row.Term })}
                   >
-                    <Trash2 className="text-destructive" />
+                    <Trash2 className="text-muted-foreground" />
                   </Button>
                 </TableCell>
               </TableRow>

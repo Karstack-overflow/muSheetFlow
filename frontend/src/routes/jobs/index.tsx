@@ -1,250 +1,92 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Ellipsis, Package, RefreshCcw, Trash2, Waypoints } from "lucide-react";
-import {
-  jobsQueryOptions,
-  jobDeleteMutationOptions,
-  jobRefreshMutationOptions,
-} from "../../lib/queries";
-import { toast } from "sonner";
+import { useState } from "react";
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
+import { Download, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { JobStatus } from "@/components/StatusBadges";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
-import { useEffect, useState } from "react";
-import { Job } from "@/lib/types";
+import { newestFirst, zipUrl } from "@/lib/jobs";
+import { isJobRunning, jobDeleteMutationOptions, jobsQueryOptions } from "@/lib/queries";
+import type { Job } from "@/lib/types";
 import { queryClient } from "@/main";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { JobStatus } from "@/components/StatusBadges";
-import { cn } from "@/lib/utils";
-import {
-  HoverCard,
-  HoverCardContent,
-  HoverCardTrigger,
-} from "@/components/ui/hover-card";
-import { useTranslation } from "react-i18next";
-import { API_BASE_URL } from "@/lib/api";
-import { newestFirst } from "@/lib/jobs";
 
 export const Route = createFileRoute("/jobs/")({
   component: JobsPage,
-  loader: async ({ context: { queryClient } }) => {
-    return await queryClient.ensureQueryData(jobsQueryOptions());
-  },
+  loader: ({ context: { queryClient } }) => queryClient.ensureQueryData(jobsQueryOptions()),
 });
 
 function JobsPage() {
-  const { data: jobs, isPending } = useSuspenseQuery(jobsQueryOptions());
-  const [jobToDelete, setJobToDelete] = useState<Job | null>(null);
-
-  const navigate = useNavigate({ from: Route.fullPath });
   const { t, i18n } = useTranslation();
+  const { data: jobs } = useSuspenseQuery({
+    ...jobsQueryOptions(),
+    refetchInterval: ({ state }) => (state.data?.some(isJobRunning) ? 1500 : false),
+  });
+  const [jobToDelete, setJobToDelete] = useState<Job | null>(null);
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
-
   const deleteMutation = useMutation({
     ...jobDeleteMutationOptions(),
     onSuccess: (_, job) => {
-      queryClient.invalidateQueries({
-        queryKey: ["jobs"],
-        refetchType: "all",
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["jobs", job.id],
-        exact: false,
-        refetchType: "all",
-      });
-      toast.success(t("jobs.deleted", { name: job.project, id: job.id }));
+      queryClient.invalidateQueries({ queryKey: ["jobs"], refetchType: "all" });
+      toast.success(t("jobs.deleted", { name: job.project }));
       setJobToDelete(null);
     },
   });
 
-  const refreshMutation = useMutation(jobRefreshMutationOptions());
-
-  useEffect(() => {
-    const eventSource = new EventSource(`${API_BASE_URL}/jobs/stream`);
-
-    eventSource.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        if (data.jobs || Array.isArray(data)) {
-          queryClient.setQueryData(["jobs"], data.jobs || data || []);
-        }
-      } catch (err) {
-        console.error("Error parsing stream", err);
-      }
-    };
-
-    return () => eventSource.close();
-  }, []);
-
   return (
-    <div className="flex flex-col gap-2">
-      <h1 className="text-2xl font-semibold">{t("jobs.title")}</h1>
-
-      <Table className="rounded-header-md">
-        <TableHeader className="bg-muted">
-          <TableRow>
-            <TableHead>{t("jobs.project")}</TableHead>
-            <TableHead>{t("jobs.created")}</TableHead>
-            <TableHead>{t("jobs.status")}</TableHead>
-            <TableHead className="text-right">
-              <Button
-                title={t("jobs.refresh")}
-                aria-label={t("jobs.refresh")}
-                variant="ghost"
-                onClick={() => refreshMutation.mutate()}
-                disabled={refreshMutation.isPending || isPending}
-              >
-                <RefreshCcw
-                  className={cn(
-                    refreshMutation.isPending || isPending
-                      ? "animate-spin"
-                      : "",
-                  )}
-                />
-              </Button>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-2xl font-semibold">{t("jobs.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("jobs.description")}</p>
+      </div>
+      {jobs.length === 0 ? (
+        <p className="rounded-2xl border border-dashed px-6 py-16 text-center text-muted-foreground">{t("jobs.noJobs")}</p>
+      ) : (
+        <ul className="divide-y rounded-xl border bg-card">
           {newestFirst(jobs).map((job) => (
-            <TableRow key={job.id}>
-              <TableCell
-                className="w-full cursor-pointer"
-                onClick={() =>
-                  navigate({ to: `/jobs/$jobid`, params: { jobid: job.id } })
-                }
-              >
-                <HoverCard>
-                  <HoverCardTrigger className="font-medium">
-                    {job.project}
-                  </HoverCardTrigger>
-                  <HoverCardContent className="flex flex-col gap-2 w-fit">
-                    <div className="font-semibold">{job.project}</div>
-                    <div className="text-xs text-muted-foreground text-nowrap">
-                      {job.id}
-                    </div>
-                    <JobStatus job={job} />
-                  </HoverCardContent>
-                </HoverCard>
-              </TableCell>
-              <TableCell className="text-muted-foreground tabular-nums">
-                {job.created_at ? date.format(new Date(job.created_at)) : "–"}
-              </TableCell>
-              <TableCell>
-                <JobStatus job={job} />
-              </TableCell>
-              <TableCell className="text-right">
-                <DropdownMenu>
-                  <DropdownMenuTrigger render={
-                    <Button variant="ghost" size="icon" aria-label={t("jobs.actions", { name: job.project })} />
-                  }>
-                    <Ellipsis />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    align="end"
-                    className="w-48"
-                  >
-                    <DropdownMenuGroup>
-                      {(job.status === "awaiting_assignment" ||
-                        job.status === "completed") && (
-                        <DropdownMenuItem
-                          onClick={() =>
-                            navigate({
-                              to: `/jobs/$jobid`,
-                              params: { jobid: job.id },
-                            })
-                          }
-                        >
-                          <Waypoints /> {t("jobs.assignInstruments")}
-                        </DropdownMenuItem>
-                      )}
-                      {job.status === "completed" && job.result_file && (
-                        <DropdownMenuItem
-                          onClick={() =>
-                            window.open(
-                              `${API_BASE_URL}/exports/${job.result_file}`,
-                              "_blank",
-                            )
-                          }
-                        >
-                          <Package /> {t("jobs.downloadZip")}
-                        </DropdownMenuItem>
-                      )}
-                    </DropdownMenuGroup>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuGroup>
-                      <DropdownMenuItem
-                        onClick={() => setJobToDelete(job)}
-                        variant="destructive"
-                      >
-                        <Trash2 /> {t("jobs.deleteJob")}
-                      </DropdownMenuItem>
-                    </DropdownMenuGroup>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </TableCell>
-            </TableRow>
+            <li key={job.id} className="relative flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 hover:bg-muted/40">
+              <div className="min-w-48 flex-1">
+                {/* The link covers the row, so all of it opens the parts. */}
+                <Link to="/jobs/$jobid" params={{ jobid: job.id }}
+                  className="font-medium outline-none after:absolute after:inset-0 focus-visible:underline">
+                  {job.project}
+                </Link>
+                {job.created_at && (
+                  <p className="text-xs text-muted-foreground tabular-nums">{date.format(new Date(job.created_at))}</p>
+                )}
+              </div>
+              <JobStatus job={job} />
+              <div className="relative ml-auto flex justify-end gap-1 sm:w-32">
+                {job.result_file && (
+                  <Button variant="outline" size="sm" nativeButton={false} render={<a href={zipUrl(job)} download />}>
+                    <Download />{t("jobs.zip")}
+                  </Button>
+                )}
+                <Button variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-destructive"
+                  disabled={isJobRunning(job)} onClick={() => setJobToDelete(job)}
+                  aria-label={t("jobs.deleteTitle", { name: job.project })} title={t("projects.delete")}>
+                  <Trash2 />
+                </Button>
+              </div>
+            </li>
           ))}
-          {jobs.length === 0 && (
-            <TableRow>
-              <TableCell
-                colSpan={4}
-                className="text-center text-muted-foreground py-4"
-              >
-                {t("jobs.noJobs")}
-              </TableCell>
-            </TableRow>
-          )}
-        </TableBody>
-      </Table>
+        </ul>
+      )}
 
-      <Dialog
-        open={jobToDelete !== null}
-        onOpenChange={(open) => !open && setJobToDelete(null)}
-      >
-        <DialogContent className="top-[25%]">
+      <Dialog open={jobToDelete !== null} onOpenChange={(open) => !open && setJobToDelete(null)}>
+        <DialogContent>
           <DialogHeader>
-            <DialogTitle>
-              {t("jobs.deleteTitle", { name: jobToDelete?.project })}
-            </DialogTitle>
-            <DialogDescription>
-              {t("jobs.deleteConfirm", { name: jobToDelete?.project, id: jobToDelete?.id })}
-            </DialogDescription>
+            <DialogTitle>{t("jobs.deleteTitle", { name: jobToDelete?.project })}</DialogTitle>
+            <DialogDescription>{t("jobs.deleteConfirm", { name: jobToDelete?.project })}</DialogDescription>
           </DialogHeader>
-          <DialogFooter className="mt-4">
-            <Button
-              variant="outline"
-              onClick={() => setJobToDelete(null)}
-            >
-              {t("jobs.cancel")}
-            </Button>
-            <Button
-              variant="destructive"
-              disabled={deleteMutation.isPending}
-              onClick={() => deleteMutation.mutate(jobToDelete!)}
-            >
-              {t("jobs.deleteForever")}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setJobToDelete(null)}>{t("projects.cancel")}</Button>
+            <Button variant="destructive" disabled={deleteMutation.isPending}
+              onClick={() => deleteMutation.mutate(jobToDelete!)}>
+              {t("projects.deleteForever")}
             </Button>
           </DialogFooter>
         </DialogContent>

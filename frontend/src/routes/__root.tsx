@@ -8,7 +8,6 @@ type MyRouterContext = {
 };
 
 export const Route = createRootRouteWithContext<MyRouterContext>()({
-  staticData: { title: "nav.home" },
   component: () => (
     <ThemeProvider
       attribute="class"

@@ -9,9 +9,7 @@ export const Route = createFileRoute("/jobs/$jobid")({
     return { jobDetails };
   },
   staticData: {
-    title: "Job Details",
-    getDynamicTitle: ({ loaderData: { jobDetails } }) =>
-      `${jobDetails.project}`,
+    getDynamicTitle: ({ loaderData }) => loaderData?.jobDetails.project,
   },
 });
 

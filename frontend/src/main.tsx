@@ -8,10 +8,9 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "./globals.css";
 import "./i18n/i18n";
-import { LucideIcon } from "lucide-react";
 import { routeTree } from "./routeTree.gen";
 import { NotFound } from "./components/NotFound";
-import { DefaultCatchBoundary } from "./components/DetaultCatchBoundary";
+import { DefaultCatchBoundary } from "./components/DefaultCatchBoundary";
 
 export const queryClient = new QueryClient();
 
@@ -35,8 +34,6 @@ declare module "@tanstack/react-router" {
 
   interface StaticDataRouteOption {
     title?: string;
-    icon?: LucideIcon;
-    sortIndex?: number;
     getDynamicTitle?: (match: AnyRouteMatch) => string;
   }
 }

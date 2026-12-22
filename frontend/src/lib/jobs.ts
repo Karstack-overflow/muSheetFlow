@@ -7,6 +7,16 @@ export function newestFirst(jobs: Job[]) {
   return [...jobs].sort((a, b) => started(b) - started(a));
 }
 
+/** The newest result of each project. */
+export function newestByProject(jobs: Job[]) {
+  const newest = new Map<string, Job>();
+  for (const job of newestFirst(jobs)) if (!newest.has(job.project)) newest.set(job.project, job);
+  return newest;
+}
+
+/** Downloads the ZIP under the name of the project. */
+export const zipUrl = (job: Job) => `/api/jobs/${job.id}/download`;
+
 /** The request that processes a project with its settings. */
 export function processingRequest(settings: ProjectSettings) {
   return {

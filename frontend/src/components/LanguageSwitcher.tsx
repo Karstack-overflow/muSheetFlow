@@ -8,8 +8,8 @@ export function LanguageSwitcher() {
   const currentLang = i18n.language?.startsWith("de") ? "de" : "en";
 
   return (
-    <div className="flex gap-1">
-      <Languages className="size-4 text-muted-foreground self-center mr-1" />
+    <div className="flex gap-1 px-2">
+      <Languages className="mr-1 size-4 self-center text-muted-foreground" aria-hidden="true" />
       {LANGUAGES.map((lang) => (
         <Button
           key={lang.code}

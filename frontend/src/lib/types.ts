@@ -56,6 +56,9 @@ export type FileInfo = {
   // The part confirmed in the split review, and the PDF it was made from.
   assignment?: VoiceAssignment | null
   source?: string | null
+  // Zero-based pages of that PDF.
+  source_pages?: number[] | null
+  page_count?: number | null
   split_source?: boolean
   prepared?: boolean
   // An unfinished split review is saved.
@@ -65,7 +68,7 @@ export type FileInfo = {
 }
 
 export type VoiceGroup = {
-  kind?: "part" | "score" | "cover" | "instrument_list" | "advertisement" | "unknown"
+  kind?: "part" | "score" | "cover" | "instrument_list" | "advertisement" | "blank" | "unknown"
   needs_review?: boolean
   review_reasons?: string[]
   inferred_pages?: number[]

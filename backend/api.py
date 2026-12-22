@@ -108,6 +108,8 @@ async def get_project_settings(project_name: str):
             settings = json.load(f)
         if all(settings.get(name) == value for name, value in _FORMER_CROP.items()):
             settings.update(_FULL_PAGE)
+        if settings.get("output_format") == "As Cropped":  # Former spelling, which gave A4 pages.
+            settings["output_format"] = "As cropped"
         return settings
     return ProjectSettings().model_dump()
 

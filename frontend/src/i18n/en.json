@@ -1,36 +1,37 @@
 {
   "nav": {
-    "home": "Home",
     "projects": "Score Projects",
     "jobs": "Finished parts",
     "mapping": "Instruments",
-    "about": "About",
-    "navigation": "Navigation",
-    "info": "Info"
+    "about": "Info"
   },
   "about": {
-    "badge": "About this application",
-    "description": "From scan to sorted set: recognize parts, check them and export a ZIP sorted by register.",
-    "projectManagement": "Manage projects",
-    "projectManagementDesc": "A project holds all PDFs of one work. The originals stay unchanged.",
-    "ocrRecognition": "Recognize parts",
-    "ocrRecognitionDesc": "Instrument, part, transposition and clef are suggested from the scores. You confirm them.",
-    "batchExport": "Export by register",
-    "batchExportDesc": "The ZIP holds one folder per register and an index of all parts. The part list is also available as a table.",
-    "multiLanguage": "Local and bilingual",
-    "multiLanguageDesc": "Processing runs on your server. Instrument names are available in German and English.",
-    "workflow": "Workflow",
-    "workflowDesc": "From scan to ZIP in four steps.",
-    "step1Title": "1. Create project",
-    "step1Desc": "Create one project per work.",
-    "step2Title": "2. Add scores",
-    "step2Desc": "Upload the scanned set, single parts or a ZIP.",
-    "step3Title": "3. Split parts",
-    "step3Desc": "Split a full set by voices, check the open cases and create the ZIP.",
-    "step4Title": "4. Check and export",
-    "step4Desc": "Compare the assignments with the head of the page and create the ZIP.",
-    "tech": "Technology",
-    "techDesc": "The app combines a React frontend with a Python backend for PDF and OCR processing."
+    "description": "From the scan to a sorted set of parts, on your own server.",
+    "workflow": "How it works",
+    "version": "Version",
+    "build": "Build",
+    "development": "Development",
+    "guide": "Guide (German)",
+    "source": "Source code",
+    "credit": "Free software under the GPL-3.0. Built on <original>muSheetFlow by 3engel</original>.",
+    "steps": {
+      "upload": {
+        "title": "Scores",
+        "text": "Upload the scanned set, single parts or a ZIP."
+      },
+      "prepare": {
+        "title": "Prepare",
+        "text": "Turn rotated scans and cut sheets with two pages. Often there is nothing to do."
+      },
+      "parts": {
+        "title": "Parts",
+        "text": "Split the set by voices and check what was not clearly recognized."
+      },
+      "zip": {
+        "title": "ZIP",
+        "text": "Check the finished parts and download them sorted by register."
+      }
+    }
   },
   "projects": {
     "newProject": "New Score Project",
@@ -41,19 +42,19 @@
     "file_one": "{{count}} file",
     "file_other": "{{count}} files",
     "delete": "Delete",
-    "deleteTitle": "Delete project \"{{name}}\"",
-    "deleteConfirm": "Do you really want to delete the project \"{{name}}\"?",
-    "deleteWarning": "This action cannot be undone.",
+    "deleteTitle": "Delete project \"{{name}}\"?",
+    "deleteWarning": "The uploaded scores and all assignments are deleted. This cannot be undone.",
     "cancel": "Cancel",
     "deleteForever": "Delete permanently",
-    "created": "Project \"{{name}}\" was created!",
-    "deleted": "Project \"{{name}}\" was deleted!",
+    "created": "Project \"{{name}}\" created",
+    "deleted": "Project \"{{name}}\" deleted",
     "name": "Name of the work",
     "empty": "No projects yet.",
     "deleteJobs_one": "Also delete the finished parts and their ZIP",
     "deleteJobs_other": "Also delete the finished parts of {{count}} runs and their ZIPs",
     "deleteJobsHint": "Otherwise everything stays available under “Finished parts”.",
-    "jobRunning": "This project is still being processed. Wait for it to finish."
+    "jobRunning": "This project is still being processed. Wait for it to finish.",
+    "search": "Find a project"
   },
   "project": {
     "managePdfs": "Scores",
@@ -125,11 +126,11 @@
     "continue": "Continue to the parts"
   },
   "files": {
-    "empty": "Upload a scanned set, single parts or a ZIP. The originals stay unchanged.",
+    "empty": "Drop a scanned set, single parts or a ZIP here. The originals stay unchanged.",
     "selected": "{{selected}} of {{total}} selected",
     "deleteSelected": "Delete selected",
     "splitVoices": "Split by voices",
-    "deleted": "Files deleted successfully!",
+    "deleted": "Deleted",
     "emptyTitle": "Add your scores",
     "selectAll": "Select all files",
     "select": "Select {{name}}",
@@ -169,14 +170,14 @@
     "manifest": "parts and clefs, machine-readable",
     "noOriginal": "No original",
     "again": "Create new ZIP",
-    "editFolders": "Change folders and file names"
+    "editFolders": "Change folders and file names",
+    "openParts_one": "{{count}} part has not been checked yet. It goes into the ZIP as it is entered now.",
+    "openParts_other": "{{count}} parts have not been checked yet. They go into the ZIP as they are entered now."
   },
   "voiceSplit": {
     "saveDraft": "Save draft",
     "draftError": "Could not save the review draft. Reopen the review if the PDF changed.",
-    "showAllToMove": "Show all groups before moving pages or removing a group.",
     "closeUnsaved": "Leave without saving",
-    "onlyOpen": "Open cases only",
     "noOpen": "All checked",
     "markReviewed": "Mark as reviewed",
     "reopenReview": "Review again",
@@ -205,10 +206,11 @@
       "cover": "Cover",
       "instrument_list": "Instrument list",
       "advertisement": "Advertisement",
-      "unknown": "Unidentified page"
+      "unknown": "Unidentified page",
+      "blank": "Blank page"
     },
     "title": "Review parts: {{filename}}",
-    "description": "Check instrument, part and clef. Use the arrows to move a page to the neighbouring group.",
+    "description": "Check the marked parts. Clearly recognized ones are collapsed.",
     "progress": {
       "open": "Check PDF and draft",
       "render": "Prepare pages and thumbnails",
@@ -276,7 +278,10 @@
     "keepPageNumber": "Take back page {{n}}",
     "skipped": "Left out",
     "skippedCount_one": "{{count}} left out",
-    "skippedCount_other": "{{count}} left out"
+    "skippedCount_other": "{{count}} left out",
+    "showAll": "Open all parts",
+    "nextOpen": "Next open part",
+    "openIsConfirmed": "Creating the parts also confirms the open ones."
   },
   "review": {
     "include": "Include in ZIP",
@@ -287,7 +292,6 @@
     "addTerm": "Save for {{instrument}}",
     "termSaved": "Spelling saved.",
     "termError": "Check the term without part number or key. Existing mappings cannot be overwritten.",
-    "summary": "{{pages}} pages · {{parts}} parts · {{duplicates}} extra copies",
     "check": "Review",
     "checked": "Reviewed",
     "duplicate": "Identical PDF to {{file}}. Check ZIP selection.",
@@ -308,26 +312,19 @@
     "previousPage": "Previous page",
     "nextPage": "Next page",
     "checkedParts": "Checked parts ({{count}})",
-    "checkedHint": "Nothing left to do here. Open a part to correct it."
+    "checkedHint": "Nothing left to do here. Open a part to correct it.",
+    "partCount_one": "{{count}} part",
+    "partCount_other": "{{count}} parts",
+    "copyCount_one": "{{count}} further copy",
+    "copyCount_other": "{{count}} further copies"
   },
   "upload": {
-    "error": "Could not upload the PDF.",
     "addPdfs": "Add PDF or ZIP",
-    "title": "Upload PDFs and ZIP archives",
-    "description": "One work per project. ZIP folders help identify parts. Only PDFs are imported.",
-    "dropHere": "Drop files here",
-    "dragDrop": "Drop PDFs or ZIP archives here",
-    "multipleAllowed": "Multiple files are possible. Already selected files remain in the queue.",
-    "selectFiles": "Select files",
-    "queue": "Queue",
-    "noFiles": "No files selected yet.",
-    "filesReady": "{{count}} file(s) ready for upload.",
-    "clearQueue": "Clear queue",
-    "remove": "Remove {{name}}",
-    "uploading": "Uploading files",
-    "startUpload": "Start upload",
-    "cancel": "Cancel",
-    "success": "Imported {{count}} PDF(s)."
+    "error": "Upload failed",
+    "rejected": "Only PDF and ZIP files are supported",
+    "uploading": "Uploading… {{progress}} %",
+    "success_one": "{{count}} PDF added",
+    "success_other": "{{count}} PDFs added"
   },
   "export": {
     "deskew": "Auto-straighten",
@@ -352,44 +349,27 @@
   },
   "jobs": {
     "title": "Finished parts",
-    "project": "Project",
-    "status": "Status",
-    "refresh": "Refresh list",
-    "assignInstruments": "Review parts",
-    "downloadZip": "Download ZIP",
-    "deleteJob": "Delete",
     "noJobs": "No finished parts yet. They are made when you open the “ZIP” step of a project.",
-    "deleteTitle": "Delete finished parts \"{{name}}\"",
-    "deleteConfirm": "Delete the finished parts \"{{name}}\" and their ZIP? The scores in the project are kept.",
-    "cancel": "Cancel",
-    "deleteForever": "Delete permanently",
+    "deleteTitle": "Delete the finished parts of \"{{name}}\"?",
+    "deleteConfirm": "The ZIP is deleted as well. The scores in the project stay.",
     "deleted": "Finished parts \"{{name}}\" deleted",
-    "actions": "Actions for {{name}}",
-    "created": "Created"
+    "description": "The results of all projects, newest first.",
+    "zip": "ZIP"
   },
   "jobDetail": {
-    "assignInstruments": "Review parts",
-    "outputLanguage": "Output language",
     "outputLanguageDesc": "In this language, the instruments will be output for filenames.",
-    "german": "German",
-    "english": "English",
     "save": "Save again",
     "downloadZip": "Download ZIP",
     "finalized": "ZIP created. You can download it now.",
-    "topPlacement": "Move preview down",
-    "leftPlacement": "Move preview right",
     "downloadSingleVoice": "Download single voice",
     "assignHint": "Check the open parts against the page headings. Then create the ZIP, sorted by register.",
     "saved": "Saved",
-    "viewSettings": "Language and preview",
-    "outputLanguageLocked": "The changes are still being saved.",
     "processing": "Processing parts",
     "processingHint": "You can leave this page. The processing continues in the background.",
     "failed": "\"{{project}}\" could not be processed",
     "allChecked": "Everything is checked. You can create the ZIP now.",
     "ocrText": "Recognized text: {{text}}",
-    "saving": "Saving…",
-    "previewSettings": "Move the preview"
+    "saving": "Saving…"
   },
   "mapping": {
     "title": "Instruments",
@@ -408,9 +388,8 @@
   "status": {
     "processing": "Processing...",
     "waitingAssignment": "Ready for review",
-    "completed": "Completed",
-    "error": "Error: {{error}}",
-    "pending": "Pending"
+    "completed": "ZIP created",
+    "failed": "Failed"
   },
   "common": {
     "tryAgain": "Try again",
@@ -457,18 +436,17 @@
   "workDetails": {
     "heading": "Details of the work",
     "empty": "Title, composer, arranger and publisher for the ZIP",
-    "hint": "Saved automatically and used when you create the ZIP."
+    "hint": "Saved automatically and used when the ZIP is created."
   },
   "parts": {
-    "description": "Split a set with several parts by voices here. For a PDF that holds a single part, open its row and enter the part. Without an entry, processing suggests one.",
-    "assigned": "Assigned",
-    "automatic": "Suggested when processing",
+    "description": "Split a full set by voices here. If a PDF holds a single part, open its row and enter it.",
+    "automatic": "Will be suggested",
     "draft": "Review open",
     "resume": "Resume review",
     "splitAgain": "Split again",
     "apply": "Apply",
     "header": "Top of the first page",
-    "remove": "Delete {{name}}",
+    "remove": "Delete part",
     "saveError": "Part not saved"
   },
   "zip": {

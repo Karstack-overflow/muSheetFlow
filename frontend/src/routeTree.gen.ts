@@ -9,16 +9,26 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as IndexRouteImport } from './routes/index'
+import { Route as JobsRouteRouteImport } from './routes/jobs/route'
 import { Route as MappingRouteImport } from './routes/mapping'
 import { Route as ProjectsRouteRouteImport } from './routes/projects/route'
-import { Route as JobsRouteRouteImport } from './routes/jobs/route'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as ProjectsIndexRouteImport } from './routes/projects/index'
-import { Route as JobsIndexRouteImport } from './routes/jobs/index'
-import { Route as ProjectsProjectRouteImport } from './routes/projects/$project'
-import { Route as JobsJobidRouteImport } from './routes/jobs/$jobid'
 import { Route as footerAboutRouteImport } from './routes/(footer)/about'
+import { Route as JobsIndexRouteImport } from './routes/jobs/index'
+import { Route as JobsJobidRouteImport } from './routes/jobs/$jobid'
+import { Route as ProjectsIndexRouteImport } from './routes/projects/index'
+import { Route as ProjectsProjectRouteImport } from './routes/projects/$project'
 
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JobsRouteRoute = JobsRouteRouteImport.update({
+  id: '/jobs',
+  path: '/jobs',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MappingRoute = MappingRouteImport.update({
   id: '/mapping',
   path: '/mapping',
@@ -29,40 +39,30 @@ const ProjectsRouteRoute = ProjectsRouteRouteImport.update({
   path: '/projects',
   getParentRoute: () => rootRouteImport,
 } as any)
-const JobsRouteRoute = JobsRouteRouteImport.update({
-  id: '/jobs',
-  path: '/jobs',
+const footerAboutRoute = footerAboutRouteImport.update({
+  id: '/(footer)/about',
+  path: '/about',
   getParentRoute: () => rootRouteImport,
-} as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ProjectsIndexRoute = ProjectsIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => ProjectsRouteRoute,
 } as any)
 const JobsIndexRoute = JobsIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => JobsRouteRoute,
 } as any)
-const ProjectsProjectRoute = ProjectsProjectRouteImport.update({
-  id: '/$project',
-  path: '/$project',
-  getParentRoute: () => ProjectsRouteRoute,
-} as any)
 const JobsJobidRoute = JobsJobidRouteImport.update({
   id: '/$jobid',
   path: '/$jobid',
   getParentRoute: () => JobsRouteRoute,
 } as any)
-const footerAboutRoute = footerAboutRouteImport.update({
-  id: '/(footer)/about',
-  path: '/about',
-  getParentRoute: () => rootRouteImport,
+const ProjectsIndexRoute = ProjectsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ProjectsRouteRoute,
+} as any)
+const ProjectsProjectRoute = ProjectsProjectRouteImport.update({
+  id: '/$project',
+  path: '/$project',
+  getParentRoute: () => ProjectsRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -141,6 +141,20 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/jobs': {
+      id: '/jobs'
+      path: '/jobs'
+      fullPath: '/jobs'
+      preLoaderRoute: typeof JobsRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/mapping': {
       id: '/mapping'
       path: '/mapping'
@@ -155,26 +169,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProjectsRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/jobs': {
-      id: '/jobs'
-      path: '/jobs'
-      fullPath: '/jobs'
-      preLoaderRoute: typeof JobsRouteRouteImport
+    '/(footer)/about': {
+      id: '/(footer)/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof footerAboutRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/projects/': {
-      id: '/projects/'
-      path: '/'
-      fullPath: '/projects/'
-      preLoaderRoute: typeof ProjectsIndexRouteImport
-      parentRoute: typeof ProjectsRouteRoute
     }
     '/jobs/': {
       id: '/jobs/'
@@ -183,13 +183,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof JobsIndexRouteImport
       parentRoute: typeof JobsRouteRoute
     }
-    '/projects/$project': {
-      id: '/projects/$project'
-      path: '/$project'
-      fullPath: '/projects/$project'
-      preLoaderRoute: typeof ProjectsProjectRouteImport
-      parentRoute: typeof ProjectsRouteRoute
-    }
     '/jobs/$jobid': {
       id: '/jobs/$jobid'
       path: '/$jobid'
@@ -197,12 +190,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof JobsJobidRouteImport
       parentRoute: typeof JobsRouteRoute
     }
-    '/(footer)/about': {
-      id: '/(footer)/about'
-      path: '/about'
-      fullPath: '/about'
-      preLoaderRoute: typeof footerAboutRouteImport
-      parentRoute: typeof rootRouteImport
+    '/projects/': {
+      id: '/projects/'
+      path: '/'
+      fullPath: '/projects/'
+      preLoaderRoute: typeof ProjectsIndexRouteImport
+      parentRoute: typeof ProjectsRouteRoute
+    }
+    '/projects/$project': {
+      id: '/projects/$project'
+      path: '/$project'
+      fullPath: '/projects/$project'
+      preLoaderRoute: typeof ProjectsProjectRouteImport
+      parentRoute: typeof ProjectsRouteRoute
     }
   }
 }

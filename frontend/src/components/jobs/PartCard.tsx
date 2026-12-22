@@ -23,12 +23,11 @@ function downloadUrl(jobId: string, part: JobResult) {
 }
 
 /** One finished part in a job: the head of its first page, its assignment and its review state. */
-export default function PartCard({ jobId, part, options, language, previewOffset, onChange, onReviewed, onPreview }: {
+export default function PartCard({ jobId, part, options, language, onChange, onReviewed, onPreview }: {
   jobId: string;
   part: JobResult;
   options: ReturnType<typeof partAssignmentOptions>;
   language: string;
-  previewOffset: { top: number; left: number };
   onChange: (changes: Partial<JobResult>) => void;
   onReviewed: (reviewed: boolean) => void;
   onPreview: () => void;
@@ -42,8 +41,7 @@ export default function PartCard({ jobId, part, options, language, previewOffset
       className={cn("flex flex-col overflow-hidden rounded-xl border bg-card", open && "border-amber-500/50", part.excluded && "bg-muted/40")}>
       <button type="button" onClick={onPreview} aria-label={t("review.enlarge", { name })}
         className="group/preview relative h-40 w-full overflow-hidden border-b bg-white outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
-        <img src={previewUrl(jobId, part)} alt="" className="absolute w-[700px] max-w-none"
-          style={{ top: -previewOffset.top, left: -previewOffset.left }} />
+        <img src={previewUrl(jobId, part)} alt="" className="absolute top-0 left-0 w-[700px] max-w-none" />
         {(part.page_count ?? 0) > 1 && (
           <span className="absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 text-xs text-white">
             {t("review.pageCount", { count: part.page_count })}

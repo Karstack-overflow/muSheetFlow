@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  copyTargets, isExported, isOpenForReview, joinAsCopy, keptPages, matchingOptions, needsReview, removeVoiceGroup, splitVoiceGroup, toggleSkipped,
+  copyTargets, isExported, isOpenForReview, joinAsCopy, keptPages, matchingOptions, needsReview, removeVoiceGroup, splitVoiceGroup, toReviewGroups, toggleSkipped,
 } from "../src/lib/voiceReview.ts";
 
 const group = (page) => ({ pages: [{ page }], reviewed: true });
@@ -135,4 +135,11 @@ test("a page left out stays in its group but not in the PDF", () => {
 test("a joined copy leaves out the same pages", () => {
   const [first, copy] = joinAsCopy(toggleSkipped([clarinet([0, 1]), clarinet([2, 3])], 0, 0, new Set()), 1, 0);
   assert.deepEqual([first, copy].map((part) => keptPages(part).map((p) => p.page)), [[1], [3]]);
+});
+
+test("covers and blank pages are not exported, unknown parts start without an instrument", () => {
+  const found = (kind) => ({ kind, name: "X", instrument: "Unknown_Instrument", voice: "", key: "", raw_ocr: [], thumbnails: [], turns: [], pages: [0] });
+  const [cover, blank, part] = toReviewGroups([found("cover"), found("blank"), found("part")]);
+  assert.deepEqual([cover, blank, part].map(isExported), [false, false, true]);
+  assert.equal(part.assignment.instrument, "");
 });

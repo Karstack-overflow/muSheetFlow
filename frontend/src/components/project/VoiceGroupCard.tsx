@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, ChevronLeft, ChevronRight, FileX, Merge, RotateCcw, Scissors, ZoomIn } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, FileX, Merge, RotateCcw, Scissors, ZoomIn } from "lucide-react";
 import type { partAssignmentOptions } from "@/lib/constants";
 import type { VoiceAssignment } from "@/lib/types";
 import { isExported, isOpenForReview, keptPages, pageRange, type ReviewGroup } from "@/lib/voiceReview";
@@ -78,9 +78,9 @@ function PageTile({ page, onPreview, onSkip, onSplit, onMove, canMoveBack, canMo
   );
 }
 
-/** One part found in the score: its assignment, its pages and what is left to check. */
+/** One part found in the score. It opens by itself while there is something to check. */
 export default function VoiceGroupCard({
-  group, options, targetLanguage, copyActions, joinActions, locked, canMoveBack, canMoveOn,
+  group, options, targetLanguage, copyActions, joinActions, showAll, canMoveBack, canMoveOn,
   onRename, onAssign, onUpdate, onRemove, onPreview, onSkipPage, onSplit, onMovePage,
 }: {
   group: ReviewGroup;
@@ -88,8 +88,7 @@ export default function VoiceGroupCard({
   targetLanguage: string;
   copyActions?: ReactNode;
   joinActions: ReactNode[];
-  // The filtered list hides neighbours, so pages and groups stay where they are.
-  locked: boolean;
+  showAll: boolean;
   canMoveBack: boolean;
   canMoveOn: boolean;
   onRename: (name: string) => void;
@@ -102,6 +101,9 @@ export default function VoiceGroupCard({
   onMovePage: (pageIndex: number, direction: -1 | 1) => void;
 }) {
   const { t } = useTranslation();
+  const [toggled, setToggled] = useState<boolean>();
+  const open = isOpenForReview(group);
+  const expanded = toggled ?? (open || showAll);
   const { instrument } = group.assignment;
   const unresolved = !group.excluded && !instrument.trim();
   const skipped = group.pages.length - keptPages(group).length;
@@ -113,34 +115,45 @@ export default function VoiceGroupCard({
   ];
 
   return (
-    <section aria-label={group.name}
-      className={cn("space-y-3 rounded-xl border bg-card p-4", group.excluded && "bg-muted/40",
-        isOpenForReview(group) && "border-amber-500/50")}>
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h3 className="text-base font-semibold">{group.name || t("voiceSplit.groupNamePlaceholder")}</h3>
-        <GroupStatus group={group} />
-        <span className="text-sm text-muted-foreground">
-          {group.kind && group.kind !== "part" && `${t(`voiceSplit.kinds.${group.kind}`)} · `}
-          {group.pages.length > 0
-            ? t("voiceSplit.pages", { count: group.pages.length, range: pageRange(group) })
-            : t("voiceSplit.noPages")}
-          {skipped > 0 && ` · ${t("voiceSplit.skippedCount", { count: skipped })}`}
-        </span>
-        <div className="ml-auto flex items-center gap-2">
+    <section aria-label={group.name} data-open={open || undefined}
+      className={cn("scroll-mt-20 space-y-3 rounded-xl border bg-card px-4 py-2", group.excluded && "bg-muted/40",
+        expanded && "pb-4", open && "border-amber-500/50")}>
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <button type="button" aria-expanded={expanded} onClick={() => setToggled(!expanded)}
+          className="-ml-2 flex min-w-48 flex-1 flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-1 py-1 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50">
+          <ChevronDown className={cn("size-4 shrink-0 transition-transform", expanded && "rotate-180")} aria-hidden="true" />
+          <h3 className={cn("text-base font-semibold", group.excluded && "text-muted-foreground")}>
+            {group.kind === "blank" ? t("voiceSplit.kinds.blank") : group.name || t("voiceSplit.groupNamePlaceholder")}
+          </h3>
+          <GroupStatus group={group} />
+          <span className="text-sm text-muted-foreground">
+            {group.kind && !["part", "blank"].includes(group.kind) && `${t(`voiceSplit.kinds.${group.kind}`)} · `}
+            {group.pages.length > 0
+              ? t("voiceSplit.pages", { count: group.pages.length, range: pageRange(group) })
+              : t("voiceSplit.noPages")}
+            {skipped > 0 && ` · ${t("voiceSplit.skippedCount", { count: skipped })}`}
+          </span>
+        </button>
+        <div className="flex items-center gap-2">
           <Label className="text-sm font-normal">
             <Checkbox checked={!group.excluded}
               onCheckedChange={(checked) => onUpdate({ excluded: checked !== true })} />
             {t("voiceSplit.includeGroup")}
           </Label>
-          <Button variant="ghost" size="icon-sm" disabled={locked} onClick={onRemove}
+          <Button variant="ghost" size="icon-sm" onClick={onRemove}
             aria-label={t("voiceSplit.removeGroup")} title={t("voiceSplit.removeGroup")}>
             <Merge />
           </Button>
         </div>
       </header>
 
+      {expanded && <>
       <div className="grid gap-2 lg:grid-cols-[3fr_1fr]">
-        <PartAssignmentFields value={group.assignment} options={options} onChange={onAssign}
+        <PartAssignmentFields value={group.assignment} options={options}
+          onChange={(field, value) => {
+            setToggled(true); // Stays open while it is corrected, even if nothing is left to check.
+            onAssign(field, value);
+          }}
           className="grid-cols-2 sm:grid-cols-[2fr_1fr_1fr_1.5fr]" />
         <div className="min-w-0 space-y-1">
           <span className="text-xs text-muted-foreground" aria-hidden="true">{t("voiceSplit.pdfName")}</span>
@@ -159,7 +172,10 @@ export default function VoiceGroupCard({
           <ul className="space-y-0.5">{hints.map((hint) => <li key={hint}>{hint}</li>)}</ul>
           {flagged && !group.excluded && (
             <Button variant="outline" size="sm" disabled={unresolved}
-              onClick={() => onUpdate({ reviewed: !group.reviewed })}>
+              onClick={() => {
+                setToggled(undefined);
+                onUpdate({ reviewed: !group.reviewed });
+              }}>
               {group.reviewed ? <RotateCcw /> : <Check />}
               {t(group.reviewed ? "voiceSplit.reopenReview" : "voiceSplit.markReviewed")}
             </Button>
@@ -173,11 +189,12 @@ export default function VoiceGroupCard({
         {group.pages.map((page, index) => (
           <PageTile key={page.page} page={page} onPreview={() => onPreview(page)}
             onSkip={() => onSkipPage(index)}
-            onSplit={!locked && onSplit && index > 0 ? () => onSplit(index) : undefined}
-            canMoveBack={!locked && canMoveBack} canMoveOn={!locked && canMoveOn}
+            onSplit={onSplit && index > 0 ? () => onSplit(index) : undefined}
+            canMoveBack={canMoveBack} canMoveOn={canMoveOn}
             onMove={(direction) => onMovePage(index, direction)} />
         ))}
       </div>
+      </>}
     </section>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ArrowRight, Check, ChevronDown, FileStack, Scissors, Trash2 } from "lucide-react";
@@ -6,14 +6,14 @@ import { toast } from "sonner";
 
 import { api, API_BASE_URL, serverMessage } from "@/lib/api";
 import { PART_ASSIGNMENT_FIELDS } from "@/lib/constants";
-import { groupFilesBySource } from "@/lib/projectFiles";
+import { groupFilesBySource, looksLikeSet } from "@/lib/projectFiles";
 import { forgetVoiceAnalyses, projectFilesDeleteMutationOptions, voiceFilePath } from "@/lib/queries";
 import type { FileInfo, VoiceAssignment } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { assignmentName } from "@/lib/voiceReview";
 import { queryClient } from "@/main";
 import PartAssignmentFields from "../PartAssignmentFields";
-import { NeutralBadge, SuccessBadge, WarningBadge } from "../StatusBadges";
+import { NeutralBadge, WarningBadge } from "../StatusBadges";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { useAssignmentOptions } from "./useAssignmentOptions";
@@ -21,10 +21,11 @@ import VoiceReview from "./VoiceReview";
 
 type Options = ReturnType<typeof useAssignmentOptions>;
 const EMPTY: VoiceAssignment = { instrument: "", voice: "", key: "", clef: "" };
+const needsSplit = (file: FileInfo) => !!file.draft || looksLikeSet(file);
 
-/** Assign a PDF that already holds a single part. */
-function AssignmentEditor({ project, file, options, onDone }: {
-  project: string; file: FileInfo; options: Options; onDone: () => void;
+/** The part a PDF holds, read from its first page and corrected here. */
+function PartEditor({ project, file, options, onDone, children }: {
+  project: string; file: FileInfo; options: Options; onDone: () => void; children: ReactNode;
 }) {
   const { t } = useTranslation();
   const [value, setValue] = useState<VoiceAssignment>({ ...EMPTY, ...file.assignment });
@@ -39,12 +40,15 @@ function AssignmentEditor({ project, file, options, onDone }: {
   });
   const changed = PART_ASSIGNMENT_FIELDS.some((field) => value[field].trim() !== (file.assignment?.[field] ?? ""));
   return (
-    <form className="space-y-3 py-2" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
+    <form className="max-w-3xl space-y-3 py-2" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
       <img src={`${API_BASE_URL}${path}/voice-preview/0?region=header`} alt={t("parts.header")}
-        className="w-full max-w-3xl rounded-md border bg-white" />
-      <PartAssignmentFields value={value} options={options} className="max-w-3xl grid-cols-2 sm:grid-cols-[2fr_1fr_1fr_1.5fr]"
+        className="w-full rounded-md border bg-white" />
+      <PartAssignmentFields value={value} options={options} className="grid-cols-2 sm:grid-cols-[2fr_1fr_1fr_1.5fr]"
         onChange={(field, next) => setValue((now) => ({ ...now, [field]: next }))} />
-      <Button type="submit" size="sm" disabled={!changed || save.isPending}><Check />{t("parts.apply")}</Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" size="sm" disabled={!changed || save.isPending}><Check />{t("parts.apply")}</Button>
+        {children}
+      </div>
     </form>
   );
 }
@@ -62,33 +66,39 @@ function PartRow({ project, file, nested, options, onReview }: {
       toast.success(t("files.deleted"));
     },
   });
-  const name = file.assignment ? assignmentName(file.assignment) : file.filename;
+  const split = (
+    <Button type="button" variant={needsSplit(file) ? "default" : "outline"} size="sm" onClick={onReview}>
+      <Scissors />{t(file.draft ? "parts.resume" : "files.splitVoices")}
+    </Button>
+  );
   return (
     <li className={cn("px-3 py-1.5", nested && "pl-10")}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
           className="flex min-w-48 flex-1 items-center gap-2 rounded-md px-1 py-1.5 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50">
           <ChevronDown className={cn("size-4 shrink-0 transition-transform", open && "rotate-180")} aria-hidden="true" />
-          <span className="font-medium wrap-anywhere">{name}</span>
-          {file.assignment?.clef && <Badge variant="outline">{file.assignment.clef}</Badge>}
+          <span className="font-medium wrap-anywhere">{file.assignment ? assignmentName(file.assignment) : file.filename}</span>
+          <span className="text-muted-foreground">
+            {[file.assignment?.clef, file.page_count && t("review.pageCount", { count: file.page_count })].filter(Boolean).join(" · ")}
+          </span>
         </button>
         {file.draft ? <WarningBadge>{t("parts.draft")}</WarningBadge>
-          : file.assignment ? <SuccessBadge>{t("parts.assigned")}</SuccessBadge>
-            : <NeutralBadge>{t("parts.automatic")}</NeutralBadge>}
-        {nested && (
-          <Button variant="ghost" size="icon-sm" disabled={remove.isPending}
-            aria-label={t("parts.remove", { name })} title={t("parts.remove", { name })}
-            onClick={() => remove.mutate({ projectName: project, files: [file.filename] })}>
-            <Trash2 />
-          </Button>
-        )}
-        <Button variant={nested ? "ghost" : "secondary"} size={nested ? "icon-sm" : "sm"} onClick={onReview}
-          aria-label={t(file.draft ? "parts.resume" : "files.splitVoices")}
-          title={t(file.draft ? "parts.resume" : "files.splitVoices")}>
-          <Scissors />{!nested && t(file.draft ? "parts.resume" : "files.splitVoices")}
-        </Button>
+          : !file.assignment && !needsSplit(file) && <NeutralBadge>{t("parts.automatic")}</NeutralBadge>}
+        {!nested && split}
       </div>
-      {open && <AssignmentEditor project={project} file={file} options={options} onDone={() => setOpen(false)} />}
+      {open && (
+        <PartEditor project={project} file={file} options={options} onDone={() => setOpen(false)}>
+          {nested && (
+            <>
+              {split}
+              <Button type="button" variant="destructive" size="sm" disabled={remove.isPending}
+                onClick={() => remove.mutate({ projectName: project, files: [file.filename] })}>
+                <Trash2 />{t("parts.remove")}
+              </Button>
+            </>
+          )}
+        </PartEditor>
+      )}
     </li>
   );
 }
@@ -118,18 +128,18 @@ export default function PartsStep({ project, files, targetLanguage, reviewing, o
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <p className="max-w-3xl text-sm text-muted-foreground">{t("parts.description")}</p>
-        <Button className="ml-auto" onClick={onContinue}>{t("files.continue")}<ArrowRight /></Button>
+        <Button variant={files.some(needsSplit) ? "outline" : "default"} className="ml-auto" onClick={onContinue}>{t("files.continue")}<ArrowRight /></Button>
       </div>
       <ul className="divide-y rounded-xl border bg-card">
         {groupFilesBySource(files).map(({ file, nested }) => file.split_source ? (
           <li key={file.filename} className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5", nested && "pl-10")}>
-            <FileStack className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <FileStack className="size-5 shrink-0 text-primary" aria-hidden="true" />
             <span className="font-medium wrap-anywhere">{file.filename}</span>
             <Badge variant="secondary">
               {t("files.splitInto", { count: files.filter((part) => part.source === file.filename).length })}
             </Badge>
             {file.draft && <WarningBadge>{t("parts.draft")}</WarningBadge>}
-            <Button variant="outline" size="sm" className="ml-auto" onClick={() => onReview(file.filename)}>
+            <Button variant={file.draft ? "default" : "outline"} size="sm" className="ml-auto" onClick={() => onReview(file.filename)}>
               <Scissors />{t(file.draft ? "parts.resume" : "parts.splitAgain")}
             </Button>
           </li>
