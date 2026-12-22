@@ -4,6 +4,15 @@ A full-stack application for processing and organizing music sheet documents. It
 
 [Anleitung für Notenwarte – Prüfung, Korrektur, ZIP und Sicherung](docs/notenwart.md)
 
+## About this fork
+
+This project builds on [3engel/muSheetFlow](https://github.com/3engel/muSheetFlow) and is
+developed independently. Thanks to 3engel for the foundation. This version focuses on
+wind bands and their librarians: it splits full sets into parts, reads clefs, finds
+printed copies, guides through the review and exports a ZIP sorted by register. It also
+ships a native ARM64 image. Its version numbers start at 2.0.0 and are separate from the
+original project's. Like the original, it is licensed under the [GPL-3.0](LICENSE).
+
 ## Features
 
 - **Project-based PDF management** — Upload and organize sheet music into projects
