@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
 
 from api_jobs import (
-    ExportJobRequest, background_export_task, jobs_db, load_jobs, outdated_inputs, save_job_meta, write_job_json,
+    ExportJobRequest, active_pdfs, background_export_task, jobs_db, load_jobs, outdated_inputs, save_job_meta, write_job_json,
 )
 from core.export_package import (
     PackageRequest, WorkDetails, build_export_plan, load_work_details, metadata_defaults, normalize_export_key, write_export_zip,
@@ -81,10 +81,10 @@ class ProjectCreate(BaseModel):
 class ProjectSettings(WorkDetails):
     rotation: int = 0
     do_split: bool = False
-    crop_x: float = 5
-    crop_y: float = 5
-    crop_w: float = 90
-    crop_h: float = 90
+    crop_x: float = 0
+    crop_y: float = 0
+    crop_w: float = 100
+    crop_h: float = 100
     auto_deskew: bool = True
     auto_enhance: bool = True
     remove_white_pages: bool = False
@@ -93,6 +93,12 @@ class ProjectSettings(WorkDetails):
     tab: str = "upload"
     output_format: str = "A4 Portrait"
     auto_tight_crop: bool = False
+
+
+# Older versions trimmed 5 % on every side unless told otherwise, which cut off titles and
+# composers. Projects saved with exactly that default get the whole page back.
+_FORMER_CROP = {"crop_x": 5, "crop_y": 5, "crop_w": 90, "crop_h": 90}
+_FULL_PAGE = {"crop_x": 0, "crop_y": 0, "crop_w": 100, "crop_h": 100}
 
 
 def _settings_path(project_name: str) -> str:
@@ -107,7 +113,10 @@ async def get_project_settings(project_name: str):
     path = _settings_path(project_name)
     if os.path.exists(path):
         with open(path, "r") as f:
-            return json.load(f)
+            settings = json.load(f)
+        if all(settings.get(name) == value for name, value in _FORMER_CROP.items()):
+            settings.update(_FULL_PAGE)
+        return settings
     return ProjectSettings().model_dump()
 
 
@@ -435,6 +444,46 @@ async def get_overlay(
     overlay_img.save(img_byte_arr, format="JPEG", quality=80)
 
     return Response(content=img_byte_arr.getvalue(), media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/projects/{project_name}/pages")
+def list_project_pages(project_name: str, base_rotation: int = 0, do_split: bool = False):
+    """The pages a job would produce, in its order. half is set for the two sides of a split page."""
+    project_path = os.path.join(UPLOAD_DIR, project_name)
+    if not os.path.isdir(project_path):
+        raise HTTPException(404, "Project not found")
+    pages = []
+    for filename in active_pdfs(project_path):
+        path = Path(project_path) / filename
+        split = do_split and not (load_voice_record(project_path, filename) or {}).get("source_regions")
+        try:
+            with fitz.open(path) as document:
+                for index, page in enumerate(document):
+                    width, height = page.rect.width, page.rect.height
+                    if base_rotation % 180:
+                        width, height = height, width
+                    halves = (0, 1) if split and width > height else (None,)
+                    pages += [{"filename": filename, "page": index, "half": half} for half in halves]
+        except (OSError, RuntimeError, ValueError):
+            continue  # The job reports a damaged PDF.
+    return pages
+
+
+@app.get("/projects/{project_name}/files/{filename}/pages/{page_index}")
+def project_page_preview(
+    project_name: str, filename: str, page_index: int, base_rotation: int = 0,
+    half: int | None = Query(None, ge=0, le=1),
+):
+    """A page as the job sees it before cropping."""
+    with fitz.open(_project_pdf(project_name, filename)) as document:
+        if not 0 <= page_index < len(document):
+            raise HTTPException(404, "Page not found")
+        image = deskew_image(pdf_page_to_image(document[page_index], dpi=110), 0.0, base_rotation)
+    if half is not None:
+        image = split_image_vertically(image)[half]
+    buffer = io.BytesIO()
+    image.convert("RGB").save(buffer, format="JPEG", quality=85)
+    return Response(buffer.getvalue(), media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
 
 class CropConfig(BaseModel):

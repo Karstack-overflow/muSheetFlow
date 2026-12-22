@@ -21,7 +21,7 @@ original project's. Like the original, it is licensed under the [GPL-3.0](LICENS
 - **Instrument mapping** — Standardize multilingual instrument names with key and voice detection
 - **PDF preparation** — Preview and adjust top/bottom or left/right cuts and margins before recognition, with per-sheet exceptions
 - **Voice splitting** — Suggest instrument, part, key and clef, review the page groups and create separate PDFs that retain the source PDF's embedded title and author when available
-- **Overlay generation** — Visual comparison of multiple score versions
+- **Page previews** — Check rotation and cropping on every page before processing. The whole page is kept by default
 - **Export pipeline** — Generate enhanced PDFs with searchable text layers
 - **ZIP by register** — One folder per register with a `manifest.json`; the part list is also available as CSV
 - **Job tracking** — Background processing with real-time progress monitoring

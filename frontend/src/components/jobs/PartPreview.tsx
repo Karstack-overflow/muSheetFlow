@@ -1,9 +1,8 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { API_BASE_URL } from "@/lib/api";
 import type { JobResult } from "@/lib/types";
-import { Button } from "../ui/button";
+import PageNavigation from "../PageNavigation";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "../ui/sheet";
 
 /** All pages of a finished part, as they go into the ZIP. */
@@ -34,19 +33,7 @@ export default function PartPreview({ jobId, part, onClose }: {
         <SheetHeader>
           <SheetTitle className="pr-8 break-words">{part.original_filename}</SheetTitle>
           <SheetDescription>{part.raw_ocr && t("jobDetail.ocrText", { text: part.raw_ocr })}</SheetDescription>
-          {total > 1 && (
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="icon" disabled={page === 0} onClick={() => show(page - 1)}
-                aria-label={t("review.previousPage")} title={t("review.previousPage")}>
-                <ChevronLeft />
-              </Button>
-              <span className="text-sm tabular-nums" aria-live="polite">{label}</span>
-              <Button variant="outline" size="icon" disabled={page === total - 1} onClick={() => show(page + 1)}
-                aria-label={t("review.nextPage")} title={t("review.nextPage")}>
-                <ChevronRight />
-              </Button>
-            </div>
-          )}
+          {total > 1 && <PageNavigation page={page} total={total} onChange={show} />}
         </SheetHeader>
         <div ref={scroller} className="overflow-y-auto px-4 pb-4">
           {failedUrl === url

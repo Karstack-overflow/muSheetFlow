@@ -46,7 +46,7 @@ Die A3-Teilung beim Export wird für so vorbereitete Stimmen übersprungen. Der 
 
 ## Quer gescannte Marschkarten aufrichten
 
-Liegen alle Karten eines Projekts quer im PDF, nach dem Aufteilen im Schritt **Ausrichtung** auf **Links** oder **Rechts** klicken, bis die Noten aufrecht stehen. Die Drehung gilt für alle Stimmen der nächsten Verarbeitung. Für Karten im Querformat unter **Verarbeitung** das Ausgabeformat **A4 Querformat** wählen, sonst werden sie auf die Breite einer Hochformatseite verkleinert.
+Liegen alle Karten eines Projekts quer im PDF, nach dem Aufteilen im Schritt **Ausrichtung** auf **Links** oder **Rechts** klicken, bis die Noten aufrecht stehen. Die Drehung gilt für alle Stimmen der nächsten Verarbeitung. Im Schritt **Zuschnitt** bleibt ohne dein Zutun die ganze Seite erhalten. Frühere Versionen schnitten ringsum 5 % ab. Fehlt in älteren fertigen Noten am Rand etwas, die Verarbeitung neu starten. Für Karten im Querformat unter **Verarbeitung** das Ausgabeformat **A4 Querformat** wählen, sonst werden sie auf die Breite einer Hochformatseite verkleinert.
 
 ## Angaben zum Werk vorab eintragen
 
