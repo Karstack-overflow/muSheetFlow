@@ -309,7 +309,7 @@ trim the margins. Select **Adjust sheet … only** before changing a single shee
 For a set of 33 stacked pairs with the last lower half blank, keep **Top only**
 on sheet 33. **Result** should show page 65 on that sheet.
 
-Changes are saved automatically. **Split by voices** starts the review, and the
+Changes are saved automatically. **Split by voices** in the **Parts** step starts the review, and the
 processing of unsplit PDFs uses the same layout. **Reset all** restores the original layout. Preparing
 a PDF leaves existing voices active until the next successful split.
 The layout is stored under `.pdf-preparations/`. No additional input PDF is created.

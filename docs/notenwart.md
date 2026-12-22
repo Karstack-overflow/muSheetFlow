@@ -1,12 +1,12 @@
 # Vom Notensatz zum geprüften ZIP
 
-Kurz: Projekt anlegen, Scan hochladen, **Nach Stimmen trennen**, offene Fälle prüfen, **Weiter zur Verarbeitung**, offene Stimmen kontrollieren, **ZIP erstellen**.
+Kurz: Projekt anlegen, Scan hochladen, bei Bedarf **Vorbereiten**, unter **Stimmen** auf **Nach Stimmen trennen**, offene Fälle prüfen, **Weiter zur Verarbeitung**, offene Stimmen kontrollieren, **ZIP erstellen**.
 
 Pro Werk empfiehlt sich ein eigenes Projekt. Die Verarbeitung liest alle aktiven PDFs eines Projekts. Bereits vorsortierte Einzelstimmen kannst du direkt hochladen. Ein vollständiger Satz und die gleichen Stimmen als Einzeldateien können sonst doppelt im Export auftauchen.
 
 ## Vorsortierte Einzelstimmen aus einem ZIP
 
-1. Unter **Noten und Stimmen** auf **PDF oder ZIP hinzufügen** klicken. Pro Projekt ein Werk verwenden. Ein Konzertordner mit mehreren Werken wird nicht automatisch nach Titeln getrennt.
+1. Unter **Noten** auf **PDF oder ZIP hinzufügen** klicken. Pro Projekt ein Werk verwenden. Ein Konzertordner mit mehreren Werken wird nicht automatisch nach Titeln getrennt.
 2. Das ZIP auswählen und **Upload starten**. Jede PDF bleibt unverändert. Bei identischen Dateinamen erhält die weitere Datei einen Zusatz wie `(2)`. Der ursprüngliche Pfad steht später bei der Stimme. Das ZIP selbst bitte separat aufbewahren.
 3. Bereits getrennte Stimmen können direkt über **Weiter zur Verarbeitung** verarbeitet werden. Enthält das ZIP auch einen Gesamtsatz, diesen vor der Verarbeitung wie unten beschrieben aufteilen.
 4. Das Ergebnis der Verarbeitung steht unter **Fertige Noten**. Gross angezeigt werden nur die offenen Stimmen, die geprüften stehen darunter als Liste und lassen sich zum Korrigieren aufklappen. Ordner und Dateiname allein liefern einen Vorschlag, den du selbst bestätigst. Für die automatische Bestätigung müssen mindestens zwei Quellen übereinstimmen. Eine davon muss aus der PDF stammen (Textschicht, Metadaten oder erkannte Kopfzeile). Widersprüche, einzelne Hinweise und markierte Kopien bleiben offen. Die Karten zeigen die Herkunft der Vorschläge. Ein Klick auf das Notenbild öffnet die Stimme, dort blätterst du mit den Pfeilen durch alle Seiten. Bei widersprüchlichen Angaben die Felder anhand der Vorschau ausfüllen und **Als geprüft markieren** wählen. Beim Aufteilen bestätigte Stimmen erscheinen nur dann wieder als offen, wenn du sie bearbeitest oder erneut zur Prüfung öffnest.
@@ -23,14 +23,14 @@ Die Schreibweise gilt für künftige Analysen aller Projekte dieser Installation
 
 ## Vorbereiten: drehen, teilen, Ränder
 
-Enthält jedes Blatt schon genau eine Notenseite, kannst du direkt **Nach Stimmen trennen** wählen. Bei gedrehten Scans, zwei Notenseiten auf einem Blatt oder störenden Scanrändern gehst du so vor.
+Enthält jedes Blatt schon genau eine Notenseite, kannst du direkt zum Schritt **Stimmen** gehen. Bei gedrehten Scans, zwei Notenseiten auf einem Blatt oder störenden Scanrändern gehst du so vor.
 
 1. Den Schritt **Vorbereiten** öffnen und oben das PDF wählen. Quer liegende Noten zuerst mit **Links** oder **Rechts** aufrichten.
 2. Für zwei Notenseiten pro Blatt **Oben / unten** oder **Links / rechts** wählen. Die Linie in der Vorschau ziehen oder den Schieberegler mit den Pfeiltasten verstellen. Der mittige Schnitt liegt bei 50 %. Unter **Ränder zuschneiden** kannst du die vier Aussenränder einzeln einstellen. Für reinen Randzuschnitt **Ungeteilt** wählen. Die Schnittposition bezieht sich auf den Bereich innerhalb der Ränder.
 3. Die Einstellung gilt zunächst für alle Blätter. Bei einem abweichenden Blatt **zuerst** zu diesem Blatt wechseln und **Nur Blatt … anpassen** wählen. Dann z. B. **Nur oben**, eine andere Schnittposition oder **Ungeteilt** einstellen. Die Ausnahmen sind über ihre Blattnummer erreichbar. **Wieder Standard verwenden** entfernt die Ausnahme.
 4. In **Ergebnis** die behaltenen Ausschnitte in Lesereihenfolge prüfen. Die Nummern beziehen sich auf die Seiten der anschliessenden Stimmprüfung. Bei 33 Blättern mit je zwei Seiten übereinander und einer leeren unteren Hälfte auf dem letzten Blatt ergibt **Oben / unten** mit der Ausnahme **Nur oben** auf Blatt 33 genau 65 Seiten.
 5. Bei gemischten Sätzen **Nur Querformat-Blätter teilen** ankreuzen. A3-Blätter werden dann geteilt, A4-Seiten im Hochformat bleiben ganz. **Auch für die … anderen PDFs übernehmen** überträgt den Standard auf die übrigen PDFs, deren Ausnahmen bleiben.
-6. Änderungen werden automatisch gespeichert. Danach **Nach Stimmen trennen** oder bei Einzelstimmen **Weiter zur Verarbeitung** wählen. **Alles zurücksetzen** entfernt die Vorbereitung.
+6. Änderungen werden automatisch gespeichert. Danach **Weiter zu den Stimmen** wählen. **Alles zurücksetzen** entfernt die Vorbereitung.
 
 Das Original bleibt unverändert. Die Vorbereitung wird pro PDF in `.pdf-preparations/` abgelegt. Ein Prüfentwurf ist an den Schnitt gebunden. Vor einer Änderung muss das Verwerfen des Entwurfs angekreuzt werden. Bereits erzeugte Stimmen bleiben bis zum erfolgreichen erneuten Aufteilen aktiv. Erst danach die Verarbeitung neu starten.
 
@@ -38,12 +38,16 @@ Die Vorbereitung gilt für die Stimmerkennung und die Verarbeitung. Drehung, A3-
 
 ## Vollständigen Satz prüfen und unterbrechen
 
-1. Unter **Noten und Stimmen** beim Original **Nach Stimmen trennen** öffnen. Die Fortschrittsleiste nennt den aktuellen Arbeitsschritt und zeigt den Zähler für diesen Schritt. Bei Scans laufen Kopfzeilen-OCR und bei Bedarf Fusszeilen-OCR getrennt.
+1. Unter **Stimmen** beim Original **Nach Stimmen trennen** wählen. Während der Erkennung kannst du in der App woanders weiterarbeiten, der Browser-Tab muss offen bleiben. Die Fortschrittsleiste nennt den aktuellen Arbeitsschritt und zeigt den Zähler für diesen Schritt. Bei Scans laufen Kopfzeilen-OCR und bei Bedarf Fusszeilen-OCR getrennt.
 2. **Nur offene Fälle** einschalten. Den Hinweis und die Seitenbilder jeder Gruppe prüfen. Ein Klick auf ein Seitenbild öffnet zuerst die Kopfzeile in hoher Auflösung. Mit **Ganze Seite** kannst du bei Bedarf den Rest lesen. Quer gescannte Marschkarten werden aufrecht angezeigt, die PDFs selbst werden dabei nicht gedreht. Ein Klick in **Instrument**, **Stimme**, **Stimmung** oder **Notenschlüssel** öffnet die jeweilige Liste, Tippen filtert sie. Eigene Werte bleiben in beiden Prüfansichten möglich. Fehlende Angaben kannst du leer lassen, das **×** im Feld entfernt eine falsche. Welche Stimmungen und Schlüssel zur Auswahl stehen, legst du unter **Instrumente** im Reiter **Stimmungen und Schlüssel** fest. Bei mehreren Drucken mit derselben Bezeichnung besonders auf Stimmung, Notenschlüssel und abweichende Noten achten.
 3. Zum Verschieben einer Seite oder Zusammenlegen von Gruppen zuerst alle Gruppen anzeigen. **Mit Nachbargruppe zusammenlegen** löscht keine Seiten. Sie gehen an die vorherige sichtbare, für den Export ausgewählte Gruppe. Fehlt sie, nimmt die nächste passende Gruppe die Seiten auf. Gibt es kein solches Ziel, bleibt die Gruppe zur manuellen Zuordnung stehen. Ein Versehen lässt sich über **Rückgängig** in der Meldung zurücknehmen. Soll eine Gruppe gar nicht ausgegeben werden, stattdessen **PDF erstellen** abwählen. Beginnt mitten in einer Gruppe eine andere Stimme, unter dem Seitenbild **Neue Stimme ab hier** wählen. Hat die App ein Exemplar nicht als gleichen Druck erkannt, fasst **Weiteres Exemplar von S. …** es mit dem ersten zusammen. Vorher die Noten vergleichen, denn unter derselben Bezeichnung können auch verschiedene Fassungen liegen. Nach Änderungen an der Seiteneinteilung die betroffenen Gruppen erneut prüfen.
 4. Instrument, Stimme, Stimmung und Notenschlüssel korrigieren. Beim Export werden die Stimmungen `B`, `B♭` und `Bb` einheitlich als `Bb` ausgegeben. **Als geprüft markieren** nimmt einen Fall aus dem Filter. Der Filter beeinflusst die Auswahl für den Export nicht. Auch ausgeschlossene Gruppen in der Gesamtansicht kontrollieren.
-5. Bei einer Pause **Entwurf speichern** wählen oder den Dialog über **Schliessen** verlassen. Vor dem Schliessen des Browser-Tabs die Speicherung abwarten. Es gibt einen gemeinsamen Entwurf pro Original. Gleichzeitige Bearbeitung in mehreren Fenstern vermeiden.
+5. Änderungen werden nach kurzer Zeit automatisch als Entwurf gespeichert, auch beim Wechsel zu einem anderen Schritt. **Prüfung fortsetzen** öffnet den Entwurf wieder. Vor dem Schliessen des Browser-Tabs die Speicherung abwarten. Es gibt einen gemeinsamen Entwurf pro Original. Gleichzeitige Bearbeitung in mehreren Fenstern vermeiden.
 6. **… Stimmen erstellen** übernimmt die Zuordnungen. Ein leeres Instrument führt beim Verarbeiten zu einem neuen OCR-Vorschlag. Der erfolgreiche Vorgang beendet den Entwurf. Die Stimmen stehen danach unter ihrem Original, mit Bezeichnung und Notenschlüssel.
+
+## Einzelne Stimme zuweisen
+
+Enthält ein PDF nur eine Stimme, unter **Stimmen** die Zeile aufklappen, Instrument und weitere Angaben eintragen und **Übernehmen** wählen. So korrigierst du auch eine bereits getrennte Stimme. Ohne Instrument schlägt die Verarbeitung eines vor. Danach die Verarbeitung neu starten, fertige Noten ändern sich nicht von selbst.
 
 ## Quer gescannte Marschkarten aufrichten
 

@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useRef, useState } from "react";
 import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import FileList from "@/components/project/FileList";
+import PartsStep from "@/components/project/PartsStep";
 import PrepareStep from "@/components/project/PrepareStep";
 import ExportSettings from "@/components/project/ExportSettings";
 import type { ProjectSettings } from "@/lib/types";
@@ -52,6 +53,7 @@ function RouteComponent() {
   const latest = latestJob(projectJobs);
 
   const [prepareFile, setPrepareFile] = useState<string | null>(null);
+  const [reviewFile, setReviewFile] = useState<string | null>(null);
   const settingsMutation = useMutation(projectSettingsMutationOptions());
 
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(null);
@@ -96,11 +98,7 @@ function RouteComponent() {
           <FileList
             project={project}
             files={files}
-            onPrepare={(filename) => {
-              setPrepareFile(filename);
-              updateSettings({ tab: "prepare" });
-            }}
-            onContinue={() => updateSettings({ tab: "settings" })}
+            onContinue={() => updateSettings({ tab: "prepare" })}
           />
         </TabsContent>
         <TabsContent value="prepare">
@@ -111,6 +109,16 @@ function RouteComponent() {
             onSelect={setPrepareFile}
             settings={settings}
             onSettingsChange={updateSettings}
+            onContinue={() => updateSettings({ tab: "parts" })}
+          />
+        </TabsContent>
+        <TabsContent value="parts">
+          <PartsStep
+            project={project}
+            files={files}
+            targetLanguage={settings.target_language}
+            reviewing={reviewFile}
+            onReview={setReviewFile}
             onContinue={() => updateSettings({ tab: "settings" })}
           />
         </TabsContent>

@@ -1,6 +1,6 @@
 from core.project_files import pdf_filename, project_voice_lock, split_source_marker
 from core.pdf_preparation import ReviewSource
-from core.voice_assignments import load_voice_record, normalize_assignment
+from core.voice_assignments import load_confirmed_assignment, load_voice_record, normalize_assignment
 from core.score_import import read_source, suggest_part
 from pydantic import BaseModel
 import os
@@ -161,12 +161,17 @@ def active_pdfs(project_path):
 
 
 def outdated_inputs(job, project_path):
-    """Names of PDFs added, removed or changed in the project since the job read it."""
+    """Names of PDFs added, removed, changed or assigned differently since the job read them."""
     inputs = job.get("inputs")
     if not isinstance(inputs, dict) or not os.path.isdir(project_path):
         return []  # Jobs of older versions did not record their inputs.
     current = active_pdfs(project_path)
-    return sorted(name for name in inputs.keys() | current.keys() if inputs.get(name) != current.get(name))
+    changed = {name for name in inputs.keys() | current.keys() if inputs.get(name) != current.get(name)}
+    assignments = job.get("assignments")
+    if isinstance(assignments, dict):  # Not recorded by older versions.
+        changed |= {name for name in current
+                    if load_confirmed_assignment(project_path, name) != assignments.get(name)}
+    return sorted(changed)
 
 
 def background_export_task(job_id: str, project_name: str, req: ExportJobRequest):
@@ -180,6 +185,9 @@ def background_export_task(job_id: str, project_name: str, req: ExportJobRequest
         with project_voice_lock(project_path), ThreadPoolExecutor(max_workers=_MAX_WORKERS) as pool:
             inputs = active_pdfs(project_path)
             jobs_db[job_id]["inputs"] = inputs
+            jobs_db[job_id]["assignments"] = {
+                name: fields for name in inputs if (fields := load_confirmed_assignment(project_path, name))
+            }
             pdf_files = list(inputs)
             jobs_db[job_id]["total"] = len(pdf_files)
             jobs_db[job_id]["progress"] = 0

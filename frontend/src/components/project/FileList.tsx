@@ -1,20 +1,19 @@
 import { useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ArrowRight, Crop, FileMusic, FileStack, Scissors, Trash2 } from "lucide-react";
+import { ArrowRight, FileMusic, FileStack, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { groupFilesBySource } from "@/lib/projectFiles";
-import { projectFilesDeleteMutationOptions, projectSettingsQueryOptions } from "@/lib/queries";
+import { forgetVoiceAnalyses, projectFilesDeleteMutationOptions } from "@/lib/queries";
 import type { FileInfo } from "@/lib/types";
-import { cn, formatFileSize } from "@/lib/utils";
+import { formatFileSize } from "@/lib/utils";
 import { assignmentName } from "@/lib/voiceReview";
 import { queryClient } from "@/main";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import FileUpload from "./FileUpload";
-import SplitByVoicesDialog from "./SplitByVoicesDialog";
 
 function FileDetails({ file, partCount }: { file: FileInfo; partCount: number }) {
   const { t, i18n } = useTranslation();
@@ -39,20 +38,19 @@ function FileDetails({ file, partCount }: { file: FileInfo; partCount: number })
 export default function FileList({
   project,
   files,
-  onPrepare,
   onContinue,
 }: {
   project: string;
   files: FileInfo[];
-  onPrepare: (filename: string) => void;
   onContinue: () => void;
 }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [splitFile, setSplitFile] = useState<string | null>(null);
   const { t } = useTranslation();
-  const { data: settings } = useQuery(projectSettingsQueryOptions(project));
 
-  const refreshFiles = () => queryClient.invalidateQueries({ queryKey: ["project-files", project], refetchType: "all" });
+  const refreshFiles = () => {
+    forgetVoiceAnalyses(project);
+    queryClient.invalidateQueries({ queryKey: ["project-files", project], refetchType: "all" });
+  };
   const removeFiles = useMutation({
     ...projectFilesDeleteMutationOptions(),
     onSuccess: () => {
@@ -70,21 +68,21 @@ export default function FileList({
       return next;
     });
 
-  // A split score stays in the project, while the export reads its parts.
-  const exported = files.filter((file) => !file.split_source).length;
+  // Parts made from a score are listed with their assignment in the next steps.
+  const uploaded = groupFilesBySource(files).flatMap(({ file, nested }) => nested ? [] : [file]);
 
   return (
     <div className="space-y-4">
       {files.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <Checkbox aria-label={t("files.selectAll")} className="mx-3"
-            checked={selected.size === files.length}
-            indeterminate={selected.size > 0 && selected.size < files.length}
-            onCheckedChange={(checked) => setSelected(new Set(checked ? files.map((file) => file.filename) : []))} />
+            checked={selected.size === uploaded.length}
+            indeterminate={selected.size > 0 && selected.size < uploaded.length}
+            onCheckedChange={(checked) => setSelected(new Set(checked ? uploaded.map((file) => file.filename) : []))} />
           {selected.size > 0 ? (
             <>
               <span className="text-muted-foreground">
-                {t("files.selected", { selected: selected.size, total: files.length })}
+                {t("files.selected", { selected: selected.size, total: uploaded.length })}
               </span>
               <Button variant="destructive" size="sm" disabled={removeFiles.isPending}
                 onClick={() => removeFiles.mutate({ projectName: project, files: [...selected] })}>
@@ -93,12 +91,12 @@ export default function FileList({
               </Button>
             </>
           ) : (
-            <span className="text-muted-foreground">{t("files.exported", { count: exported })}</span>
+            <span className="text-muted-foreground">{t("files.uploaded", { count: uploaded.length })}</span>
           )}
           <div className="ml-auto flex flex-wrap gap-2">
             <FileUpload project={project} variant="outline" onUploadComplete={refreshFiles} />
             <Button onClick={onContinue}>
-              {t("files.continue")}
+              {t("files.next")}
               <ArrowRight />
             </Button>
           </div>
@@ -116,41 +114,18 @@ export default function FileList({
         </div>
       ) : (
         <ul className="divide-y rounded-xl border bg-card">
-          {groupFilesBySource(files).map(({ file, nested }) => (
+          {uploaded.map((file) => (
             <li key={file.filename}
-              className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 hover:bg-muted/40", nested && "pl-10")}>
+              className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 hover:bg-muted/40">
               <Checkbox aria-label={t("files.select", { name: file.filename })} checked={selected.has(file.filename)}
                 onCheckedChange={(checked) => toggle(file.filename, checked === true)} />
               {file.split_source
                 ? <FileStack className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
                 : <FileMusic className="size-5 shrink-0 text-primary" aria-hidden="true" />}
               <FileDetails file={file} partCount={files.filter((part) => part.source === file.filename).length} />
-              <div className="ml-auto flex gap-1">
-                <Button variant="ghost" size={nested ? "icon-sm" : "sm"} onClick={() => onPrepare(file.filename)}
-                  aria-label={t("project.prepare")} title={t("project.prepare")}>
-                  <Crop />{!nested && t("project.prepare")}
-                </Button>
-                <Button variant={nested ? "ghost" : "secondary"} size={nested ? "icon-sm" : "sm"}
-                  onClick={() => setSplitFile(file.filename)}
-                  aria-label={t("files.splitVoices")} title={t("files.splitVoices")}>
-                  <Scissors />{!nested && t("files.splitVoices")}
-                </Button>
-              </div>
             </li>
           ))}
         </ul>
-      )}
-
-      {splitFile && (
-        <SplitByVoicesDialog
-          project={project}
-          filename={splitFile}
-          targetLanguage={settings?.target_language ?? "Deutsch"}
-          open
-          onOpenChange={(open) => {
-            if (!open) setSplitFile(null);
-          }}
-        />
       )}
     </div>
   );

@@ -56,10 +56,11 @@
     "jobRunning": "Die Verarbeitung dieses Projekts läuft noch. Warte, bis sie fertig ist."
   },
   "project": {
-    "managePdfs": "Noten und Stimmen",
+    "managePdfs": "Noten",
     "exportSettings": "Verarbeitung",
     "finishedParts": "Zu den fertigen Noten",
-    "prepare": "Vorbereiten"
+    "prepare": "Vorbereiten",
+    "parts": "Stimmen"
   },
   "preparation": {
     "active": "Vorbereitet",
@@ -121,7 +122,8 @@
     "formerRotation": "Drehung",
     "formerSplit": "A3-Teilung",
     "formerCrop": "Zuschnitt",
-    "removeFormer": "Entfernen"
+    "removeFormer": "Entfernen",
+    "continue": "Weiter zu den Stimmen"
   },
   "files": {
     "empty": "Lade einen gescannten Satz, einzelne Stimmen oder ein ZIP hoch. Die Originale bleiben unverändert.",
@@ -136,7 +138,10 @@
     "exported_one": "{{count}} PDF geht in die Verarbeitung",
     "exported_other": "{{count}} PDFs gehen in die Verarbeitung",
     "splitInto_one": "Aufgeteilt in {{count}} Stimme",
-    "splitInto_other": "Aufgeteilt in {{count}} Stimmen"
+    "splitInto_other": "Aufgeteilt in {{count}} Stimmen",
+    "next": "Weiter",
+    "uploaded_one": "{{count}} PDF hochgeladen",
+    "uploaded_other": "{{count}} PDFs hochgeladen"
   },
   "scoreExport": {
     "outdated": "Das Projekt hat sich seit dieser Verarbeitung geändert ({{count}} PDF: {{files}}). Dieses ZIP enthält den Stand von damals. Starte im Projekt unter „Verarbeitung“ neu, um die aktuelle Fassung zu erhalten.",
@@ -173,16 +178,14 @@
   },
   "voiceSplit": {
     "saveDraft": "Entwurf speichern",
-    "draftSaved": "Prüfentwurf gespeichert.",
-    "draftResumed": "Prüfentwurf fortgesetzt.",
     "draftError": "Der Prüfentwurf konnte nicht gespeichert werden. Öffne die Prüfung neu, wenn sich das PDF geändert hat.",
     "showAllToMove": "Zum Verschieben von Seiten oder Zusammenlegen von Gruppen zuerst alle Gruppen anzeigen.",
-    "closeUnsaved": "Ohne Speichern schliessen",
+    "closeUnsaved": "Ohne Speichern verlassen",
     "onlyOpen": "Nur offene Fälle",
     "noOpen": "Alles geprüft",
     "markReviewed": "Als geprüft markieren",
     "reopenReview": "Erneut prüfen",
-    "cancel": "Schliessen",
+    "cancel": "Zur Übersicht",
     "reasons": {
       "unknown_part": "Keine eindeutige Stimmbezeichnung erkannt.",
       "uncertain_label": "Die OCR hat die Stimmbezeichnung nicht eindeutig erkannt.",
@@ -266,7 +269,12 @@
     "splitFromPage": "Neue Stimme ab Seite {{n}}",
     "merged": "S. {{range}}: jetzt bei „{{name}}“.",
     "undo": "Rückgängig",
-    "clearValue": "{{field}} leeren"
+    "clearValue": "{{field}} leeren",
+    "notSaved": "Entwurf nicht gespeichert",
+    "saving": "Wird als Entwurf gespeichert…",
+    "autosaved": "Änderungen werden automatisch als Entwurf gespeichert.",
+    "keepsRunning": "Du kannst inzwischen woanders weiterarbeiten. Die Erkennung läuft weiter, solange dieser Browser-Tab offen ist.",
+    "retry": "Erneut versuchen"
   },
   "review": {
     "include": "Ins ZIP aufnehmen",
@@ -451,5 +459,17 @@
     "heading": "Angaben zum Werk",
     "empty": "Titel, Komponist, Arrangeur und Verlag für das ZIP",
     "hint": "Wird automatisch gespeichert und beim Erstellen des ZIP übernommen."
+  },
+  "parts": {
+    "description": "Einen Satz mit mehreren Stimmen trennst du hier nach Stimmen. Bei einem PDF mit nur einer Stimme klappst du die Zeile auf und trägst sie ein. Ohne Angabe schlägt die Verarbeitung eine vor.",
+    "assigned": "Zugewiesen",
+    "automatic": "Vorschlag bei Verarbeitung",
+    "draft": "Prüfung offen",
+    "resume": "Prüfung fortsetzen",
+    "splitAgain": "Neu trennen",
+    "apply": "Übernehmen",
+    "header": "Kopf der ersten Seite",
+    "remove": "{{name}} löschen",
+    "saveError": "Stimme nicht gespeichert"
   }
 }
