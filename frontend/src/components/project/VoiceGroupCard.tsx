@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, ChevronLeft, ChevronRight, RotateCcw, Scissors, Trash2, ZoomIn } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Merge, RotateCcw, Scissors, ZoomIn } from "lucide-react";
 import type { partAssignmentOptions } from "@/lib/constants";
 import type { VoiceAssignment } from "@/lib/types";
 import { isOpenForReview, pageRange, type ReviewGroup } from "@/lib/voiceReview";
@@ -120,7 +120,7 @@ export default function VoiceGroupCard({
           </Label>
           <Button variant="ghost" size="icon-sm" disabled={locked} onClick={onRemove}
             aria-label={t("voiceSplit.removeGroup")} title={t("voiceSplit.removeGroup")}>
-            <Trash2 />
+            <Merge />
           </Button>
         </div>
       </header>

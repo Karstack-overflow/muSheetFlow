@@ -323,9 +323,11 @@ these parts. Its separate margin and output format settings still apply.
 Ambiguous pages are flagged for review. Use **Open cases only** to show unresolved
 groups and their reasons. Mark a corrected or verified group as reviewed. The
 review also distinguishes explicitly labelled covers, conductor scores,
-instrument lists and advertisements. Removing a group moves its pages to the
+instrument lists and advertisements. Merging a group with its neighbour moves its pages to the
 previous visible group selected for export, or the next eligible group if
 there is no earlier one. Without a suitable target the group stays in place.
+A new part can start at any page of a group, and a group with the same label and length
+can join an earlier one as a further copy.
 
 Use **Save draft** to keep the edits while reviewing a large set. Closing the
 dialog saves pending changes. Opening the same PDF resumes the draft without

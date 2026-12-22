@@ -213,7 +213,7 @@
     "moveLeft": "Move to previous group",
     "moveRight": "Move to next group",
     "noMergeTarget": "The pages remain in this group. Include another visible group in the export or move the pages individually.",
-    "removeGroup": "Remove group",
+    "removeGroup": "Merge with neighbouring group",
     "splitting": "Creating parts…",
     "validationEmpty": "At least one group must contain pages.",
     "validationOrphans": "{{count}} pages are not assigned to any group.",
@@ -241,9 +241,11 @@
     "split_other": "Create {{count}} parts",
     "success_one": "{{count}} part created. Its assignment is saved in the project.",
     "success_other": "{{count}} parts created. Their assignments are saved in the project.",
-    "joinAsCopy": "Further copy of pages {{range}}",
+    "joinAsCopy": "Further copy of p. {{range}}",
     "splitHere": "New part from here",
-    "splitFromPage": "New part from page {{n}}"
+    "splitFromPage": "New part from page {{n}}",
+    "merged": "P. {{range}}: now in \"{{name}}\".",
+    "undo": "Undo"
   },
   "review": {
     "include": "Include in ZIP",

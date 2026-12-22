@@ -60,16 +60,18 @@ export function toReviewGroups(groups: VoiceGroup[]): ReviewGroup[] {
   }));
 }
 
-/** Start a new part at a page. It follows the group it came from and awaits its assignment. */
+/** Start a new part at a page, right after its group. The label is a suggestion to check. */
 export function splitVoiceGroup(groups: ReviewGroup[], index: number, pageIndex: number): ReviewGroup[] {
   const group = groups[index];
   return [
     ...groups.slice(0, index),
     { ...group, pages: group.pages.slice(0, pageIndex), review: true, reviewed: false },
     {
-      name: "",
-      assignment: { instrument: "", voice: "", key: "", clef: "" },
+      name: group.name,
+      assignment: group.assignment,
+      detectedInstrument: group.detectedInstrument,
       pages: group.pages.slice(pageIndex),
+      review: true,
     },
     ...groups.slice(index + 1),
   ];

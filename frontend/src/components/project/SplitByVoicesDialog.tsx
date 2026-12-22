@@ -208,6 +208,14 @@ export default function SplitByVoicesDialog({
       return;
     }
     setGroups(next);
+    const [page] = groups[groupIdx].pages;
+    const target = page && next.find((group) => group.pages.includes(page));
+    if (target) {
+      toast.info(t("voiceSplit.merged", { range: pageRange(groups[groupIdx]), name: target.name }), {
+        // Undo only while nothing else changed.
+        action: { label: t("voiceSplit.undo"), onClick: () => setGroups((now) => (now === next ? groups : now)) },
+      });
+    }
   };
 
   const validation = useMemo(() => {

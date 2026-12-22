@@ -80,7 +80,10 @@ test("a new part starts at the chosen page, right after its group", () => {
   const result = splitVoiceGroup(parts, 0, 1);
   assert.deepEqual(result.map((part) => part.pages.map((p) => p.page)), [[0], [1, 2], [3]]);
   assert.equal(result[0].reviewed, false);
-  assert.equal(result[1].assignment.instrument, "");
+  assert.equal(result[1].reviewed, undefined);
+  assert.equal(result[1].review, true);
+  // Two copies in one group: split them, then join the second as a copy.
+  assert.deepEqual(copyTargets(splitVoiceGroup([clarinet([0, 1])], 0, 1), 1), [0]);
 });
 
 test("a missed copy joins an existing set and follows its export choice", () => {
