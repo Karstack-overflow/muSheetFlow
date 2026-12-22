@@ -3,8 +3,7 @@ import { TabsList, TabsTrigger } from "../ui/tabs";
 
 const STEPS = [
   { value: "upload", label: "project.managePdfs" },
-  { value: "rotate", label: "project.adjustFormatting" },
-  { value: "crop", label: "project.crop" },
+  { value: "prepare", label: "project.prepare" },
   { value: "settings", label: "project.exportSettings" },
 ] as const;
 

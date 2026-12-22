@@ -1,0 +1,361 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import {
+  ArrowRight, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Columns2, CopyCheck, File, Loader2,
+  RotateCcw, RotateCw, Rows2, Scissors, Undo2,
+} from "lucide-react";
+import { toast } from "sonner";
+import { api, API_BASE_URL, serverMessage } from "@/lib/api";
+import { groupFilesBySource, preparedTogether } from "@/lib/projectFiles";
+import { voiceFilePath } from "@/lib/queries";
+import {
+  rotateRule, ruleForSheet, setRule, sheetNumbers, wholePage, type PageRule, type Preparation, type PreparationInfo,
+} from "@/lib/pdfPreparation";
+import type { FileInfo, ProjectSettings } from "@/lib/types";
+import { Button } from "../ui/button";
+import { Checkbox } from "../ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
+import SheetPreview from "./SheetPreview";
+import SplitByVoicesDialog from "./SplitByVoicesDialog";
+
+const directions = { none: File, horizontal: Rows2, vertical: Columns2 } as const;
+const sides = ["top", "bottom", "left", "right"] as const;
+
+function RuleEditor({ rule, change }: { rule: PageRule; change: (next: PageRule) => void }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <fieldset className="space-y-2">
+        <legend className="font-medium">{t("preparation.rotation")}</legend>
+        <div className="grid grid-cols-2 gap-1">
+          <Button variant="outline" onClick={() => change(rotateRule(rule, false))}><RotateCcw />{t("preparation.left")}</Button>
+          <Button variant="outline" onClick={() => change(rotateRule(rule, true))}><RotateCw />{t("preparation.right")}</Button>
+        </div>
+      </fieldset>
+
+      <fieldset className="space-y-2">
+        <legend className="font-medium">{t("preparation.direction")}</legend>
+        <div className="grid grid-cols-3 gap-1">
+          {(Object.keys(directions) as PageRule["direction"][]).map((direction) => {
+            const Icon = directions[direction];
+            const active = direction === rule.direction;
+            return (
+              <Button key={direction} variant={active ? "default" : "outline"} aria-pressed={active}
+                className="h-16 flex-col px-1 text-xs" onClick={() => {
+                  if (!active) change({ ...rule, direction, keep: "both", position: 50 });
+                }}>
+                <Icon className="size-5" />{t(`preparation.${direction}`)}
+              </Button>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      {rule.direction !== "none" && <>
+        <label className="flex items-start gap-2">
+          <Checkbox className="mt-0.5" checked={rule.landscape_only}
+            onCheckedChange={(checked) => change({ ...rule, landscape_only: checked })} />
+          {t("preparation.landscapeOnly")}
+        </label>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <label htmlFor="cut-position" className="font-medium">{t("preparation.position")}</label>
+            <span className="ml-auto tabular-nums">{rule.position} %</span>
+            <Button variant="ghost" size="icon-sm" aria-label={t("preparation.center")} title={t("preparation.center")}
+              onClick={() => change({ ...rule, position: 50 })}><RotateCcw /></Button>
+          </div>
+          <input id="cut-position" type="range" min={5} max={95} step={0.5} value={rule.position}
+            className="block w-full accent-teal-600" onChange={(e) => change({ ...rule, position: e.target.valueAsNumber })} />
+          <p className="text-xs text-muted-foreground">{t("preparation.drag")}</p>
+        </div>
+        <fieldset className="space-y-2">
+          <legend className="font-medium">{t("preparation.keep")}</legend>
+          <div className="grid grid-cols-3 gap-1">
+            {(["both", "first", "second"] as const).map((keep) => (
+              <Button key={keep} variant={keep === rule.keep ? "default" : "outline"} size="sm"
+                aria-pressed={keep === rule.keep} onClick={() => change({ ...rule, keep })}>
+                {t(keep === "both" ? "preparation.both" : `preparation.${rule.direction}_${keep}`)}
+              </Button>
+            ))}
+          </div>
+        </fieldset>
+      </>}
+
+      <details className="border-t pt-3">
+        <summary className="cursor-pointer font-medium">{t("preparation.trim")}</summary>
+        {sides.map((side) => (
+          <label key={side} className="mt-3 grid grid-cols-[4rem_1fr_3rem] items-center gap-1 text-xs">
+            {t(`preparation.${side}`)}
+            <input type="range" className="w-full min-w-0 accent-teal-600" min={0} max={45} step={0.5}
+              value={rule.margins[side]} onChange={(e) => change({
+                ...rule, margins: { ...rule.margins, [side]: e.target.valueAsNumber },
+              })} />
+            <span className="text-right tabular-nums">{rule.margins[side]} %</span>
+          </label>
+        ))}
+        <Button variant="link" size="sm" onClick={() => change({ ...rule, margins: wholePage.margins })}>
+          {t("preparation.resetMargins")}
+        </Button>
+      </details>
+    </>
+  );
+}
+
+/** Changes are saved by themselves; the last one is sent when the editor closes. */
+function Editor({ project, file, others }: { project: string; file: FileInfo; others: FileInfo[] }) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const path = voiceFilePath(project, file.filename);
+  const queryKey = ["pdf-preparation", project, file.filename];
+  const [page, setPage] = useState(0);
+  const [edited, setEdited] = useState<Preparation>();
+  const [result, setResult] = useState(false);
+  const [discard, setDiscard] = useState(false);
+  const { data, error, refetch } = useQuery({
+    queryKey,
+    queryFn: async () => (await api.get<PreparationInfo>(path + "/preparation")).data,
+    staleTime: Infinity, gcTime: 0, retry: false,
+  });
+  const plan = edited ?? data?.plan;
+  const locked = !!data?.has_draft && !discard;
+
+  const revision = useRef<string>(undefined);
+  useEffect(() => { revision.current = data?.revision; }, [data?.revision]);
+  const unsaved = useRef<Preparation>(undefined);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const { mutate: save, isPending: saving } = useMutation({
+    mutationKey: ["prepare", project],
+    scope: { id: `prepare-${project}-${file.filename}` }, // One after the other: each save needs the last revision.
+    mutationFn: async (next: Preparation) => {
+      const response = await api.put<{ revision: string }>(path + "/preparation", {
+        revision: revision.current, plan: next, discard_draft: discard,
+      });
+      revision.current = response.data.revision;
+      return response.data.revision;
+    },
+    onSuccess: (saved, next) => {
+      client.setQueryData<PreparationInfo>(queryKey, (info) => info && { ...info, revision: saved, plan: next, has_draft: false });
+      client.invalidateQueries({ queryKey: ["project-files", project] });
+    },
+    onError: (failure) => {
+      toast.error(t("preparation.saveError"), { description: serverMessage(failure) });
+      setEdited(undefined);
+      setDiscard(false);
+      refetch();
+    },
+  });
+  const flush = useCallback(() => {
+    clearTimeout(timer.current);
+    if (unsaved.current) save(unsaved.current);
+    unsaved.current = undefined;
+  }, [save]);
+  const latestFlush = useRef(flush);
+  useEffect(() => { latestFlush.current = flush; }, [flush]);
+  useEffect(() => () => latestFlush.current(), []);
+  const update = (next: Preparation) => {
+    if (locked) return;
+    setEdited(next);
+    unsaved.current = next;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => latestFlush.current(), 400);
+  };
+
+  const applyToAll = useMutation({
+    mutationKey: ["prepare", project],
+    mutationFn: async ({ standard }: Preparation) => {
+      const skipped: string[] = [];
+      for (const { filename } of others) {
+        const target = voiceFilePath(project, filename) + "/preparation";
+        const { data: info } = await api.get<PreparationInfo>(target);
+        if (info.has_draft) skipped.push(filename);
+        else await api.put(target, { revision: info.revision, plan: { ...info.plan, standard } });
+      }
+      return skipped;
+    },
+    onSuccess: (skipped) => skipped.length
+      ? toast.warning(t("preparation.appliedExcept", { files: skipped.join(", ") }))
+      : toast.success(t("preparation.applied", { count: others.length })),
+    onError: (failure) => toast.error(t("preparation.saveError"), { description: serverMessage(failure) }),
+    onSettled: () => client.invalidateQueries({ queryKey: ["project-files", project] }),
+  });
+
+  if (error) return <p role="alert">{serverMessage(error)}</p>;
+  if (!data || !plan) return <Loader2 className="mx-auto my-10 animate-spin" />;
+
+  const count = data.page_count;
+  const sheets = Array.from({ length: count }, (_, index) => ({
+    value: index,
+    label: t("preparation.index", { n: index + 1, total: count }) + (plan.exceptions[index] ? " •" : ""),
+  }));
+  const { first, total } = sheetNumbers(plan, data.sizes, page);
+  const exception = plan.exceptions[page];
+  const rule = exception ?? plan.standard;
+  const url = `${API_BASE_URL}${path}/voice-preview/${page}?region=original&rotation=${rule.rotation}`;
+
+  return (
+    <div className="space-y-3">
+      {data.has_draft && (
+        <label className="flex items-start gap-2 rounded-lg border border-amber-500 p-3 text-sm">
+          <Checkbox className="mt-0.5" checked={discard} onCheckedChange={setDiscard} />
+          {t("preparation.discard")}
+        </label>
+      )}
+      {file.split_source && <p className="rounded-lg border border-amber-500 p-3 text-sm">{t("preparation.alreadySplit")}</p>}
+      <div className="grid gap-4 max-md:auto-rows-max md:grid-cols-[minmax(0,1fr)_21rem]">
+        <div className="flex min-h-0 flex-col overflow-hidden rounded-lg border bg-muted/50">
+          <div className="flex flex-wrap items-center justify-between gap-1 border-b bg-background p-2">
+            <div className="flex items-center">
+              <Button variant="ghost" size="icon-sm" aria-label={t("preparation.start")}
+                disabled={!page} onClick={() => setPage(0)}><ChevronFirst /></Button>
+              <Button variant="ghost" size="icon-sm" aria-label={t("preparation.previous")}
+                disabled={!page} onClick={() => setPage(page - 1)}><ChevronLeft /></Button>
+              <Select value={page} items={sheets} onValueChange={(index) => setPage(index ?? 0)}>
+                <SelectTrigger size="sm" aria-label={t("preparation.sheet")}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {sheets.map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Button variant="ghost" size="icon-sm" aria-label={t("preparation.next")}
+                disabled={page === count - 1} onClick={() => setPage(page + 1)}><ChevronRight /></Button>
+              <Button variant="ghost" size="icon-sm" aria-label={t("preparation.end")}
+                disabled={page === count - 1} onClick={() => setPage(count - 1)}><ChevronLast /></Button>
+            </div>
+            <div className="flex rounded-lg bg-muted p-0.5">
+              {[false, true].map((show) => (
+                <Button key={String(show)} variant={result === show ? "outline" : "ghost"} size="sm"
+                  aria-pressed={result === show} onClick={() => setResult(show)}>
+                  {t(show ? "preparation.result" : "preparation.cut")}
+                </Button>
+              ))}
+            </div>
+          </div>
+          <div key={`${page}-${rule.rotation}`} className="flex min-h-0 flex-1 items-center-safe justify-center overflow-auto p-3">
+            <SheetPreview url={url} rule={ruleForSheet(rule, data.sizes[page])} result={result} first={first}
+              onPosition={(position) => update(setRule(plan, page, { ...rule, position }))} />
+          </div>
+        </div>
+
+        <fieldset disabled={locked} className="min-w-0 space-y-4 text-sm disabled:opacity-50">
+          <div className="rounded-lg border bg-muted/30 p-3">
+            <p className="mb-2 font-medium">{exception
+              ? t("preparation.local", { n: page + 1 }) : t(Object.keys(plan.exceptions).length ? "preparation.global" : "preparation.all")}</p>
+            <Button variant="outline" size="sm" className="w-full" onClick={() => {
+              const exceptions = { ...plan.exceptions };
+              if (exception) delete exceptions[page];
+              else exceptions[page] = rule;
+              update({ ...plan, exceptions });
+            }}>
+              {exception ? t("preparation.revert") : t("preparation.custom", { n: page + 1 })}
+            </Button>
+            {!!Object.keys(plan.exceptions).length && (
+              <div className="mt-2 flex flex-wrap items-center gap-1 text-xs">
+                {t("preparation.exceptions")}
+                {Object.keys(plan.exceptions).map(Number).map((i) => (
+                  <Button key={i} size="xs" variant={page === i ? "default" : "outline"}
+                    onClick={() => setPage(i)}>{i + 1}</Button>
+                ))}
+              </div>
+            )}
+          </div>
+          <RuleEditor rule={rule} change={(next) => update(setRule(plan, page, next))} />
+          <Button variant="ghost" size="sm" onClick={() => update({ standard: wholePage, exceptions: {} })}>
+            <Undo2 />{t("preparation.reset")}
+          </Button>
+          {others.length > 0 && (
+            <Button variant="outline" className="h-auto w-full whitespace-normal" disabled={applyToAll.isPending}
+              onClick={() => applyToAll.mutate(plan)}>
+              <CopyCheck />{t("preparation.applyToAll", { count: others.length })}
+            </Button>
+          )}
+        </fieldset>
+      </div>
+      <p className="text-sm text-muted-foreground" role="status">
+        {t("preparation.sheets", { count })} → {t("preparation.pages", { count: total })}
+        {" · "}{t(saving ? "preparation.saving" : "preparation.safe")}
+      </p>
+    </div>
+  );
+}
+
+function SplitWhenSaved({ project, filename, targetLanguage, onClose }: {
+  project: string; filename: string; targetLanguage: string; onClose: () => void;
+}) {
+  const saving = useIsMutating({ mutationKey: ["prepare", project] }) > 0;
+  const [ready, setReady] = useState(false);
+  // Wait one round, because the editor sends its last change while it closes.
+  useEffect(() => {
+    if (saving) return;
+    const wait = setTimeout(() => setReady(true));
+    return () => clearTimeout(wait);
+  }, [saving]);
+  if (!ready) return <Loader2 className="mx-auto my-10 animate-spin" />;
+  return (
+    <SplitByVoicesDialog project={project} filename={filename} targetLanguage={targetLanguage} open
+      onOpenChange={(open) => { if (!open) onClose(); }} />
+  );
+}
+
+/** Rotation, cut and margins of every PDF, before its voices are recognized and processed. */
+export default function PrepareStep({ project, files, selected, onSelect, settings, onSettingsChange, onContinue }: {
+  project: string;
+  files: FileInfo[];
+  selected: string | null;
+  onSelect: (filename: string) => void;
+  settings: ProjectSettings;
+  onSettingsChange: (updates: Partial<ProjectSettings>) => void;
+  onContinue: () => void;
+}) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const [splitting, setSplitting] = useState(false);
+  const listed = groupFilesBySource(files);
+  const file = files.find(({ filename }) => filename === selected) ?? listed[0]?.file;
+  if (!file) return null;
+
+  const items = listed.map(({ file: { filename }, nested }) => ({ value: filename, label: (nested ? "– " : "") + filename }));
+  // Older versions had one rotation, cut and crop for the whole project.
+  const former = [
+    settings.rotation % 360 !== 0 && t("preparation.formerRotation"),
+    settings.do_split && t("preparation.formerSplit"),
+    (settings.crop_w < 100 || settings.crop_h < 100) && t("preparation.formerCrop"),
+  ].filter(Boolean);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Select value={file.filename} items={items} onValueChange={(name) => { if (name) onSelect(name); }}>
+          <SelectTrigger className="max-w-full min-w-0" aria-label={t("preparation.file")}><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {items.map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <div className="ml-auto flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => setSplitting(true)}><Scissors />{t("files.splitVoices")}</Button>
+          <Button onClick={onContinue}>{t("files.continue")}<ArrowRight /></Button>
+        </div>
+      </div>
+      <p className="text-sm text-muted-foreground">{t("preparation.optional")}</p>
+      {former.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500 p-3 text-sm">
+          <p>{t("preparation.former", { settings: former.join(", ") })}</p>
+          <Button variant="outline" size="sm" onClick={() => onSettingsChange({
+            rotation: 0, do_split: false, crop_x: 0, crop_y: 0, crop_w: 100, crop_h: 100,
+          })}>{t("preparation.removeFormer")}</Button>
+        </div>
+      )}
+      {/* The dialog reads the saved preparation, so the editor closes and saves first. */}
+      {!splitting && (
+        <Editor key={file.filename} project={project} file={file} others={preparedTogether(files, file)} />
+      )}
+      {splitting && (
+        <SplitWhenSaved project={project} filename={file.filename} targetLanguage={settings.target_language}
+          onClose={() => {
+            client.invalidateQueries({ queryKey: ["project-files", project] });
+            setSplitting(false);
+          }} />
+      )}
+    </div>
+  );
+}

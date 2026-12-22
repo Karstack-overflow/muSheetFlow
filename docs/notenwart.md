@@ -21,19 +21,20 @@ Nach einer Korrektur ein Instrument aus der vorhandenen Liste wählen. Unter **S
 
 Die Schreibweise gilt für künftige Analysen aller Projekte dieser Installation. Laufende Verarbeitungen und gespeicherte Entwürfe behalten ihre bisherigen Angaben. Die Schreibweise lässt sich unter **Instrumente** aus der kommaseparierten Begriffsliste entfernen. Bereits belegte Begriffe werden beim Merken nicht umgehängt.
 
-## PDF vor der Stimmerkennung vorbereiten
+## Vorbereiten: drehen, teilen, Ränder
 
-Enthält jedes Blatt schon genau eine Notenseite, kannst du direkt **Nach Stimmen trennen** wählen. Bei zwei Notenseiten auf einem Blatt oder störenden Scanrändern gehst du so vor.
+Enthält jedes Blatt schon genau eine Notenseite, kannst du direkt **Nach Stimmen trennen** wählen. Bei gedrehten Scans, zwei Notenseiten auf einem Blatt oder störenden Scanrändern gehst du so vor.
 
-1. Unter **Noten und Stimmen** beim Original **PDF vorbereiten** öffnen.
-2. **Oben / unten** oder **Links / rechts** wählen. Die Linie in der Vorschau ziehen oder den Schieberegler mit den Pfeiltasten verstellen. Der mittige Schnitt liegt bei 50 %. Unter **Ränder zuschneiden** kannst du die vier Aussenränder einzeln einstellen. Für reinen Randzuschnitt **Ungeteilt** wählen. Die Schnittposition bezieht sich auf den Bereich innerhalb der Ränder.
+1. Den Schritt **Vorbereiten** öffnen und oben das PDF wählen. Quer liegende Noten zuerst mit **Links** oder **Rechts** aufrichten.
+2. Für zwei Notenseiten pro Blatt **Oben / unten** oder **Links / rechts** wählen. Die Linie in der Vorschau ziehen oder den Schieberegler mit den Pfeiltasten verstellen. Der mittige Schnitt liegt bei 50 %. Unter **Ränder zuschneiden** kannst du die vier Aussenränder einzeln einstellen. Für reinen Randzuschnitt **Ungeteilt** wählen. Die Schnittposition bezieht sich auf den Bereich innerhalb der Ränder.
 3. Die Einstellung gilt zunächst für alle Blätter. Bei einem abweichenden Blatt **zuerst** zu diesem Blatt wechseln und **Nur Blatt … anpassen** wählen. Dann z. B. **Nur oben**, eine andere Schnittposition oder **Ungeteilt** einstellen. Die Ausnahmen sind über ihre Blattnummer erreichbar. **Wieder Standard verwenden** entfernt die Ausnahme.
 4. In **Ergebnis** die behaltenen Ausschnitte in Lesereihenfolge prüfen. Die Nummern beziehen sich auf die Seiten der anschliessenden Stimmprüfung. Bei 33 Blättern mit je zwei Seiten übereinander und einer leeren unteren Hälfte auf dem letzten Blatt ergibt **Oben / unten** mit der Ausnahme **Nur oben** auf Blatt 33 genau 65 Seiten.
-5. **Nach Stimmen trennen** speichert die Vorbereitung und öffnet die Analyse. **Speichern** allein legt nur die Einstellungen für später ab. Die Projektliste zeigt beim Original einen Hinweis. Zum Entfernen der Vorbereitung **Alles zurücksetzen** und **Speichern** wählen.
+5. Bei gemischten Sätzen **Nur Querformat-Blätter teilen** ankreuzen. A3-Blätter werden dann geteilt, A4-Seiten im Hochformat bleiben ganz. **Auch für die … anderen PDFs übernehmen** überträgt den Standard auf die übrigen PDFs, deren Ausnahmen bleiben.
+6. Änderungen werden automatisch gespeichert. Danach **Nach Stimmen trennen** oder bei Einzelstimmen **Weiter zur Verarbeitung** wählen. **Alles zurücksetzen** entfernt die Vorbereitung.
 
-Das Original bleibt unverändert. Die Vorbereitung wird pro PDF in `.pdf-preparations/` abgelegt. Ein Prüfentwurf ist an den Schnitt gebunden. Bei Änderungen fragt die App vor dem Verwerfen des Entwurfs nach. Bereits erzeugte Stimmen bleiben bis zum erfolgreichen erneuten Aufteilen aktiv. Erst danach die Verarbeitung neu starten.
+Das Original bleibt unverändert. Die Vorbereitung wird pro PDF in `.pdf-preparations/` abgelegt. Ein Prüfentwurf ist an den Schnitt gebunden. Vor einer Änderung muss das Verwerfen des Entwurfs angekreuzt werden. Bereits erzeugte Stimmen bleiben bis zum erfolgreichen erneuten Aufteilen aktiv. Erst danach die Verarbeitung neu starten.
 
-Die A3-Teilung beim Export wird für so vorbereitete Stimmen übersprungen. Der allgemeine Exportzuschnitt wirkt weiterhin zusätzlich. Für unveränderte Ränder den gesamten Bereich im Reiter **Zuschnitt** wählen. Der Zuschnitt ist keine sichere Schwärzung. In den Projekt-PDFs können ausserhalb des sichtbaren Bereichs noch Daten des ursprünglichen Blatts enthalten sein.
+Die Vorbereitung gilt für die Stimmerkennung und die Verarbeitung. Drehung, A3-Teilung und Zuschnitt aus früheren Versionen galten für das ganze Projekt. Sind sie noch gesetzt, zeigt **Vorbereiten** einen Hinweis und **Entfernen** hebt sie auf. Der Zuschnitt ist keine sichere Schwärzung. In den Projekt-PDFs können ausserhalb des sichtbaren Bereichs noch Daten des ursprünglichen Blatts enthalten sein.
 
 ## Vollständigen Satz prüfen und unterbrechen
 
@@ -46,7 +47,7 @@ Die A3-Teilung beim Export wird für so vorbereitete Stimmen übersprungen. Der 
 
 ## Quer gescannte Marschkarten aufrichten
 
-Liegen alle Karten eines Projekts quer im PDF, nach dem Aufteilen im Schritt **Ausrichtung** auf **Links** oder **Rechts** klicken, bis die Noten aufrecht stehen. Die Drehung gilt für alle Stimmen der nächsten Verarbeitung. Im Schritt **Zuschnitt** bleibt ohne dein Zutun die ganze Seite erhalten. Frühere Versionen schnitten ringsum 5 % ab. Fehlt in älteren fertigen Noten am Rand etwas, die Verarbeitung neu starten. Für Karten im Querformat unter **Verarbeitung** das Ausgabeformat **A4 Querformat** wählen, sonst werden sie auf die Breite einer Hochformatseite verkleinert.
+Liegen Karten quer im PDF, sie vor dem Aufteilen im Schritt **Vorbereiten** drehen. Ohne dein Zutun bleibt die ganze Seite erhalten. Frühere Versionen schnitten ringsum 5 % ab. Fehlt in älteren fertigen Noten am Rand etwas, die Verarbeitung neu starten. Für Karten im Querformat unter **Verarbeitung** das Ausgabeformat **A4 Querformat** wählen, sonst werden sie auf die Breite einer Hochformatseite verkleinert.
 
 ## Angaben zum Werk vorab eintragen
 

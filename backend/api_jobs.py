@@ -1,5 +1,6 @@
 from core.project_files import pdf_filename, project_voice_lock, split_source_marker
-from core.voice_assignments import file_digest, load_voice_record, normalize_assignment
+from core.pdf_preparation import ReviewSource
+from core.voice_assignments import load_voice_record, normalize_assignment
 from core.score_import import read_source, suggest_part
 from pydantic import BaseModel
 import os
@@ -87,10 +88,11 @@ def _process_single_file(filename, project_path, job_dir, req):
     source_path = os.path.join(project_path, filename)
 
     record = load_voice_record(project_path, filename) or {}
+    preparation = ReviewSource.load(Path(source_path)).plan
     out_bytes, first_page_cropped = process_pdf_document_pct(
         source_path,
         base_rotation=req.rotation,
-        do_split=req.do_split and not record.get("source_regions"),  # Already cut before voice review.
+        do_split=req.do_split and not record.get("source_regions") and not preparation.cuts(),  # Already cut.
         crop_x=req.crop["x"],
         crop_y=req.crop["y"],
         crop_w=req.crop["width"],
@@ -102,6 +104,7 @@ def _process_single_file(filename, project_path, job_dir, req):
         auto_tight_crop=req.auto_tight_crop,
         jpeg_quality=req.jpeg_quality,
         output_format=req.output_format,
+        preparation=preparation,
     )
 
     uid = uuid.uuid4().hex
@@ -149,10 +152,10 @@ def _process_single_file(filename, project_path, job_dir, req):
 
 
 def active_pdfs(project_path):
-    """The project PDFs an export job reads, by name and content digest. Sources that
+    """The project PDFs an export job reads, by name and revision (content and preparation). Sources that
     were split are left out; their parts are read instead."""
     return {
-        f: file_digest(os.path.join(project_path, f)) for f in sorted(os.listdir(project_path))
+        f: ReviewSource.load(Path(project_path) / f).revision for f in sorted(os.listdir(project_path))
         if pdf_filename(f) and not split_source_marker(project_path, f).is_file()
     }
 

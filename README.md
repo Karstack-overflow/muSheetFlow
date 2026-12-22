@@ -19,9 +19,8 @@ original project's. Like the original, it is licensed under the [GPL-3.0](LICENS
 - **OCR instrument extraction** — Automatically detect instrument names from sheet headers (English, German, Italian)
 - **Page transformations** — Rotation, splitting (left/right pages), cropping, deskewing, formatting, and contrast enhancement
 - **Instrument mapping** — Standardize multilingual instrument names with key and voice detection
-- **PDF preparation** — Preview and adjust top/bottom or left/right cuts and margins before recognition, with per-sheet exceptions
+- **PDF preparation** — Rotate, cut and trim every PDF in one step with a preview and per-sheet exceptions. The whole page is kept by default
 - **Voice splitting** — Suggest instrument, part, key and clef, review the page groups and create separate PDFs that retain the source PDF's embedded title and author when available
-- **Page previews** — Check rotation and cropping on every page before processing. The whole page is kept by default
 - **Export pipeline** — Generate enhanced PDFs with searchable text layers
 - **ZIP by register** — One folder per register with a `manifest.json`; the part list is also available as CSV
 - **Job tracking** — Background processing with real-time progress monitoring
@@ -304,14 +303,14 @@ added from the built-in list.
 
 ### Prepare a two-up score
 
-In **Scores and parts**, choose **Prepare PDF** on the original. Select **Top / bottom**
+In the **Prepare** step, select the PDF and turn it upright if needed. Select **Top / bottom**
 or **Left / right**, drag the line or use the keyboard slider, and optionally
 trim the margins. Select **Adjust sheet … only** before changing a single sheet.
 For a set of 33 stacked pairs with the last lower half blank, keep **Top only**
 on sheet 33. **Result** should show page 65 on that sheet.
 
-**Split by voices** saves the layout and starts the review. **Save** keeps it for
-later. **Reset all** followed by **Save** restores the original layout. Preparing
+Changes are saved automatically. **Split by voices** starts the review, and the
+processing of unsplit PDFs uses the same layout. **Reset all** restores the original layout. Preparing
 a PDF leaves existing voices active until the next successful split.
 The layout is stored under `.pdf-preparations/`. No additional input PDF is created.
 The in-memory page crops preserve the source text layer and are not redactions.

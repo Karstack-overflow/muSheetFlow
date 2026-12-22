@@ -525,8 +525,11 @@ def process_pdf_document_pct(
     jpeg_quality=70,
     output_format="A4 Portrait",
     auto_tight_crop=False,
+    preparation=None,
 ):
     pdf_document = fitz.open(pdf_path)
+    if preparation:
+        preparation.apply(pdf_document)
     output_pdf = fitz.open()
 
     first_page_cropped = None

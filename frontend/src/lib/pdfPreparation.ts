@@ -1,4 +1,7 @@
 export type PageRule = {
+  /** Clockwise. All other fields describe the turned sheet. */
+  rotation: 0 | 90 | 180 | 270;
+  landscape_only: boolean;
   direction: "none" | "horizontal" | "vertical";
   position: number;
   keep: "both" | "first" | "second";
@@ -10,11 +13,13 @@ export type PreparationInfo = {
   revision: string;
   page_count: number;
   has_draft: boolean;
+  /** Width and height of the original sheets. */
+  sizes: [number, number][];
   plan: Preparation;
 };
 
 export const wholePage: PageRule = {
-  direction: "none", position: 50, keep: "both",
+  rotation: 0, landscape_only: false, direction: "none", position: 50, keep: "both",
   margins: { top: 0, bottom: 0, left: 0, right: 0 },
 };
 
@@ -24,12 +29,29 @@ export function setRule(plan: Preparation, page: number, rule: PageRule): Prepar
     : { ...plan, standard: rule };
 }
 
-export function sheetNumbers(plan: Preparation, count: number, page: number) {
+export function rotateRule(rule: PageRule, clockwise: boolean): PageRule {
+  const { top, right, bottom, left } = rule.margins;
+  return {
+    ...rule,
+    rotation: ((rule.rotation + (clockwise ? 90 : 270)) % 360) as PageRule["rotation"],
+    margins: clockwise
+      ? { top: left, right: top, bottom: right, left: bottom }
+      : { top: right, right: bottom, bottom: left, left: top },
+  };
+}
+
+/** The rule as it applies to a sheet: upright sheets may be excluded from the cut. */
+export function ruleForSheet(rule: PageRule, [width, height]: [number, number]): PageRule {
+  const landscape = rule.rotation % 180 ? height > width : width > height;
+  return rule.landscape_only && !landscape ? { ...rule, direction: "none", keep: "both" } : rule;
+}
+
+export function sheetNumbers(plan: Preparation, sizes: [number, number][], page: number) {
   let next = 1;
   let first = 1;
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < sizes.length; i++) {
     if (i === page) first = next;
-    const rule = plan.exceptions[i] ?? plan.standard;
+    const rule = ruleForSheet(plan.exceptions[i] ?? plan.standard, sizes[i]);
     next += rule.direction !== "none" && rule.keep === "both" ? 2 : 1;
   }
   return { first, total: next - 1 };
