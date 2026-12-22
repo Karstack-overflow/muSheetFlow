@@ -142,4 +142,11 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Publish the tested ARM64 image
         if: env.PUBLISH == 'true'
-        run: docker push --all-tags "$IMAGE"
+        # ghcr.io sometimes rejects the push with "unknown blob"; a second attempt succeeds.
+        run: |
+          for attempt in 1 2 3; do
+            docker push --all-tags "$IMAGE" && exit 0
+            echo "::warning::Push attempt $attempt failed"
+            sleep $((attempt * 15))
+          done
+          exit 1
