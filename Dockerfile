@@ -6,7 +6,9 @@ COPY frontend/package.json frontend/package-lock.json* ./
 RUN npm ci
 
 COPY frontend/ .
-RUN npm run build
+# Shown on the info page, so that two images of the same version can be told apart.
+ARG APP_BUILD=""
+RUN APP_BUILD="$APP_BUILD" npm run build
 
 # --- Backend base (also used by docker-compose.yml for development) ---
 FROM python:3.15-slim AS backend
