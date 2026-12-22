@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, ChevronLeft, ChevronRight, RotateCcw, Trash2, ZoomIn } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, RotateCcw, Scissors, Trash2, ZoomIn } from "lucide-react";
 import type { partAssignmentOptions } from "@/lib/constants";
 import type { VoiceAssignment } from "@/lib/types";
 import { isOpenForReview, pageRange, type ReviewGroup } from "@/lib/voiceReview";
@@ -22,9 +22,10 @@ function GroupStatus({ group }: { group: ReviewGroup }) {
   return <SuccessBadge>{t(group.reviewed ? "voiceSplit.status.reviewed" : "voiceSplit.status.ready")}</SuccessBadge>;
 }
 
-function PageTile({ page, onPreview, onMove, canMoveBack, canMoveOn }: {
+function PageTile({ page, onPreview, onSplit, onMove, canMoveBack, canMoveOn }: {
   page: Page;
   onPreview: () => void;
+  onSplit?: () => void;
   onMove: (direction: -1 | 1) => void;
   canMoveBack: boolean;
   canMoveOn: boolean;
@@ -53,6 +54,12 @@ function PageTile({ page, onPreview, onMove, canMoveBack, canMoveOn }: {
           <ChevronRight />
         </Button>
       </div>
+      {onSplit && (
+        <Button variant="ghost" size="xs" className="w-full" onClick={onSplit}
+          aria-label={t("voiceSplit.splitFromPage", { n: number })}>
+          <Scissors /> {t("voiceSplit.splitHere")}
+        </Button>
+      )}
       {page.inferred && (
         <p className="text-center text-xs text-amber-700 dark:text-amber-400">{t("voiceSplit.inferredPage")}</p>
       )}
@@ -62,13 +69,14 @@ function PageTile({ page, onPreview, onMove, canMoveBack, canMoveOn }: {
 
 /** One part found in the score: its assignment, its pages and what is left to check. */
 export default function VoiceGroupCard({
-  group, options, targetLanguage, copyActions, locked, canMoveBack, canMoveOn,
-  onRename, onAssign, onUpdate, onRemove, onPreview, onMovePage,
+  group, options, targetLanguage, copyActions, joinActions, locked, canMoveBack, canMoveOn,
+  onRename, onAssign, onUpdate, onRemove, onPreview, onSplit, onMovePage,
 }: {
   group: ReviewGroup;
   options: ReturnType<typeof partAssignmentOptions>;
   targetLanguage: string;
   copyActions?: ReactNode;
+  joinActions: ReactNode[];
   // The filtered list hides neighbours, so pages and groups stay where they are.
   locked: boolean;
   canMoveBack: boolean;
@@ -78,6 +86,7 @@ export default function VoiceGroupCard({
   onUpdate: (changes: Partial<ReviewGroup>) => void;
   onRemove: () => void;
   onPreview: (page: Page) => void;
+  onSplit?: (pageIndex: number) => void;
   onMovePage: (pageIndex: number, direction: -1 | 1) => void;
 }) {
   const { t } = useTranslation();
@@ -144,10 +153,12 @@ export default function VoiceGroupCard({
         </div>
       )}
       {copyActions}
+      {joinActions.length > 0 && <div className="flex flex-wrap gap-2">{joinActions}</div>}
 
       <div className="flex flex-wrap gap-3">
         {group.pages.map((page, index) => (
           <PageTile key={page.page} page={page} onPreview={() => onPreview(page)}
+            onSplit={!locked && onSplit && index > 0 ? () => onSplit(index) : undefined}
             canMoveBack={!locked && canMoveBack} canMoveOn={!locked && canMoveOn}
             onMove={(direction) => onMovePage(index, direction)} />
         ))}

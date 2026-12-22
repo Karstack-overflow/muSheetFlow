@@ -214,7 +214,6 @@
     "moveRight": "In nächste Gruppe",
     "noMergeTarget": "Die Seiten bleiben in dieser Gruppe. Wähle eine weitere sichtbare Gruppe für den Export aus oder verschiebe die Seiten einzeln.",
     "removeGroup": "Gruppe entfernen",
-    "addGroup": "Neue Gruppe",
     "splitting": "Erstelle Stimmen…",
     "validationEmpty": "Mindestens eine Gruppe muss Seiten enthalten.",
     "validationOrphans": "{{count}} Seiten sind keiner Gruppe zugeordnet.",
@@ -241,7 +240,10 @@
     "split_one": "{{count}} Stimme erstellen",
     "split_other": "{{count}} Stimmen erstellen",
     "success_one": "{{count}} Stimme erstellt. Zuordnung im Projekt gespeichert.",
-    "success_other": "{{count}} Stimmen erstellt. Zuordnungen im Projekt gespeichert."
+    "success_other": "{{count}} Stimmen erstellt. Zuordnungen im Projekt gespeichert.",
+    "joinAsCopy": "Weiteres Exemplar von Seiten {{range}}",
+    "splitHere": "Neue Stimme ab hier",
+    "splitFromPage": "Neue Stimme ab Seite {{n}}"
   },
   "review": {
     "include": "Ins ZIP aufnehmen",

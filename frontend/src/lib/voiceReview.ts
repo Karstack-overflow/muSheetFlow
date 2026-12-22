@@ -60,6 +60,64 @@ export function toReviewGroups(groups: VoiceGroup[]): ReviewGroup[] {
   }));
 }
 
+/** Start a new part at a page. It follows the group it came from and awaits its assignment. */
+export function splitVoiceGroup(groups: ReviewGroup[], index: number, pageIndex: number): ReviewGroup[] {
+  const group = groups[index];
+  return [
+    ...groups.slice(0, index),
+    { ...group, pages: group.pages.slice(0, pageIndex), review: true, reviewed: false },
+    {
+      name: "",
+      assignment: { instrument: "", voice: "", key: "", clef: "" },
+      pages: group.pages.slice(pageIndex),
+    },
+    ...groups.slice(index + 1),
+  ];
+}
+
+const label = ({ assignment: a }: ReviewGroup) =>
+  [a.instrument, a.voice, a.key].map((value) => value.trim().toLowerCase()).join("|");
+
+const inSet = (group: ReviewGroup, copySet: number | undefined) =>
+  copySet !== undefined && group.copySet === copySet;
+
+/** Earlier groups this one may be a further copy of: same label and length, no other clef. */
+export function copyTargets(groups: ReviewGroup[], index: number): number[] {
+  const group = groups[index];
+  if (!group.assignment.instrument.trim() || !group.pages.length || isFurtherCopy(group)) return [];
+  return groups.slice(0, index).flatMap((other, i) => {
+    const clefs = new Set([group, other].map((g) => g.assignment.clef.trim()).filter(Boolean));
+    return !isFurtherCopy(other) && label(other) === label(group)
+      && other.pages.length === group.pages.length && clefs.size < 2 ? [i] : [];
+  });
+}
+
+/** Treat a group, with its own copies, as further copies of an earlier one. */
+export function joinAsCopy(groups: ReviewGroup[], index: number, target: number): ReviewGroup[] {
+  const first = groups[target];
+  const source = groups[index];
+  const copySet = first.copySet ?? Math.max(-1, ...groups.map((group) => group.copySet ?? -1)) + 1;
+  const earlier = groups.filter((group) => group === first || inSet(group, first.copySet));
+  const added = groups.filter((group) => group === source || inSet(group, source.copySet));
+  const further = earlier.filter(isFurtherCopy);
+  // Follow the choice made for the existing copies; by default only the first one is exported.
+  const excluded = further.length ? further.some((group) => group.excluded) : true;
+  const members = [...earlier, ...added];
+  const otherPrint = groups.some((group) => !members.includes(group) && label(group) === label(first));
+
+  return groups.map((group) => {
+    if (!members.includes(group)) return group;
+    const joined = added.includes(group);
+    return {
+      ...group,
+      copySet,
+      copy: { number: group.copy && !joined ? group.copy.number : members.indexOf(group) + 1, count: members.length },
+      reviewReasons: group.reviewReasons?.filter((reason) => otherPrint || reason !== "same_label_different_prints"),
+      ...(joined && { name: first.name, assignment: first.assignment, excluded, reviewed: true }),
+    };
+  });
+}
+
 export function removeVoiceGroup(
   groups: ReviewGroup[],
   index: number,
