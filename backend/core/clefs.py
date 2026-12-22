@@ -14,7 +14,14 @@ CLEF_NAMES = {
     "English": {"treble": "Treble Clef", "bass": "Bass Clef"},
 }
 
+# Unpitched percussion uses a neutral clef, which is neither of the two.
+UNPITCHED = {"Schlagzeug", "Drum Set", "Percussion", "Becken", "Cymbals", "Tamburin", "Tambourine"}
+
 _DPI = 150
+_DARK = 160
+_PALE = (190, 210, 230)
+# Gaps in a broken staff line that are closed, in pixels at _DPI.
+_MEND = 15
 
 
 def _staves(ink, share=0.25):
@@ -99,16 +106,26 @@ def _classify(ink, lines, ys, spacing):
     return None
 
 
+def _first_clef(image, threshold, mend=0):
+    _, ink = cv2.threshold(image, threshold, 255, cv2.THRESH_BINARY_INV)
+    # Only the search for staves sees the mended lines; the clef keeps its own shape.
+    mended = cv2.morphologyEx(ink, cv2.MORPH_CLOSE, np.ones((1, mend), np.uint8)) if mend else ink
+    staves, lines = _staves(mended)
+    if not staves:
+        # The thin lines of a light scan break up into pieces.
+        staves, lines = _staves(mended, 0.15)
+    return _classify(ink, lines, *staves[0]) if staves else None
+
+
 def detect_clef(page, turn=0):
     """Return "treble", "bass" or None for the first staff of a page."""
     pixmap = page.get_pixmap(dpi=_DPI, colorspace=fitz.csGRAY, annots=False)
     image = np.frombuffer(pixmap.samples, np.uint8).reshape(pixmap.height, pixmap.width)
     image = np.ascontiguousarray(np.rot90(image, turn))
-    _, ink = cv2.threshold(image, 160, 255, cv2.THRESH_BINARY_INV)
-    staves, lines = _staves(ink)
-    if not staves:
-        # The thin lines of a light scan break up into pieces.
-        staves, lines = _staves(ink, 0.15)
-    if not staves:
-        return None
-    return _classify(ink, lines, *staves[0])
+    clef = _first_clef(image, _DARK)
+    if clef:
+        return clef
+    # A pale print needs a lighter threshold, which also lets in dirt. An empty clef is
+    # better than a wrong one, so every threshold has to see the same clef.
+    seen = {_first_clef(image, threshold, _MEND) for threshold in _PALE}
+    return seen.pop() if len(seen) == 1 else None

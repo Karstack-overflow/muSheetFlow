@@ -1,6 +1,5 @@
-import { useNavigate, type Route } from "@tanstack/react-router";
+import { Link, useRouterState, type Route } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
-import { useRouterState } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import {
   Collapsible,
@@ -87,15 +86,13 @@ function RouteTreeMenuItem({
     : route.fullPath;
 
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const navigate = useNavigate();
   const { t } = useTranslation();
-  const isActive = normalizedFullPath === pathname;
+  const isActive = pathname === normalizedFullPath || pathname.startsWith(`${normalizedFullPath}/`);
 
   return (
     <SidebarMenuButton
       isActive={isActive}
-      className="data-[active=true]:bg-transparent flex flex-row items-center gap-2"
-      onClick={() => navigate({ to: route.fullPath as string })}
+      render={<Link to={route.fullPath as string} />}
     >
       {route.options.staticData?.icon && (
         <route.options.staticData.icon className="size-4 text-muted-foreground" />

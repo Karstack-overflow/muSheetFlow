@@ -57,9 +57,8 @@ function MappingPage() {
     field: "Term" | "English" | "Deutsch",
     value: string,
   ) => {
-    const next = [...mapping];
-    next[index][field] = value;
-    setMapping(next);
+    // Copy the row: it also belongs to the query cache behind the instrument dropdowns.
+    setMapping(mapping.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
   };
 
   const removeRow = (index: number) => {
@@ -71,8 +70,8 @@ function MappingPage() {
   return (
     <div className="flex flex-col h-[calc(100vh-96px)] gap-2">
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold">{t("mapping.title")}</h1>
-        <p className="mb-2">
+        <h1 className="text-2xl font-semibold">{t("mapping.title")}</h1>
+        <p className="text-sm text-muted-foreground">
           {t("mapping.description")}
         </p>
         <div className="flex justify-end gap-2">
@@ -115,6 +114,7 @@ function MappingPage() {
               <TableRow key={idx}>
                 <TableCell className="w-1/2">
                   <Input
+                    className="min-w-32"
                     value={row.Term}
                     onChange={(e) => updateRow(idx, "Term", e.target.value)}
                     placeholder={t("mapping.termPlaceholder")}
@@ -122,6 +122,7 @@ function MappingPage() {
                 </TableCell>
                 <TableCell>
                   <Input
+                    className="min-w-32"
                     value={row.Deutsch}
                     onChange={(e) => updateRow(idx, "Deutsch", e.target.value)}
                     placeholder={t("mapping.germanPlaceholder")}
@@ -129,6 +130,7 @@ function MappingPage() {
                 </TableCell>
                 <TableCell>
                   <Input
+                    className="min-w-32"
                     value={row.English}
                     onChange={(e) => updateRow(idx, "English", e.target.value)}
                     placeholder={t("mapping.englishPlaceholder")}
@@ -139,8 +141,10 @@ function MappingPage() {
                     variant="ghost"
                     size="icon"
                     onClick={() => removeRow(idx)}
+                    aria-label={t("mapping.remove", { name: row.Deutsch || row.Term })}
+                    title={t("mapping.remove", { name: row.Deutsch || row.Term })}
                   >
-                    <Trash2 className=" text-red-500" />
+                    <Trash2 className="text-destructive" />
                   </Button>
                 </TableCell>
               </TableRow>

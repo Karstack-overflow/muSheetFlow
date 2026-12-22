@@ -1,33 +1,29 @@
 import { useTranslation } from "react-i18next";
 import { TabsList, TabsTrigger } from "../ui/tabs";
-import { FileInfo } from "@/lib/types";
 
-export const JobTabs = ({ files, className }: { files: FileInfo[]; className?: string }) => {
+const STEPS = [
+  { value: "upload", label: "project.managePdfs" },
+  { value: "rotate", label: "project.adjustFormatting" },
+  { value: "crop", label: "project.crop" },
+  { value: "settings", label: "project.exportSettings" },
+] as const;
+
+/** The way through a project from the first PDF to the export job. */
+export const JobTabs = ({ hasFiles }: { hasFiles: boolean }) => {
   const { t } = useTranslation();
   return (
-    <TabsList
-      variant="line"
-      className={className}
-    >
-      <TabsTrigger value="upload">{t("project.managePdfs")}</TabsTrigger>
-      <TabsTrigger
-        value="rotate"
-        disabled={files.length === 0}
-      >
-        {t("project.adjustFormatting")}
-      </TabsTrigger>
-      <TabsTrigger
-        value="crop"
-        disabled={files.length === 0}
-      >
-        {t("project.crop")}
-      </TabsTrigger>
-      <TabsTrigger
-        value="settings"
-        disabled={files.length === 0}
-      >
-        {t("project.exportSettings")}
-      </TabsTrigger>
-    </TabsList>
+    <div className="overflow-x-auto border-b">
+      <TabsList variant="line" className="h-10! gap-4">
+        {STEPS.map(({ value, label }, index) => (
+          <TabsTrigger key={value} value={value} disabled={index > 0 && !hasFiles} className="group/step after:bg-primary">
+            <span className="flex size-5 items-center justify-center rounded-full bg-muted text-xs tabular-nums group-data-active/step:bg-primary group-data-active/step:text-primary-foreground"
+              aria-hidden="true">
+              {index + 1}
+            </span>
+            {t(label)}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </div>
   );
 };

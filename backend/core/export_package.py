@@ -105,12 +105,22 @@ def _local_pdf(directory, filename):
     return path
 
 
-def metadata_defaults(project_title, job_dir, filenames):
+def _is_filename_title(title, project_dir):
+    """Scanners embed the file name as the title; parts split from that file start with it."""
+    if not Path(project_dir).is_dir():
+        return False
+    title = _key(title.removesuffix(".pdf"))
+    stems = (_key(path.stem) for path in Path(project_dir).iterdir() if pdf_filename(path.name))
+    return any(stem == title or stem.startswith(f"{title}_") for stem in stems)
+
+
+def metadata_defaults(project_title, job_dir, project_dir, filenames):
     available = defaultdict(set)
     for filename in filenames:
         with fitz.open(_local_pdf(job_dir, filename)) as pdf:
             for key, value in read_score_metadata(pdf).items():
                 available[key].add(value)
+    available["title"] = {title for title in available["title"] if not _is_filename_title(title, project_dir)}
     defaults = {key: next(iter(available[key])) if len(available[key]) == 1 else ""
                 for key in METADATA_FIELDS}
     defaults["title"] = defaults["title"] or project_title
@@ -164,7 +174,7 @@ def build_export_plan(project_title, job_dir, project_dir, request):
     if not request.assignments:
         raise ValueError("Select at least one voice to export")
     options = request.options
-    defaults, conflicts = metadata_defaults(project_title, job_dir, request.assignments)
+    defaults, conflicts = metadata_defaults(project_title, job_dir, project_dir, request.assignments)
     metadata = {}
     for key in METADATA_FIELDS:
         supplied = getattr(options, key)

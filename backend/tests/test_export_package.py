@@ -141,6 +141,20 @@ class ExportPackageTests(unittest.TestCase):
             build_export_plan("Suite", self.job, self.project,
                               PackageRequest(assignments={"../part.pdf": "Clarinet"}))
 
+    def test_scanner_titles_that_repeat_a_file_name_are_no_work_title(self):
+        self.make_pdf(self.project / "Suite_2_Horn.pdf")
+        self.make_pdf(self.project / "Suite_3_Low Brass_Tuba.pdf")
+        self.make_pdf(self.job / "a.pdf", {"title": "Suite_2_Horn"})
+        self.make_pdf(self.job / "b.pdf", {"title": "Suite_3_Low Brass"})
+        request = PackageRequest(assignments={"a.pdf": "Horn", "b.pdf": "Tuba"})
+        plan = build_export_plan("Suite in F", self.job, self.project, request)
+        self.assertEqual(plan["metadata_conflicts"], [])
+        self.assertEqual(plan["manifest"]["metadata"]["title"], "Suite in F")
+        # A title of its own still wins over the project name.
+        self.make_pdf(self.job / "b.pdf", {"title": "First Suite"})
+        plan = build_export_plan("Suite in F", self.job, self.project, request)
+        self.assertEqual(plan["manifest"]["metadata"]["title"], "First Suite")
+
     def test_conflicting_embedded_metadata_requires_an_explicit_value(self):
         self.make_pdf(self.job / "a.pdf", {"title": "Suite", "composer": "Composer A"})
         self.make_pdf(self.job / "b.pdf", {"title": "Suite", "composer": "Composer B"})

@@ -13,7 +13,6 @@ import {
   projectSettingsMutationOptions,
 } from "@/lib/queries";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
-import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { JobTabs } from "@/components/project/JobTabs";
 import { queryClient } from "@/main";
 
@@ -70,27 +69,19 @@ function RouteComponent() {
 
   return (
     <div className="flex flex-col gap-2">
-      <h1 className="text-2xl font-semibold flex items-center">{project}</h1>
+      <h1 className="text-2xl font-semibold">{project}</h1>
       <Tabs
-        value={settings.tab}
+        value={files.length > 0 ? settings.tab : "upload"}
+        className="gap-4"
         onValueChange={(v) => updateSettings({ tab: v })}
       >
-        <ScrollArea className="md:hidden">
-          <JobTabs
-            files={files}
-            className="mb-3"
-          />
-          <ScrollBar orientation="horizontal" />
-        </ScrollArea>
-        <JobTabs
-          files={files}
-          className="hidden md:block mx-auto"
-        />
+        <JobTabs hasFiles={files.length > 0} />
 
         <TabsContent value="upload">
           <FileList
             project={project}
             files={files}
+            onContinue={() => updateSettings({ tab: "settings" })}
           />
         </TabsContent>
         <TabsContent value="rotate">
@@ -138,7 +129,7 @@ function RouteComponent() {
             onJpegQualityChange={(v) => updateSettings({ jpeg_quality: v })}
             onTargetLangChange={(v) => updateSettings({ target_language: v })}
             onOutputFormatChange={(v) => updateSettings({ output_format: v })}
-            onExportStarted={() => navigate({ to: "/jobs" })}
+            onExportStarted={(jobid) => navigate({ to: "/jobs/$jobid", params: { jobid } })}
           />
         </TabsContent>
       </Tabs>

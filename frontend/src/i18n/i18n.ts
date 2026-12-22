@@ -22,4 +22,9 @@ i18n
     },
   });
 
+// Screen readers and hyphenation follow the language of the page.
+const setPageLanguage = (language: string) => { document.documentElement.lang = language; };
+setPageLanguage(i18n.language);
+i18n.on("languageChanged", setPageLanguage);
+
 export default i18n;

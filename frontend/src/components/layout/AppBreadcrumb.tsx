@@ -50,7 +50,7 @@ export function AppBreadcrumb({ classname }: { classname?: string }) {
                         <Link
                           to={match.pathname}
                           title={crumb}
-                          className={cn(classname, "hover:text-white ")}
+                          className={cn(classname, "hover:text-foreground")}
                         >
                           {homeContent(match.pathname, crumb)}
                         </Link>

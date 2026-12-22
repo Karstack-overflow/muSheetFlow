@@ -11,9 +11,10 @@ A full-stack application for processing and organizing music sheet documents. It
 - **Page transformations** — Rotation, splitting (left/right pages), cropping, deskewing, formatting, and contrast enhancement
 - **Instrument mapping** — Standardize multilingual instrument names with key and voice detection
 - **PDF preparation** — Preview and adjust top/bottom or left/right cuts and margins before recognition, with per-sheet exceptions
-- **Voice splitting** — Review page groups and create separate PDFs that retain the source PDF's embedded title and author when available
+- **Voice splitting** — Suggest instrument, part, key and clef, review the page groups and create separate PDFs that retain the source PDF's embedded title and author when available
 - **Overlay generation** — Visual comparison of multiple score versions
 - **Export pipeline** — Generate enhanced PDFs with searchable text layers
+- **ZIP by register** — One folder per register with a `manifest.json`; the part list is also available as CSV
 - **Job tracking** — Background processing with real-time progress monitoring
 
 ## Tech Stack
@@ -173,6 +174,7 @@ muSheetFlow/
 │   │   ├── mapping.py          # Instrument name standardization
 │   │   ├── part_labels.py      # Part labels in headers and OCR text
 │   │   ├── pdf_preparation.py  # Per-sheet layout for analysis, preview and splitting
+│   │   ├── clefs.py            # Clef at the start of the first staff
 │   │   ├── voice_split.py      # Page grouping and splitting of full sets
 │   │   ├── voice_drafts.py     # Validation and recovery of review drafts
 │   │   ├── voice_assignments.py # Provenance and confirmed part labels
@@ -235,7 +237,8 @@ four Tesseract processes with one thread each.
 Scanned march cards often lie sideways in the PDF. When the staff lines of a
 scanned page run vertically, its header is read in both turns and the turn with
 more confidently read text wins; pages without a clear result follow the
-orientation of most pages in the set.
+orientation of most pages in the set. The review shows these pages upright; the PDFs
+themselves are not turned.
 
 Pages join the previous part or conductor score as follows:
 
@@ -291,7 +294,7 @@ added from the built-in list.
 
 ### Prepare a two-up score
 
-In **Manage PDFs**, choose **Prepare PDF** on the original. Select **Top / bottom**
+In **Scores and parts**, choose **Prepare PDF** on the original. Select **Top / bottom**
 or **Left / right**, drag the line or use the keyboard slider, and optionally
 trim the margins. Select **Adjust sheet … only** before changing a single sheet.
 For a set of 33 stacked pairs with the last lower half blank, keep **Top only**
@@ -308,7 +311,7 @@ these parts. Its separate margin and output format settings still apply.
 
 ### Review and correct a score
 
-Ambiguous pages are flagged for review. Use **Only open items** to show unresolved
+Ambiguous pages are flagged for review. Use **Open cases only** to show unresolved
 groups and their reasons. Mark a corrected or verified group as reviewed. The
 review also distinguishes explicitly labelled covers, conductor scores,
 instrument lists and advertisements. Removing a group moves its pages to the
@@ -388,7 +391,11 @@ table. No correction history, additional service or database is required.
 
 ## Score package export
 
-In the job review, open **Prepare ZIP export**, check the score metadata and
+**Part list** on the job page downloads the assignments shown there as a CSV
+table (UTF-8, semicolons): instrument, part, transposition, clef, page count,
+whether the part goes into the ZIP, and the project file.
+
+In the job review, open **Create ZIP**, check the score metadata and
 select the parts to include. Preview the destination paths before creating the
 ZIP. Sources used for voice splitting stay in the project and are skipped by
 subsequent processing jobs. You can include any original PDF as an unchanged

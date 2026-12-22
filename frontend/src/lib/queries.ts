@@ -1,9 +1,19 @@
-import type { VoiceAnalysisProgress, VoiceReviewDraft } from "@/lib/types";
+import i18n from "@/i18n/i18n";
 import { api, serverMessage } from "@/lib/api";
-import { FileInfo, Job, JobResult, Mapping, Project, ProjectSettings, VoiceAnalysis, VoiceAssignment, VoiceGroup } from "@/lib/types";
+import type {
+  FileInfo, Job, JobResult, Mapping, Project, ProjectSettings, VoiceAnalysis, VoiceAnalysisProgress,
+  VoiceAssignment, VoiceGroup, VoiceReviewDraft,
+} from "@/lib/types";
 import { queryClient } from "@/main";
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import { toast } from "sonner";
+
+function showError(action: string) {
+  return (error: unknown) => {
+    console.error(error);
+    toast.error(i18n.t(`errors.${action}`), { description: serverMessage(error) });
+  };
+}
 
 export const mappingsQueryOptions = () =>
   queryOptions({
@@ -22,6 +32,8 @@ export const jobsQueryOptions = () =>
       return res.data;
     },
   })
+
+export const isJobRunning = (job: Job | undefined) => job?.status === "pending" || job?.status === "processing";
 
 export const jobDetailsQueryOptions = (jobId: string) =>
   queryOptions({
@@ -44,7 +56,6 @@ export const jobResultsQueryOptions = (jobId: string) =>
 
 export const jobLanguageMutationOptions = () => {
   return mutationOptions({
-    // mutationKey: ['invoices', 'create'],
     mutationFn: ({ newLang, jobId }: { newLang: string; jobId: string }) =>
       api.post(`/jobs/${jobId}/language`, { language: newLang }),
     onSuccess: (_, { jobId }) => queryClient.invalidateQueries({
@@ -79,12 +90,7 @@ export const jobResultsMutationOptions = () => {
 export const jobDeleteMutationOptions = () => {
   return mutationOptions({
     mutationFn: (job: Job) => api.delete(`/jobs/${job.id}`),
-    onError: (error) => {
-      console.error(error);
-      toast.error(`Fehler beim Löschen des Jobs.`, {
-        description: error.message
-      });
-    }
+    onError: showError("jobDelete")
   })
 }
 
@@ -92,12 +98,7 @@ export const mappingSaveMutationOptions = () => {
   return mutationOptions({
     mutationFn: (mappingModified: Mapping[]) =>
       api.post("/mapping", mappingModified),
-    onError: (error) => {
-      console.error(error);
-      toast.error(`Fehler beim Speichern der Mappings.`, {
-        description: error.message
-      });
-    }
+    onError: showError("mappingSave")
   })
 }
 
@@ -117,24 +118,14 @@ export const projectCreateMutationOptions = () => {
       return api.post("/projects/", { name: newProjectName.trim() });
     },
 
-    onError: (error, variables) => {
-      console.error(error);
-      toast.error(`Fehler beim Erstellen des Projekts "${variables}".`, {
-        description: error.message
-      });
-    }
+    onError: showError("projectCreate")
   });
 }
 
 export const projectDeleteMutationOptions = () => {
   return mutationOptions({
     mutationFn: (id: string) => api.delete(`/projects/${encodeURIComponent(id)}`),
-    onError: (error, variables) => {
-      console.error(error);
-      toast.error(`Fehler beim Löschen des Projekts "${variables}".`, {
-        description: error.message
-      });
-    }
+    onError: showError("projectDelete")
   })
 }
 
@@ -151,12 +142,7 @@ export const projectFilesQueryOptions = (projectName: string) =>
 export const projectFilesDeleteMutationOptions = () => {
   return mutationOptions({
     mutationFn: ({ projectName, files }: { projectName: string; files: string[] }) => api.delete(`/projects/${encodeURIComponent(projectName)}/files`, { data: files }),
-    onError: (error, variables) => {
-      console.error(error);
-      toast.error(`Fehler beim Löschen der Dateien im Projekt "${variables.projectName}".`, {
-        description: serverMessage(error)
-      });
-    }
+    onError: showError("filesDelete")
   });
 }
 
@@ -188,10 +174,7 @@ export const analyzeVoicesMutationOptions = () => {
       );
       return res.data;
     },
-    onError: (error) => {
-      console.error(error);
-      toast.error(`Fehler bei der Stimm-Analyse.`, { description: serverMessage(error) });
-    },
+    onError: showError("voiceAnalysis"),
   });
 }
 
@@ -209,15 +192,12 @@ export const splitVoicesMutationOptions = () => {
       groups: (Pick<VoiceGroup, "name" | "pages"> & { assignment?: VoiceAssignment })[];
     }) => {
       const res = await api.post<{ status: string; created_files: string[] }>(
-        `/projects/${encodeURIComponent(projectName)}/files/${encodeURIComponent(filename)}/split-voices`,
+        `${voiceFilePath(projectName, filename)}/split-voices`,
         { groups, source_revision: sourceRevision },
       );
       return res.data;
     },
-    onError: (error) => {
-      console.error(error);
-      toast.error(`Fehler beim Splitten der Stimmen.`, { description: serverMessage(error) });
-    },
+    onError: showError("voiceSplit"),
   });
 }
 

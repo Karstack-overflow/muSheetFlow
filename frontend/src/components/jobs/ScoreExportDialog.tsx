@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Package } from "lucide-react";
+import { Folder, ListTree, Loader2, Package } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
+import { downloadFile } from "@/lib/download";
 import { windBandPreset } from "@/lib/registerPreset";
 import {
   fromStoredSettings, readSettingsFile, settingsFile, storedSettings, type StoredExportSettings,
@@ -15,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 
 // Settings of versions that kept them in the browser; read until settings are saved on the server.
@@ -85,6 +87,15 @@ function parseRegisters(text: string) {
   return Object.fromEntries(entries);
 }
 
+function groupByFolder<Entry extends { path: string }>(entries: Entry[]) {
+  const folders = new Map<string, Entry[]>();
+  for (const entry of entries) {
+    const folder = entry.path.slice(0, entry.path.lastIndexOf("/"));
+    folders.set(folder, [...(folders.get(folder) ?? []), entry]);
+  }
+  return [...folders].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
+}
+
 function apiError(error: unknown, fallback: string) {
   const detail = (error as { response?: { data?: { detail?: unknown } } } | null)
     ?.response?.data?.detail;
@@ -92,9 +103,11 @@ function apiError(error: unknown, fallback: string) {
 }
 
 export default function ScoreExportDialog({
-  jobId, results, onComplete, onInclude,
+  jobId, results, hasZip, onComplete, onInclude,
 }: {
   jobId: string;
+  // An existing ZIP makes its download the main action.
+  hasZip: boolean;
   results: JobResult[];
   onComplete: (saved: JobResult[]) => void;
   onInclude: (index: number, include: boolean) => void;
@@ -161,6 +174,11 @@ export default function ScoreExportDialog({
   const metadataConflicts = preview?.data.metadata_conflicts ??
     defaults.data?.metadata_conflicts.filter((field) => metadata[field] === undefined) ?? [];
   const included = results.filter((result) => !result.excluded);
+  const originalChoices = [
+    { value: "", label: t("scoreExport.noOriginal") },
+    ...(defaults.data?.originals ?? []).map(({ filename }) => ({ value: filename, label: filename })),
+  ];
+  const folders = groupByFolder(preview?.data.manifest.voices ?? []);
   const names = new Map(results.map((result) => [result.temp_file, result.original_filename]));
 
   function clearPreview() {
@@ -187,14 +205,20 @@ export default function ScoreExportDialog({
       clearPreview();
       setOpen(next);
     }}>
-      <DialogTrigger render={<Button disabled={results.length === 0}><Package />{t("scoreExport.open")}</Button>} />
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+      <DialogTrigger render={
+        <Button variant={hasZip ? "outline" : "default"} disabled={results.length === 0}>
+          <Package />
+          {t(hasZip ? "scoreExport.again" : "scoreExport.open")}
+        </Button>
+      } />
+      <DialogContent className="flex max-h-[94vh] flex-col overflow-hidden sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{t("scoreExport.open")}</DialogTitle>
           <DialogDescription>{t("scoreExport.description")}</DialogDescription>
         </DialogHeader>
+        <div className="-mx-4 grid min-h-0 gap-4 overflow-y-auto px-4 py-1">
         {!!defaults.data?.outdated_files?.length && (
-          <p role="alert" className="rounded-md border border-amber-600 p-3 text-sm">
+          <p role="alert" className="rounded-lg bg-amber-500/10 p-3 text-sm">
             {t("scoreExport.outdated", {
               count: defaults.data.outdated_files.length,
               files: defaults.data.outdated_files.join(", "),
@@ -225,7 +249,7 @@ export default function ScoreExportDialog({
             </Label>
           </div>
           {metadataConflicts.length > 0 && (
-            <p role="status" className="text-sm">
+            <p role="status" className="rounded-lg bg-amber-500/10 p-3 text-sm">
               {t("scoreExport.metadataConflict", {
                 fields: metadataConflicts.map((field) => t(`scoreExport.${field}`)).join(", "),
               })}
@@ -266,11 +290,7 @@ export default function ScoreExportDialog({
               </Button>
               <Button type="button" variant="outline" size="sm" disabled={!registers} onClick={() => {
                 if (!registers) return;
-                const link = document.createElement("a");
-                link.href = URL.createObjectURL(settingsFile(preferences, registers));
-                link.download = "musheetflow-export-settings.json";
-                link.click();
-                URL.revokeObjectURL(link.href);
+                downloadFile("musheetflow-export-settings.json", settingsFile(preferences, registers));
               }}>
                 {t("scoreExport.saveSettings")}
               </Button>
@@ -298,15 +318,16 @@ export default function ScoreExportDialog({
           </details>
           <Label className="grid gap-1">
             {t("scoreExport.original")}
-            <select className="h-9 rounded-md border bg-background p-1 text-sm" value={original}
-              onChange={(event) => {
-                setOriginal(event.target.value);
+            <Select value={original} items={originalChoices} disabled={busy}
+              onValueChange={(filename) => {
+                setOriginal(filename ?? "");
                 clearPreview();
-              }}
-            >
-              <option value="">{t("jobDetail.none")}</option>
-              {defaults.data?.originals.map((file) => <option key={file.filename}>{file.filename}</option>)}
-            </select>
+              }}>
+              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {originalChoices.map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </Label>
           <details className="space-y-2">
             <summary className="cursor-pointer text-sm font-medium">
@@ -327,27 +348,44 @@ export default function ScoreExportDialog({
         </fieldset>
         {(error || defaults.isError) && <p role="alert" className="text-sm text-destructive">{error || t("scoreExport.error")}</p>}
         {preview && (
-          <div className="space-y-1">
-            <h3 className="font-medium">{t("scoreExport.preview")}</h3>
-            <ul className="max-h-56 space-y-2 overflow-y-auto rounded-md border p-3 text-sm">
-              {preview.data.manifest.voices.map((voice) => (
-                <li key={voice.path}>
-                  <div className="break-all font-mono">{voice.path}</div>
-                  <div className="break-all text-xs text-muted-foreground">{names.get(voice.source)}</div>
-                </li>
+          <section className="space-y-2" ref={(node) => node?.scrollIntoView({ block: "nearest" })}>
+            <h3 className="font-medium">{t("scoreExport.contents")}</h3>
+            <div className="space-y-3 rounded-xl border bg-muted/30 p-3 text-sm">
+              {folders.map(([folder, voices]) => (
+                <div key={folder}>
+                  <p className="flex items-center gap-2 font-medium">
+                    <Folder className="size-4 text-primary" aria-hidden="true" />
+                    <span className="break-all">{folder}</span>
+                    <span className="font-normal text-muted-foreground">{voices.length}</span>
+                  </p>
+                  <ul className="ml-2 border-l pl-4">
+                    {voices.map((voice) => (
+                      <li key={voice.path} className="break-all" title={names.get(voice.source)}>
+                        {voice.path.slice(folder.length + 1)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ))}
-              {preview.data.manifest.original && <li className="break-all font-mono">{preview.data.manifest.original.path}</li>}
-              <li className="font-mono">manifest.json</li>
-            </ul>
-          </div>
+              {preview.data.manifest.original && <p className="break-all">{preview.data.manifest.original.path}</p>}
+              <p className="text-muted-foreground">manifest.json · {t("scoreExport.manifest")}</p>
+            </div>
+          </section>
         )}
+        </div>
         <DialogFooter>
-          <Button variant="outline" onClick={previewPaths} disabled={busy || included.length === 0 || !registers}>
-            {t("scoreExport.preview")}
-          </Button>
-          <Button onClick={() => preview && exportMutation.mutate(preview)} disabled={!preview || busy || metadataConflicts.length > 0}>
-            {t("scoreExport.create")}
-          </Button>
+          {/* The ZIP is written from the paths shown, so they come first. */}
+          {preview ? (
+            <Button onClick={() => exportMutation.mutate(preview)} disabled={busy || metadataConflicts.length > 0}>
+              {exportMutation.isPending ? <Loader2 className="animate-spin" /> : <Package />}
+              {t("scoreExport.create")}
+            </Button>
+          ) : (
+            <Button onClick={previewPaths} disabled={busy || included.length === 0 || !registers}>
+              {previewMutation.isPending ? <Loader2 className="animate-spin" /> : <ListTree />}
+              {t("scoreExport.preview")}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

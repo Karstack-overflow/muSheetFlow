@@ -7,18 +7,24 @@ nothing at all. Sets are digital, have an unusable text layer or are phone scans
 import random
 import shutil
 import unittest
+from base64 import b64decode
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+import numpy as np
 import pymupdf as fitz
+from fastapi.testclient import TestClient
+from PIL import Image
 
+import api
 from core.voice_split import analyze_pdf_voices
 
 A4 = fitz.paper_rect("a4")
 
 
-def draw(page, header=(), footer=(), fontsize=16, notes=0, clef=None):
+def draw(page, header=(), footer=(), fontsize=16, notes=0, clef=None, staff=0.0):
     for index, line in enumerate(header):
         page.insert_text((50, 40 + index * 22), line, fontsize=fontsize)
     for index, line in enumerate(reversed(footer)):
@@ -27,7 +33,7 @@ def draw(page, header=(), footer=(), fontsize=16, notes=0, clef=None):
         y0 = 160 + system * 100
         for line in range(5):
             y = y0 + line * 8
-            page.draw_line((50, y), (page.rect.width - 50, y), width=0.8)
+            page.draw_line((50, y), (page.rect.width - 50, y), width=0.8, color=(staff,) * 3)
         # Clef outlines: a treble clef reaches above and below the staff, a bass clef
         # sits in its upper part with two dots.
         if clef == "treble":
@@ -53,7 +59,7 @@ def draw(page, header=(), footer=(), fontsize=16, notes=0, clef=None):
 
 def make_set(path, rows):
     """rows: dicts with header, footer, notes (a melody seed), clef, layer ('text', 'scan'
-    or 'garbled'), size, turn and shift (the offset of a scan in points)."""
+    or 'garbled'), staff (the gray of its lines, 0 is black), size, turn and shift (the offset of a scan in points)."""
     with fitz.open() as pdf:
         for row in rows:
             width, height = row.get("size", (A4.width, A4.height))
@@ -62,12 +68,12 @@ def make_set(path, rows):
             page = pdf.new_page(width=height, height=width) if turn else pdf.new_page(width=width, height=height)
             if row.get("layer", "text") == "text":
                 draw(page, row.get("header", ()), row.get("footer", ()), notes=row.get("notes", 0),
-                     clef=row.get("clef"))
+                     clef=row.get("clef"), staff=row.get("staff", 0.0))
                 continue
             with fitz.open() as scratch:
                 source = scratch.new_page(width=width, height=height)
                 draw(source, row.get("header", ()), row.get("footer", ()), fontsize=22,
-                     notes=row.get("notes", 0), clef=row.get("clef"))
+                     notes=row.get("notes", 0), clef=row.get("clef"), staff=row.get("staff", 0.0))
                 pixmap = source.get_pixmap(dpi=150, colorspace=fitz.csGRAY)
             dx, dy = row.get("shift", (0, 0))
             page.insert_image(page.rect + (dx, dy, dx, dy), pixmap=pixmap, rotate=turn)
@@ -186,6 +192,22 @@ class PartLayoutTests(unittest.TestCase):
         self.assertIn("uncertain_label", result["groups"][3]["review_reasons"])
         self.assertEqual([g["copy"] for g in result["groups"]], [None] * 4)
 
+    def test_reads_the_clef_of_a_pale_print(self):
+        result = analyze([
+            {**first("Trombone 1"), "clef": "bass", "staff": 0.7},
+            {**first("Trumpet 1"), "clef": "treble", "staff": 0.7, "notes": 1},
+            {**first("Oboe"), "staff": 0.7, "notes": 2},
+        ])
+        self.assertEqual([g["clef"] for g in result["groups"]], ["Bass Clef", "Treble Clef", ""])
+
+    def test_unpitched_percussion_gets_no_clef(self):
+        result = analyze([
+            {**first("Drum Set"), "clef": "bass"},
+            {**first("Timpani"), "clef": "bass", "notes": 1},
+        ])
+        self.assertEqual([(g["instrument"], g["clef"]) for g in result["groups"]],
+                         [("Drum Set", ""), ("Timpani", "Bass Clef")])
+
     def test_copies_of_one_print_are_grouped(self):
         part = [first("Clarinet 1 in Bb"), {"footer": ["Clarinet 1 in Bb"], "notes": 2}]
         result = analyze([*part, *part, *part, first("Clarinet 2 in Bb")])
@@ -239,6 +261,26 @@ class ScannedSetTests(unittest.TestCase):
             ([1], "Trombone", "2", "", False),
             ([2], "Oboe", "", "", False),
         ])
+
+    def test_previews_of_sideways_cards_are_upright(self):
+        card = {"size": (420, 595), "layer": "scan", **first("Flute 1", "Festival March")}
+        with TemporaryDirectory() as directory, patch.object(api, "UPLOAD_DIR", directory):
+            path = Path(directory) / "March" / "set.pdf"
+            path.parent.mkdir()
+            make_set(path, [card, {**card, "turn": 90}, {**card, "turn": 270}])
+            client = TestClient(api.app)
+            url = "/projects/March/files/set.pdf"
+            analysis = client.post(url + "/analyze-voices").json()
+            turns = [turn for group in analysis["groups"] for turn in group["turns"]]
+            thumbnails = [b64decode(image.split(",")[1]) for group in analysis["groups"] for image in group["thumbnails"]]
+            pages = [client.get(f"{url}/voice-preview/{page}?region=page&turn={turn}").content
+                     for page, turn in enumerate(turns)]
+        self.assertEqual(turns[0], 0)
+        self.assertEqual(sorted(turns), [-1, 0, 1])
+        for images in (thumbnails, pages):
+            upright, *turned = [np.asarray(Image.open(BytesIO(data)).convert("L").resize((210, 297))) for data in images]
+            for image in turned:
+                self.assertGreater(np.corrcoef(upright.ravel(), image.ravel())[0, 1], 0.9)
 
     def test_scans_of_one_print_are_copies(self):
         part = {"layer": "scan", **first("Trombone 1", "Festival March")}

@@ -331,6 +331,18 @@ class ConfirmedAssignmentFlowTests(unittest.TestCase):
         self.assertEqual(self.client.get(defaults).json()["outdated_files"],
                          ["set_Horn.pdf", "set_Klarinette 1.pdf", "set_Klarinette 2.pdf"])
 
+    def test_file_list_shows_the_confirmed_part_of_each_pdf(self):
+        self.upload("set.pdf", ["Posaune 1", "Horn"])
+        confirmed = {"instrument": "Posaune", "voice": "1", "key": "", "clef": "Bassschlüssel"}
+        self.client.post("/projects/Serenade/files/set.pdf/split-voices", json={"groups": [
+            {"name": "Posaune 1", "pages": [0], "assignment": confirmed}, {"name": "Rest", "pages": [1]}]})
+        files = {f["filename"]: f for f in self.client.get("/projects/Serenade/files").json()}
+        self.assertEqual({name: (f["assignment"], f["source"], f["split_source"]) for name, f in files.items()}, {
+            "set.pdf": (None, None, True),
+            "set_Posaune 1.pdf": (confirmed, "set.pdf", False),
+            "set_Rest.pdf": (None, "set.pdf", False),
+        })
+
     def test_nested_split_cannot_silently_orphan_parts(self):
         self.upload("set.pdf", ["Horn"])
         payload = {"groups": [{"name": "Part", "pages": [0]}]}

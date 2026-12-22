@@ -48,7 +48,7 @@ export default function RotationTool({
                   onSplitChange(checked);
                 }}
               />
-              <Label htmlFor="split">{t("rotation.splitA3")}</Label>
+              <Label htmlFor="split" className="leading-snug">{t("rotation.splitA3")}</Label>
             </Field>
           </FieldGroup>
           <div className="flex gap-2 justify-end">
