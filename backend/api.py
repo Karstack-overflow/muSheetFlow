@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
 
 from api_jobs import (
-    ExportJobRequest, active_pdfs, background_export_task, jobs_db, load_jobs, outdated_inputs, save_job_meta, write_job_json,
+    ExportJobRequest, background_export_task, jobs_db, load_jobs, outdated_inputs, save_job_meta, write_job_json,
 )
 from core.export_package import (
     PackageRequest, WorkDetails, build_export_plan, load_work_details, metadata_defaults, normalize_export_key, write_export_zip,
@@ -204,6 +204,7 @@ def get_preparation(project_name: str, filename: str):
         source = ReviewSource.load(path)
         return {
             "page_count": len(doc), "revision": source.revision, "plan": source.plan,
+            "sizes": [(page.rect.width, page.rect.height) for page in doc],
             "has_draft": load_voice_draft(path, source.revision) is not None,
         }
 
@@ -223,7 +224,7 @@ def save_preparation(project_name: str, filename: str, request: PreparationReque
             if current.revision != request.revision:
                 raise HTTPException(409, "The PDF or its preparation changed. Reopen the preparation.")
             try:
-                layout = request.plan.layout(len(doc))
+                layout = request.plan.layout(doc)
             except ValueError as exc:
                 raise HTTPException(400, str(exc)) from exc
             updated = ReviewSource(current.digest, request.plan)
@@ -233,7 +234,7 @@ def save_preparation(project_name: str, filename: str, request: PreparationReque
                 if updated.plan == Preparation():
                     preparation_path(path).unlink(missing_ok=True)
                 else:
-                    write_job_json(preparation_path(path), {"digest": updated.digest, "plan": updated.plan.model_dump()})
+                    write_job_json(preparation_path(path), {"digest": updated.digest, "plan": updated.plan.saved_form()})
                 voice_draft_path(path).unlink(missing_ok=True)
             return {"revision": updated.revision, "page_count": len(layout)}
     except BlockingIOError:
@@ -331,22 +332,24 @@ def _page_image(page, bounds):
 def voice_page_preview(
     project_name: str, filename: str, page_index: int, region: Literal["header", "page", "original"] = "header",
     revision: str | None = None, turn: int = Query(0, ge=-1, le=1),
+    rotation: int = Query(0, ge=0, le=270, multiple_of=90),
 ):
-    """Render a page; turn sets a sideways scan upright by quarter turns counterclockwise."""
+    """Render a page; turn sets a sideways scan upright by quarter turns counterclockwise.
+    rotation previews a clockwise turn of the original that is not saved yet."""
     path = _project_pdf(project_name, filename)
     with fitz.open(path) as document:
         source = ReviewSource.load(path)
         if revision and revision != source.revision:
             raise HTTPException(409, "The preparation changed. Reopen the voice review.")
         plan = Preparation() if region == "original" else source.plan
-        layout = plan.layout(len(document))
+        layout = plan.layout(document)
         if not 0 <= page_index < len(layout):
             raise HTTPException(404, "Page not found")
         index, box = layout[page_index]
         page = document[index]
         crop_page(page, box)
-        if turn:
-            page.set_rotation((page.rotation - 90 * turn) % 360)
+        if turn or rotation:
+            page.set_rotation((page.rotation - 90 * turn + rotation) % 360)
         bounds = page.rect
         if region == "header":
             bounds.y1 = bounds.y0 + bounds.height * 0.22
@@ -444,46 +447,6 @@ async def get_overlay(
     overlay_img.save(img_byte_arr, format="JPEG", quality=80)
 
     return Response(content=img_byte_arr.getvalue(), media_type="image/jpeg", headers={"Cache-Control": "no-store"})
-
-
-@app.get("/projects/{project_name}/pages")
-def list_project_pages(project_name: str, base_rotation: int = 0, do_split: bool = False):
-    """The pages a job would produce, in its order. half is set for the two sides of a split page."""
-    project_path = os.path.join(UPLOAD_DIR, project_name)
-    if not os.path.isdir(project_path):
-        raise HTTPException(404, "Project not found")
-    pages = []
-    for filename in active_pdfs(project_path):
-        path = Path(project_path) / filename
-        split = do_split and not (load_voice_record(project_path, filename) or {}).get("source_regions")
-        try:
-            with fitz.open(path) as document:
-                for index, page in enumerate(document):
-                    width, height = page.rect.width, page.rect.height
-                    if base_rotation % 180:
-                        width, height = height, width
-                    halves = (0, 1) if split and width > height else (None,)
-                    pages += [{"filename": filename, "page": index, "half": half} for half in halves]
-        except (OSError, RuntimeError, ValueError):
-            continue  # The job reports a damaged PDF.
-    return pages
-
-
-@app.get("/projects/{project_name}/files/{filename}/pages/{page_index}")
-def project_page_preview(
-    project_name: str, filename: str, page_index: int, base_rotation: int = 0,
-    half: int | None = Query(None, ge=0, le=1),
-):
-    """A page as the job sees it before cropping."""
-    with fitz.open(_project_pdf(project_name, filename)) as document:
-        if not 0 <= page_index < len(document):
-            raise HTTPException(404, "Page not found")
-        image = deskew_image(pdf_page_to_image(document[page_index], dpi=110), 0.0, base_rotation)
-    if half is not None:
-        image = split_image_vertically(image)[half]
-    buffer = io.BytesIO()
-    image.convert("RGB").save(buffer, format="JPEG", quality=85)
-    return Response(buffer.getvalue(), media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
 
 class CropConfig(BaseModel):

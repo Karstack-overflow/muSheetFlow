@@ -57,14 +57,12 @@
   },
   "project": {
     "managePdfs": "Noten und Stimmen",
-    "adjustFormatting": "Ausrichtung",
-    "crop": "Zuschnitt",
     "exportSettings": "Verarbeitung",
-    "finishedParts": "Zu den fertigen Noten"
+    "finishedParts": "Zu den fertigen Noten",
+    "prepare": "Vorbereiten"
   },
   "preparation": {
-    "title": "PDF vorbereiten",
-    "active": "Zuschnitt für Stimmerkennung gespeichert",
+    "active": "Vorbereitet",
     "original": "Originalblatt mit Schnittlinie",
     "direction": "Teilung",
     "none": "Ungeteilt",
@@ -99,14 +97,31 @@
     "revert": "Wieder Standard verwenden",
     "exceptions": "Ausnahmen",
     "reset": "Alles zurücksetzen",
-    "discard": "Der neue Zuschnitt ändert die Seiten der Stimmprüfung. Bisherigen Prüfentwurf verwerfen und neu beginnen.",
+    "discard": "Zu diesem PDF gibt es einen Prüfentwurf. Ankreuzen, um ihn beim Ändern der Vorbereitung zu verwerfen.",
     "all": "Für alle Blätter",
     "sheets_one": "1 Blatt",
     "sheets_other": "{{count}} Blätter",
     "pages_one": "1 Seite",
     "pages_other": "{{count}} Seiten",
-    "safe": "Das Original bleibt unverändert.",
-    "save": "Speichern"
+    "safe": "Änderungen werden automatisch gespeichert. Das Original bleibt unverändert.",
+    "loading": "Vorschau wird geladen",
+    "rotation": "Drehen",
+    "landscapeOnly": "Nur Querformat-Blätter teilen (z. B. A3), Hochformat bleibt ganz",
+    "file": "PDF auswählen",
+    "optional": "Nur nötig bei gedrehten Scans, zwei Notenseiten auf einem Blatt oder störenden Rändern. Sonst direkt weiter.",
+    "saving": "Wird gespeichert…",
+    "saveError": "Vorbereitung nicht gespeichert",
+    "applyToAll_one": "Auch für das andere PDF übernehmen",
+    "applyToAll_other": "Auch für die {{count}} anderen PDFs übernehmen",
+    "applied_one": "Für {{count}} weiteres PDF übernommen",
+    "applied_other": "Für {{count}} weitere PDFs übernommen",
+    "appliedExcept": "Übernommen, ausser für PDFs mit offenem Prüfentwurf: {{files}}",
+    "alreadySplit": "Dieses PDF ist schon in Stimmen aufgeteilt. Änderungen wirken erst, wenn du es erneut nach Stimmen trennst.",
+    "former": "Aus einer früheren Version gelten zusätzlich für alle PDFs: {{settings}}.",
+    "formerRotation": "Drehung",
+    "formerSplit": "A3-Teilung",
+    "formerCrop": "Zuschnitt",
+    "removeFormer": "Entfernen"
   },
   "files": {
     "empty": "Lade einen gescannten Satz, einzelne Stimmen oder ein ZIP hoch. Die Originale bleiben unverändert.",
@@ -303,18 +318,6 @@
     "startUpload": "Upload starten",
     "cancel": "Abbrechen",
     "success": "{{count}} PDF(s) importiert."
-  },
-  "rotation": {
-    "description": "Drehe die Noten in aufrechte Position. Die Drehung gilt für alle Seiten des Projekts.",
-    "splitA3": "A3-Seiten automatisch mittig teilen (A4-Seiten bleiben unverändert)",
-    "left": "Links",
-    "right": "Rechts"
-  },
-  "crop": {
-    "instruction": "Standardmässig bleibt die ganze Seite erhalten. Zum Wegschneiden den Rahmen an den Ecken oder Kanten nach innen ziehen.",
-    "info": "Der Zuschnitt gilt für alle Seiten. Blättere durch, um zu prüfen, dass nichts fehlt.",
-    "loading": "Vorschau wird geladen",
-    "fullPage": "Ganze Seite"
   },
   "export": {
     "title": "Verarbeitung",

@@ -1,4 +1,4 @@
-"""Non-destructive page layout for the voice review of a project PDF."""
+"""Non-destructive page layout of a project PDF, used by the voice review and the export."""
 from dataclasses import dataclass
 from hashlib import sha256
 import json
@@ -21,6 +21,8 @@ class Margins(BaseModel):
 
 class PageRule(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    rotation: Literal[0, 90, 180, 270] = 0  # Clockwise. All other fields describe the turned sheet.
+    landscape_only: bool = False  # Leave upright sheets uncut.
     direction: Literal["none", "horizontal", "vertical"] = "none"
     position: float = Field(default=50.0, ge=5, le=95)
     keep: Literal["both", "first", "second"] = "both"
@@ -32,11 +34,11 @@ class PageRule(BaseModel):
             raise ValueError("A single half requires a cut")
         return self
 
-    def regions(self):
+    def regions(self, landscape=True):
         """Fractions of the visible sheet, in reading order. Cut inside the trimmed area."""
         m = self.margins
         x0, y0, x1, y1 = m.left / 100, m.top / 100, 1 - m.right / 100, 1 - m.bottom / 100
-        if self.direction == "none":
+        if self.direction == "none" or (self.landscape_only and not landscape):
             return [(x0, y0, x1, y1)]
         if self.direction == "horizontal":
             y = y0 + (y1 - y0) * self.position / 100
@@ -52,18 +54,37 @@ class Preparation(BaseModel):
     standard: PageRule = Field(default_factory=PageRule)
     exceptions: dict[int, PageRule] = Field(default_factory=dict)
 
-    def layout(self, count):
-        if any(index < 0 or index >= count for index in self.exceptions):
+    def layout(self, doc):
+        """Turn the sheets of the in-memory document and list the visible areas on them."""
+        if any(index < 0 or index >= len(doc) for index in self.exceptions):
             raise ValueError("An exception refers to a missing page")
-        return [(index, box) for index in range(count)
-                for box in self.exceptions.get(index, self.standard).regions()]
+        areas = []
+        for index in range(len(doc)):
+            rule = self.exceptions.get(index, self.standard)
+            if rule.rotation:
+                doc[index].set_rotation((doc[index].rotation + rule.rotation) % 360)
+            landscape = not rule.landscape_only or doc[index].rect.width > doc[index].rect.height
+            areas += [(index, box) for box in rule.regions(landscape)]
+        return areas
+
+    def saved_form(self):
+        """Newer fields only appear when used, so that revisions of saved reviews stay valid."""
+        plan = self.model_dump()
+        for rule in (plan["standard"], *plan["exceptions"].values()):
+            for name in ("rotation", "landscape_only"):
+                if not rule[name]:
+                    del rule[name]
+        return plan
+
+    def cuts(self):
+        return any(rule.direction != "none" for rule in (self.standard, *self.exceptions.values()))
 
     def apply(self, doc):
         """Modify only the in-memory document. Duplicate before cropping either half."""
-        layout = self.layout(len(doc))
-        for index in reversed(range(len(doc))):
-            rule = self.exceptions.get(index, self.standard)
-            if len(rule.regions()) == 2:
+        layout = self.layout(doc)
+        for position in reversed(range(1, len(layout))):
+            index = layout[position][0]
+            if index == layout[position - 1][0]:
                 doc.fullcopy_page(index, to=index)
         for index, (_, box) in enumerate(layout):
             crop_page(doc[index], box)
@@ -95,7 +116,7 @@ class ReviewSource:
         # Existing unprepared reviews continue to use the original file digest.
         if self.plan == Preparation():
             return self.digest
-        layout = json.dumps(self.plan.model_dump(), sort_keys=True)
+        layout = json.dumps(self.plan.saved_form(), sort_keys=True)
         return sha256((self.digest + layout).encode()).hexdigest()
 
     @classmethod

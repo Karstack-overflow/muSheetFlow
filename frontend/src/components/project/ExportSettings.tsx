@@ -1,7 +1,6 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, serverMessage } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import type { Crop } from "react-image-crop";
 import {
   Card,
   CardContent,
@@ -54,7 +53,7 @@ export default function ExportSettings({
   onExportStarted,
 }: {
   project: string;
-  crop: Crop;
+  crop: { x: number; y: number; width: number; height: number };
   rotation: number;
   doSplit: boolean;
   autoDeskew: boolean;
@@ -76,12 +75,13 @@ export default function ExportSettings({
   const queryClient = useQueryClient();
   const { t } = useTranslation();
 
+  const preparing = useIsMutating({ mutationKey: ["prepare", project] }) > 0;
   const exportMutation = useMutation({
     mutationFn: async () => {
       return api.post<{ job_id: string }>(`/projects/${encodeURIComponent(project)}/export`, {
         rotation,
         do_split: doSplit,
-        crop: { x: crop.x, y: crop.y, width: crop.width, height: crop.height },
+        crop,
         target_language: targetLang,
         output_format: outputFormat,
         auto_deskew: autoDeskew,
@@ -258,7 +258,7 @@ export default function ExportSettings({
             size="lg"
             className="ml-auto px-5"
             onClick={() => exportMutation.mutate()}
-            disabled={exportMutation.isPending}
+            disabled={exportMutation.isPending || preparing}
           >
             {exportMutation.isPending
               ? t("export.starting")

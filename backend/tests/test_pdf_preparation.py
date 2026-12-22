@@ -1,5 +1,7 @@
 """Only synthetic PDFs: exercise the layout used by previews, OCR, review and export."""
+from hashlib import sha256
 from io import BytesIO
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -11,7 +13,7 @@ import pymupdf as fitz
 
 import api
 import api_jobs
-from core.pdf_preparation import PageRule, Preparation, preparation_path
+from core.pdf_preparation import PageRule, Preparation, ReviewSource, preparation_path
 from core.project_files import project_voice_lock
 from core.voice_assignments import load_voice_record
 
@@ -44,6 +46,27 @@ class PageLayoutTests(unittest.TestCase):
                 for x in (5, after.width - 5):
                     for y in (5, after.height - 5):
                         self.assertEqual(after.pixel(x, y), before.pixel(x + before.width // 4, y + before.height // 10))
+
+
+    def test_turn_applies_before_cut_and_upright_sheets_can_stay_whole(self):
+        with fitz.open() as doc:
+            doc.new_page(width=400, height=300)
+            doc.new_page(width=300, height=400)
+            rule = PageRule(direction="vertical", landscape_only=True)
+            plan = Preparation(standard=rule, exceptions={1: rule.model_copy(update={"rotation": 90})})
+            plan.apply(doc)
+            self.assertEqual([(p.rect.width, p.rect.height) for p in doc], [(200, 300)] * 2 + [(200, 300)] * 2)
+        with fitz.open() as doc:
+            doc.new_page(width=300, height=400)
+            Preparation(standard=rule).apply(doc)
+            self.assertEqual([tuple(p.rect) for p in doc], [(0, 0, 300, 400)])
+
+    def test_revision_of_plans_saved_by_older_versions_is_unchanged(self):
+        margins = {"top": 5.0, "bottom": 0.0, "left": 0.0, "right": 0.0}
+        rule = {"direction": "horizontal", "position": 50.0, "keep": "both", "margins": margins}
+        old = {"standard": rule, "exceptions": {"1": rule}}
+        expected = sha256(("digest" + json.dumps(old, sort_keys=True)).encode()).hexdigest()
+        self.assertEqual(ReviewSource("digest", Preparation.model_validate(old)).revision, expected)
 
 
 class PreparationFlowTests(unittest.TestCase):
@@ -111,6 +134,23 @@ class PreparationFlowTests(unittest.TestCase):
         self.assertEqual(result["page_count"], 2)
         self.assertEqual(result["assignment_source"], "confirmed")
         self.assertEqual(self.source.read_bytes(), self.original)
+
+    def test_processing_uses_the_preparation_of_an_unsplit_pdf(self):
+        self.assertEqual(self.initial["sizes"], [[400, 600]] * 2)
+        inputs = api_jobs.active_pdfs(self.project)
+        self.plan["standard"]["rotation"] = 180
+        self.prepare()
+        self.assertEqual(api_jobs.outdated_inputs({"inputs": inputs}, self.project), ["set.pdf"])
+        job = self.project / "job"
+        job.mkdir()
+        request = api_jobs.ExportJobRequest(do_split=True, auto_deskew=False, auto_enhance=False, output_format="",
+                                            crop={"x": 0, "y": 0, "width": 100, "height": 100})
+        result = api_jobs._process_single_file("set.pdf", self.project, job, request)
+        self.assertEqual(result["page_count"], 3)
+        self.assertEqual(self.source.read_bytes(), self.original)
+        turned = self.client.get(f"{self.base}/voice-preview/0?region=original&rotation=90").content
+        with Image.open(BytesIO(turned)) as image:
+            self.assertGreater(image.width, image.height)
 
     def test_draft_requires_explicit_discard_and_stale_reviews_cannot_write(self):
         revision = self.prepare()

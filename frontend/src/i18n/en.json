@@ -57,14 +57,12 @@
   },
   "project": {
     "managePdfs": "Scores and parts",
-    "adjustFormatting": "Orientation",
-    "crop": "Crop",
     "exportSettings": "Processing",
-    "finishedParts": "Go to the finished parts"
+    "finishedParts": "Go to the finished parts",
+    "prepare": "Prepare"
   },
   "preparation": {
-    "title": "Prepare PDF",
-    "active": "Layout saved for voice analysis",
+    "active": "Prepared",
     "original": "Original sheet with cut line",
     "direction": "Split",
     "none": "No split",
@@ -99,14 +97,31 @@
     "revert": "Use default again",
     "exceptions": "Overrides",
     "reset": "Reset all",
-    "discard": "Changing the layout clears the existing review draft. Discard the draft and start again.",
+    "discard": "This PDF has a review draft. Tick to discard it when you change the preparation.",
     "all": "All sheets",
     "sheets_one": "1 sheet",
     "sheets_other": "{{count}} sheets",
     "pages_one": "1 page",
     "pages_other": "{{count}} pages",
-    "safe": "The original stays unchanged.",
-    "save": "Save"
+    "safe": "Changes are saved automatically. The original stays unchanged.",
+    "loading": "Loading preview",
+    "rotation": "Rotate",
+    "landscapeOnly": "Cut landscape sheets only (e.g. A3), keep upright sheets whole",
+    "file": "Select PDF",
+    "optional": "Only needed for rotated scans, two pages of music on one sheet or distracting margins. Otherwise just continue.",
+    "saving": "Saving…",
+    "saveError": "Preparation not saved",
+    "applyToAll_one": "Apply to the other PDF as well",
+    "applyToAll_other": "Apply to the {{count}} other PDFs as well",
+    "applied_one": "Applied to {{count}} more PDF",
+    "applied_other": "Applied to {{count}} more PDFs",
+    "appliedExcept": "Applied, except for PDFs with an open review draft: {{files}}",
+    "alreadySplit": "This PDF is already split into parts. Changes take effect when you split it by voices again.",
+    "former": "Settings from an earlier version also apply to all PDFs: {{settings}}.",
+    "formerRotation": "rotation",
+    "formerSplit": "A3 split",
+    "formerCrop": "crop",
+    "removeFormer": "Remove"
   },
   "files": {
     "empty": "Upload a scanned set, single parts or a ZIP. The originals stay unchanged.",
@@ -303,18 +318,6 @@
     "startUpload": "Start upload",
     "cancel": "Cancel",
     "success": "Imported {{count}} PDF(s)."
-  },
-  "rotation": {
-    "description": "Rotate the score to an upright position. The rotation applies to all pages of the project.",
-    "splitA3": "Auto-split A3 pages in the middle (A4 pages stay unchanged)",
-    "left": "Left",
-    "right": "Right"
-  },
-  "crop": {
-    "instruction": "By default the whole page is kept. To trim it, drag the corners or edges of the frame inwards.",
-    "info": "The crop applies to all pages. Page through them to check that nothing is missing.",
-    "loading": "Loading preview",
-    "fullPage": "Whole page"
   },
   "export": {
     "title": "Processing",

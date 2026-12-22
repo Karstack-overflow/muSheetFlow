@@ -14,7 +14,6 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import FileUpload from "./FileUpload";
-import PreparePdfDialog from "./PreparePdfDialog";
 import SplitByVoicesDialog from "./SplitByVoicesDialog";
 
 function FileDetails({ file, partCount }: { file: FileInfo; partCount: number }) {
@@ -40,15 +39,16 @@ function FileDetails({ file, partCount }: { file: FileInfo; partCount: number })
 export default function FileList({
   project,
   files,
+  onPrepare,
   onContinue,
 }: {
   project: string;
   files: FileInfo[];
+  onPrepare: (filename: string) => void;
   onContinue: () => void;
 }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [prepareFile, setPrepareFile] = useState<string | null>(null);
-  const [splitFile, setSplitFile] = useState<{ filename: string; revision?: string } | null>(null);
+  const [splitFile, setSplitFile] = useState<string | null>(null);
   const { t } = useTranslation();
   const { data: settings } = useQuery(projectSettingsQueryOptions(project));
 
@@ -126,12 +126,12 @@ export default function FileList({
                 : <FileMusic className="size-5 shrink-0 text-primary" aria-hidden="true" />}
               <FileDetails file={file} partCount={files.filter((part) => part.source === file.filename).length} />
               <div className="ml-auto flex gap-1">
-                <Button variant="ghost" size={nested ? "icon-sm" : "sm"} onClick={() => setPrepareFile(file.filename)}
-                  aria-label={t("preparation.title")} title={t("preparation.title")}>
-                  <Crop />{!nested && t("preparation.title")}
+                <Button variant="ghost" size={nested ? "icon-sm" : "sm"} onClick={() => onPrepare(file.filename)}
+                  aria-label={t("project.prepare")} title={t("project.prepare")}>
+                  <Crop />{!nested && t("project.prepare")}
                 </Button>
                 <Button variant={nested ? "ghost" : "secondary"} size={nested ? "icon-sm" : "sm"}
-                  onClick={() => setSplitFile({ filename: file.filename })}
+                  onClick={() => setSplitFile(file.filename)}
                   aria-label={t("files.splitVoices")} title={t("files.splitVoices")}>
                   <Scissors />{!nested && t("files.splitVoices")}
                 </Button>
@@ -141,20 +141,10 @@ export default function FileList({
         </ul>
       )}
 
-      {prepareFile && (
-        <PreparePdfDialog project={project} filename={prepareFile}
-          onClose={() => setPrepareFile(null)}
-          onContinue={(revision) => {
-            setSplitFile({ filename: prepareFile, revision });
-            setPrepareFile(null);
-          }}
-        />
-      )}
       {splitFile && (
         <SplitByVoicesDialog
           project={project}
-          filename={splitFile.filename}
-          revision={splitFile.revision}
+          filename={splitFile}
           targetLanguage={settings?.target_language ?? "Deutsch"}
           open
           onOpenChange={(open) => {

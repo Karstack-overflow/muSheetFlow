@@ -1,7 +1,7 @@
 import i18n from "@/i18n/i18n";
 import { api, serverMessage } from "@/lib/api";
 import type {
-  FileInfo, Job, JobResult, Mapping, PartOptions, Project, ProjectPage, ProjectSettings, VoiceAnalysis, VoiceAnalysisProgress,
+  FileInfo, Job, JobResult, Mapping, PartOptions, Project, ProjectSettings, VoiceAnalysis, VoiceAnalysisProgress,
   VoiceAssignment, VoiceGroup, VoiceReviewDraft,
 } from "@/lib/types";
 import { queryClient } from "@/main";
@@ -143,15 +143,6 @@ export const projectDeleteMutationOptions = () => {
 }
 
 
-export const projectPagesQueryOptions = (projectName: string, rotation: number, doSplit: boolean) =>
-  queryOptions({
-    queryKey: ["project-files", projectName, "pages", rotation, doSplit],
-    queryFn: async () =>
-      (await api.get<ProjectPage[]>(`/projects/${encodeURIComponent(projectName)}/pages`, {
-        params: { base_rotation: rotation, do_split: doSplit },
-      })).data,
-  })
-
 export const projectFilesQueryOptions = (projectName: string) =>
   queryOptions({
     queryKey: ["project-files", projectName],
@@ -188,11 +179,11 @@ export const voiceAnalysisProgressOptions = (project: string, filename: string, 
 
 export const analyzeVoicesMutationOptions = () => {
   return mutationOptions({
-    mutationFn: async ({ projectName, filename, targetLanguage, progressId, revision }: {
-      projectName: string; filename: string; targetLanguage: string; progressId: string; revision?: string;
+    mutationFn: async ({ projectName, filename, targetLanguage, progressId }: {
+      projectName: string; filename: string; targetLanguage: string; progressId: string;
     }) => {
       const res = await api.post<VoiceAnalysis | { draft: VoiceReviewDraft }>(
-        `${voiceFilePath(projectName, filename)}/analyze-voices?target_language=${encodeURIComponent(targetLanguage)}&resume_draft=true&progress_id=${progressId}${revision ? "&revision=" + revision : ""}`,
+        `${voiceFilePath(projectName, filename)}/analyze-voices?target_language=${encodeURIComponent(targetLanguage)}&resume_draft=true&progress_id=${progressId}`,
       );
       return res.data;
     },

@@ -1,11 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import FileList from "@/components/project/FileList";
-import CropTool from "@/components/project/CropTool";
-import RotationTool from "@/components/project/RotationTool";
+import PrepareStep from "@/components/project/PrepareStep";
 import ExportSettings from "@/components/project/ExportSettings";
-import type { Crop } from "react-image-crop";
 import type { ProjectSettings } from "@/lib/types";
 import { useTranslation } from "react-i18next";
 import { ArrowRight } from "lucide-react";
@@ -53,6 +51,7 @@ function RouteComponent() {
   const projectJobs = jobs.filter((job) => job.project.trim() === project.trim());
   const latest = latestJob(projectJobs);
 
+  const [prepareFile, setPrepareFile] = useState<string | null>(null);
   const settingsMutation = useMutation(projectSettingsMutationOptions());
 
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(null);
@@ -70,13 +69,8 @@ function RouteComponent() {
     [settings, project, settingsMutation],
   );
 
-  const crop: Crop = {
-    unit: "%",
-    x: settings.crop_x,
-    y: settings.crop_y,
-    width: settings.crop_w,
-    height: settings.crop_h,
-  };
+  // Older versions had separate steps for rotation and crop.
+  const tab = settings.tab === "rotate" || settings.tab === "crop" ? "prepare" : settings.tab;
 
   return (
     <div className="flex flex-col gap-2">
@@ -91,7 +85,7 @@ function RouteComponent() {
         )}
       </div>
       <Tabs
-        value={files.length > 0 ? settings.tab : "upload"}
+        value={files.length > 0 ? tab : "upload"}
         className="gap-4"
         onValueChange={(v) => updateSettings({ tab: v })}
       >
@@ -102,38 +96,28 @@ function RouteComponent() {
           <FileList
             project={project}
             files={files}
+            onPrepare={(filename) => {
+              setPrepareFile(filename);
+              updateSettings({ tab: "prepare" });
+            }}
             onContinue={() => updateSettings({ tab: "settings" })}
           />
         </TabsContent>
-        <TabsContent value="rotate">
-          <RotationTool
+        <TabsContent value="prepare">
+          <PrepareStep
             project={project}
-            rotationValue={settings.rotation}
-            doSplitValue={settings.do_split}
-            onRotationChange={(rot) => updateSettings({ rotation: rot })}
-            onSplitChange={(split) => updateSettings({ do_split: split })}
-          />
-        </TabsContent>
-        <TabsContent value="crop">
-          <CropTool
-            project={project}
-            cropValue={crop}
-            rotation={settings.rotation}
-            doSplit={settings.do_split}
-            onCropChange={(c) =>
-              updateSettings({
-                crop_x: c.x,
-                crop_y: c.y,
-                crop_w: c.width,
-                crop_h: c.height,
-              })
-            }
+            files={files}
+            selected={prepareFile}
+            onSelect={setPrepareFile}
+            settings={settings}
+            onSettingsChange={updateSettings}
+            onContinue={() => updateSettings({ tab: "settings" })}
           />
         </TabsContent>
         <TabsContent value="settings">
           <ExportSettings
             project={project}
-            crop={crop}
+            crop={{ x: settings.crop_x, y: settings.crop_y, width: settings.crop_w, height: settings.crop_h }}
             rotation={settings.rotation}
             doSplit={settings.do_split}
             autoDeskew={settings.auto_deskew ?? true}

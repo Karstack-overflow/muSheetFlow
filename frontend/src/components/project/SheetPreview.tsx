@@ -30,10 +30,10 @@ export default function SheetPreview({ url, rule, first, result, onPosition }: {
 
   return (
     <>
-      {!loaded && <Loader2 className="size-6 animate-spin" aria-label={t("crop.loading")} />}
+      {!loaded && <Loader2 className="size-6 animate-spin" aria-label={t("preparation.loading")} />}
       <div className={result ? "hidden" : "relative max-w-full overflow-hidden rounded-sm shadow-md select-none"}>
         <img src={url} draggable={false} alt={t("preparation.original")} onLoad={({ currentTarget }) => setRatio(currentTarget.naturalWidth / currentTarget.naturalHeight)}
-          onError={() => setFailed(true)} className="block max-h-[35vh] md:max-h-[55vh] max-w-full bg-white" />
+          onError={() => setFailed(true)} className="block max-h-[45vh] md:max-h-[68vh] max-w-full bg-white" />
         {loaded && <>
           {parts.map(({ left, top, width, height }, i) => (
             <div key={i} className="pointer-events-none absolute overflow-hidden"

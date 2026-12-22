@@ -13,3 +13,9 @@ export function groupFilesBySource(files: FileInfo[]): { file: FileInfo; nested:
   };
   return files.filter((file) => !isPart(file)).flatMap((file) => list(file, false));
 }
+
+/** The other PDFs that usually need the same preparation: the parts of the same score, or all PDFs not made from one. */
+export function preparedTogether(files: FileInfo[], file: FileInfo): FileInfo[] {
+  return files.filter((other) => other.filename !== file.filename && !other.split_source
+    && (other.source ?? null) === (file.source ?? null));
+}
