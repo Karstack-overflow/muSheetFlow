@@ -2,8 +2,17 @@ import type { JobResult, VoiceAssignment, VoiceGroup, VoiceReviewDraft } from ".
 
 export type ReviewGroup = VoiceReviewDraft["groups"][number];
 
+/** The pages that end up in the PDF of a part. */
+export function keptPages(group: ReviewGroup) {
+  return group.pages.filter((page) => !page.skipped);
+}
+
+export function isExported(group: ReviewGroup) {
+  return !group.excluded && keptPages(group).length > 0;
+}
+
 export function isOpenForReview(group: ReviewGroup) {
-  return !group.excluded && group.pages.length > 0 &&
+  return isExported(group) &&
     (!group.assignment.instrument.trim() ||
       (!group.reviewed && (group.review || !!group.reviewReasons?.length)));
 }
@@ -58,6 +67,18 @@ export function toReviewGroups(groups: VoiceGroup[]): ReviewGroup[] {
       turn: g.turns[idx],
     })),
   }));
+}
+
+/** Leave a page out of its PDF, or take it back. Copies of the same length that follow the group do the same. */
+export function toggleSkipped(
+  groups: ReviewGroup[], index: number, pageIndex: number, followers: Set<number>,
+): ReviewGroup[] {
+  const { pages } = groups[index];
+  const skipped = !pages[pageIndex].skipped;
+  return groups.map((group, i) =>
+    i === index || (followers.has(i) && group.pages.length === pages.length)
+      ? { ...group, pages: group.pages.map((page, p) => (p === pageIndex ? { ...page, skipped } : page)) }
+      : group);
 }
 
 /** Start a new part at a page, right after its group. The label is a suggestion to check. */
@@ -115,7 +136,10 @@ export function joinAsCopy(groups: ReviewGroup[], index: number, target: number)
       copySet,
       copy: { number: group.copy && !joined ? group.copy.number : members.indexOf(group) + 1, count: members.length },
       reviewReasons: group.reviewReasons?.filter((reason) => otherPrint || reason !== "same_label_different_prints"),
-      ...(joined && { name: first.name, assignment: first.assignment, excluded, reviewed: true }),
+      ...(joined && {
+        name: first.name, assignment: first.assignment, excluded, reviewed: true,
+        pages: group.pages.map((page, i) => ({ ...page, skipped: !!first.pages[i]?.skipped })),
+      }),
     };
   });
 }
@@ -130,7 +154,8 @@ export function removeVoiceGroup(
   if (!removed.pages.length) return remaining;
 
   // Check visibility before removal, while collapsed copies still have their parent.
-  const eligible = (group: ReviewGroup) => !group.excluded && !hidden(group, groups);
+  const eligible = (group: ReviewGroup) => !group.excluded && !hidden(group, groups)
+    && (!group.pages.length || isExported(group));
   const target = groups.slice(0, index).findLast(eligible) ?? groups.slice(index + 1).find(eligible);
   if (!target) return null;
 

@@ -237,7 +237,7 @@
     "noMergeTarget": "Die Seiten bleiben in dieser Gruppe. Wähle eine weitere sichtbare Gruppe für den Export aus oder verschiebe die Seiten einzeln.",
     "removeGroup": "Mit Nachbargruppe zusammenlegen",
     "splitting": "Erstelle Stimmen…",
-    "validationEmpty": "Mindestens eine Gruppe muss Seiten enthalten.",
+    "validationEmpty": "Mindestens eine Stimme muss Seiten enthalten, die nicht weggelassen sind.",
     "validationOrphans": "{{count}} Seiten sind keiner Gruppe zugeordnet.",
     "validationDuplicates": "Seiten dürfen nur in einer Gruppe sein.",
     "fields": {
@@ -273,7 +273,14 @@
     "saving": "Wird als Entwurf gespeichert…",
     "autosaved": "Änderungen werden automatisch als Entwurf gespeichert.",
     "keepsRunning": "Du kannst inzwischen woanders weiterarbeiten. Die Erkennung läuft weiter, solange dieser Browser-Tab offen ist.",
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "skipPage": "Seite weglassen",
+    "keepPage": "Wieder aufnehmen",
+    "skipPageNumber": "Seite {{n}} weglassen",
+    "keepPageNumber": "Seite {{n}} wieder aufnehmen",
+    "skipped": "Weggelassen",
+    "skippedCount_one": "{{count}} weggelassen",
+    "skippedCount_other": "{{count}} weggelassen"
   },
   "review": {
     "include": "Ins ZIP aufnehmen",

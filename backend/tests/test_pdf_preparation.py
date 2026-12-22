@@ -177,7 +177,7 @@ class PreparationFlowTests(unittest.TestCase):
     def test_draft_requires_explicit_discard_and_stale_reviews_cannot_write(self):
         revision = self.prepare()
         draft = {"source_revision": revision, "page_count": 3, "separate_sets": [],
-                 "groups": [{"name": "Draft", "assignment": {}, "pages": [{"page": i} for i in range(3)]}]}
+                 "groups": [{"name": "Draft", "assignment": {}, "pages": [{"page": i} for i in range(2)] + [{"page": 2, "skipped": True}]}]}
         with project_voice_lock(self.project):
             self.assertEqual(self.client.put(self.base + "/voice-draft", json=draft).status_code, 200)
             blocked = self.client.put(self.url, json={"revision": revision, "plan": {}, "discard_draft": True})

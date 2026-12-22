@@ -113,7 +113,7 @@ export type VoiceReviewDraft = {
     copySet?: number
     copy?: { number: number; count: number }
     excluded?: boolean
-    pages: { page: number; thumbnail?: string; inferred?: boolean; turn?: number }[]
+    pages: { page: number; thumbnail?: string; inferred?: boolean; turn?: number; skipped?: boolean }[]
   }[]
 }
 

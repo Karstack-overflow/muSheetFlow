@@ -20,8 +20,8 @@ import {
 import { queryClient } from "@/main";
 import { api, serverMessage } from "@/lib/api";
 import {
-  assignmentName, copyTargets, isFurtherCopy, isOpenForReview, joinAsCopy, pageRange, removeVoiceGroup, splitVoiceGroup,
-  toReviewGroups, type ReviewGroup,
+  assignmentName, copyTargets, isExported, isFurtherCopy, isOpenForReview, joinAsCopy, keptPages, pageRange, removeVoiceGroup,
+  splitVoiceGroup, toggleSkipped, toReviewGroups, type ReviewGroup,
 } from "@/lib/voiceReview";
 import type { VoiceAnalysis, VoiceAssignment, VoiceReviewDraft } from "@/lib/types";
 
@@ -221,7 +221,7 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
 
   const validation = useMemo(() => {
     const nonEmpty = groups.filter((g) => g.pages.length > 0);
-    if (!nonEmpty.some((g) => !g.excluded)) return { ok: false, message: t("voiceSplit.validationEmpty") };
+    if (!nonEmpty.some(isExported)) return { ok: false, message: t("voiceSplit.validationEmpty") };
     const assigned = new Set<number>();
     let duplicate = false;
     nonEmpty.forEach((g) => {
@@ -240,10 +240,10 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
 
   const handleSplit = () => {
     const payload = groups
-      .filter((g) => g.pages.length > 0 && !g.excluded)
+      .filter(isExported)
       .map((g) => ({
         name: g.name.trim() || "Voice",
-        pages: g.pages.map((p) => p.page),
+        pages: keptPages(g).map((p) => p.page),
         // The server ignores an assignment without instrument; the export job then suggests one by OCR.
         assignment: Object.fromEntries(
           PART_ASSIGNMENT_FIELDS.map((field) => [field, g.assignment[field].trim()]),
@@ -253,7 +253,7 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
   };
 
   const duplicates = groups.filter(isFurtherCopy).length;
-  const parts = groups.filter((group) => !group.excluded && group.pages.length > 0).length;
+  const parts = groups.filter(isExported).length;
   const openGroups = groups.filter((group) => !hidden(group, groups) && isOpenForReview(group)).length;
 
   return (
@@ -297,6 +297,8 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
                     onRemove={() => removeGroup(gIdx)}
                     onPreview={setPreviewPage}
                     onMovePage={(pageIdx, direction) => movePage(gIdx, pageIdx, direction)}
+                    onSkipPage={(pageIdx) =>
+                      setGroups((prev) => toggleSkipped(prev, gIdx, pageIdx, withHiddenCopies(gIdx, prev)))}
                     // A split would leave the copies behind this card as they are.
                     onSplit={collapsedCopies.length ? undefined
                       : (pageIdx) => setGroups(splitVoiceGroup(groups, gIdx, pageIdx))}

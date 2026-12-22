@@ -237,7 +237,7 @@
     "noMergeTarget": "The pages remain in this group. Include another visible group in the export or move the pages individually.",
     "removeGroup": "Merge with neighbouring group",
     "splitting": "Creating parts…",
-    "validationEmpty": "At least one group must contain pages.",
+    "validationEmpty": "At least one part must contain pages that are not left out.",
     "validationOrphans": "{{count}} pages are not assigned to any group.",
     "validationDuplicates": "Pages may only be in one group.",
     "fields": {
@@ -273,7 +273,14 @@
     "saving": "Saving the draft…",
     "autosaved": "Changes are saved as a draft automatically.",
     "keepsRunning": "You can work elsewhere in the meantime. The recognition continues while this browser tab is open.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "skipPage": "Leave out page",
+    "keepPage": "Take back",
+    "skipPageNumber": "Leave out page {{n}}",
+    "keepPageNumber": "Take back page {{n}}",
+    "skipped": "Left out",
+    "skippedCount_one": "{{count}} left out",
+    "skippedCount_other": "{{count}} left out"
   },
   "review": {
     "include": "Include in ZIP",

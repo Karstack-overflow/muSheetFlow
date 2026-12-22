@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { copyTargets, joinAsCopy, matchingOptions, needsReview, removeVoiceGroup, splitVoiceGroup } from "../src/lib/voiceReview.ts";
+import {
+  copyTargets, isExported, isOpenForReview, joinAsCopy, keptPages, matchingOptions, needsReview, removeVoiceGroup, splitVoiceGroup, toggleSkipped,
+} from "../src/lib/voiceReview.ts";
 
 const group = (page) => ({ pages: [{ page }], reviewed: true });
 const visible = () => false;
@@ -115,4 +117,22 @@ test("parts that differ in label, length or clef are no copies", () => {
   const bass = clarinet([5], { assignment: { ...clarinet([]).assignment, clef: "Bassschlüssel" } });
   const treble = clarinet([6], { assignment: { ...clarinet([]).assignment, clef: "Violinschlüssel" } });
   assert.deepEqual(copyTargets([clarinet([0, 1]), bass, treble], 2), []);
+});
+
+test("a page left out stays in its group but not in the PDF", () => {
+  const parts = [clarinet([0, 1]), clarinet([2, 3]), clarinet([4])];
+  const result = toggleSkipped(parts, 0, 1, new Set([0, 1, 2]));
+  // Hidden copies follow, unless their pages no longer correspond.
+  assert.deepEqual(result.map((part) => keptPages(part).map((p) => p.page)), [[0], [2], [4]]);
+  assert.deepEqual(result.map((part) => part.pages.length), [2, 2, 1]);
+  assert.deepEqual(keptPages(toggleSkipped(result, 0, 1, new Set())[0]).map((p) => p.page), [0, 1]);
+
+  const [none] = toggleSkipped(result, 0, 0, new Set());
+  assert.equal(isExported(none), false);
+  assert.equal(isOpenForReview(none), false);
+});
+
+test("a joined copy leaves out the same pages", () => {
+  const [first, copy] = joinAsCopy(toggleSkipped([clarinet([0, 1]), clarinet([2, 3])], 0, 0, new Set()), 1, 0);
+  assert.deepEqual([first, copy].map((part) => keptPages(part).map((p) => p.page)), [[1], [3]]);
 });
