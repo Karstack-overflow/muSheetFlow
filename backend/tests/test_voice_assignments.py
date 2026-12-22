@@ -123,7 +123,24 @@ class ConfirmedAssignmentFlowTests(unittest.TestCase):
         response = self.client.post(f"/jobs/{job_id}/finalize", json={**request, "preview_id": preview["preview_id"]})
         self.assertEqual(response.status_code, 200, response.text)
         with ZipFile(self.exports / response.json()["file"]) as archive:
+            self.assertEqual(self.client.get(f"/jobs/{job_id}/download").content, (self.exports / response.json()["file"]).read_bytes())
             return [v["path"] for v in preview["manifest"]["voices"]], archive.namelist(), json.loads(archive.read("manifest.json"))
+
+    def test_parts_keep_the_order_of_the_score_and_the_zip_gets_the_name_of_the_project(self):
+        self.upload("set.pdf", ["Trumpet 1", "Trumpet 1", "Clarinet 1"])
+        path = "/projects/Serenade/files/set.pdf"
+        revision = self.client.get(f"{path}/preparation").json()["revision"]
+        groups = [{"name": "Trumpet 1", "pages": [0, 1]}, {"name": "Clarinet 1", "pages": [2]}]
+        response = self.client.post(f"{path}/split-voices", json={"groups": groups, "source_revision": revision})
+        self.assertEqual(response.status_code, 200, response.text)
+        files = {file["filename"]: file for file in self.client.get("/projects/Serenade/files").json()}
+        self.assertEqual({name: (file["page_count"], file["source_pages"]) for name, file in files.items()}, {
+            "set.pdf": (3, None), "set_Trumpet 1.pdf": (2, [0, 1]), "set_Clarinet 1.pdf": (1, [2])})
+        job_id, results = self.run_job()
+        self.assertEqual(list(results), ["set_Trumpet 1.pdf", "set_Clarinet 1.pdf"])
+        self.assertEqual(self.client.get(f"/jobs/{job_id}/download").status_code, 404)
+        self.finalize(job_id, results)
+        self.assertIn('"Serenade.zip"', self.client.get(f"/jobs/{job_id}/download").headers["content-disposition"])
 
     def test_single_pdf_download_uses_canonical_key(self):
         self.upload("set.pdf", ["Clarinet 1"])
@@ -484,7 +501,7 @@ class ConfirmedAssignmentFlowTests(unittest.TestCase):
         ]})
         # Simulate a restart: in-memory job state is gone, only disk state remains.
         api_jobs.jobs_db.clear()
-        api_jobs.load_jobs(recover_interrupted=True)
+        api_jobs.load_jobs()
         _, results = self.run_job()
         self.assertEqual(results["set_Posaune 1.pdf"]["voice"], "1")
         self.assertEqual(results["set_Posaune 1.pdf"]["clef"], "Bass")

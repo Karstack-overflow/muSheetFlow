@@ -589,7 +589,9 @@ def analyze_pdf_voices(
                     "needs_review": False,
                 }
                 reasons = group["review_reasons"]
-                if kind == "unknown":
+                if kind == "unknown" and page["blank"] and not page["words"]:
+                    group["kind"] = "blank"  # The back of a sheet: nothing to check, nothing to print.
+                elif kind == "unknown":
                     reasons.append("unknown_part")
                 elif kind in ("part", "score"):
                     if page["doubtful"]:

@@ -104,9 +104,14 @@ class UnnumberedContinuationTests(unittest.TestCase):
                 self.assertEqual([g["pages"] for g in groups], [[0], [1]])
                 self.assertTrue(groups[1]["needs_review"])
 
-    def test_leaves_pages_with_unrecognized_text_blank_or_other_format_for_review(self):
+    def test_a_blank_page_ends_the_part_and_needs_no_review(self):
+        groups = analyze([("Flute 1", "staves"), (None, "blank"), ("Oboe", "staves")])["groups"]
+        self.assertEqual([(g["kind"], g["pages"], g["needs_review"]) for g in groups],
+                         [("part", [0], False), ("blank", [1], False), ("part", [2], False)])
+
+    def test_leaves_pages_with_unrecognized_text_or_other_format_for_review(self):
         # A repeated work title may be a new part whose instrument name was missed.
-        for row in (("Serenade am See", "staves"), (None, "blank"), (None, "landscape")):
+        for row in (("Serenade am See", "staves"), (None, "landscape")):
             with self.subTest(row=row):
                 groups = analyze([("Flute 1", "staves"), row])["groups"]
                 self.assertEqual([g["pages"] for g in groups], [[0], [1]])
