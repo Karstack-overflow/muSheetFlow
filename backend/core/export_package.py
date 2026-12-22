@@ -32,6 +32,22 @@ class VoiceAssignment(BaseModel):
     clef: str = Field(default="", max_length=50)
 
 
+class WorkDetails(BaseModel):
+    """Details of the work kept in the project settings, ahead of any export."""
+    title: str = Field(default="", max_length=500)
+    composer: str = Field(default="", max_length=500)
+    arranger: str = Field(default="", max_length=500)
+    publisher: str = Field(default="", max_length=500)
+    archive_id: str = Field(default="", max_length=120)
+
+
+def load_work_details(project_dir) -> WorkDetails:
+    try:
+        return WorkDetails.model_validate_json((Path(project_dir) / "settings.json").read_bytes())
+    except (OSError, ValueError):
+        return WorkDetails()
+
+
 class PackageOptions(BaseModel):
     filename_template: str = Field(default=DEFAULT_FILENAME, max_length=240)
     folder_template: str = Field(default="{register}", max_length=240)
@@ -123,8 +139,12 @@ def metadata_defaults(project_title, job_dir, project_dir, filenames):
     available["title"] = {title for title in available["title"] if not _is_filename_title(title, project_dir)}
     defaults = {key: next(iter(available[key])) if len(available[key]) == 1 else ""
                 for key in METADATA_FIELDS}
+    # What the librarian entered in the project outweighs metadata embedded in the PDFs.
+    details = load_work_details(project_dir).model_dump(include=set(METADATA_FIELDS))
+    entered = {key: value.strip() for key, value in details.items() if value.strip()}
+    defaults.update(entered)
     defaults["title"] = defaults["title"] or project_title
-    return defaults, [key for key in METADATA_FIELDS if len(available[key]) > 1]
+    return defaults, [key for key in METADATA_FIELDS if len(available[key]) > 1 and key not in entered]
 
 
 def _with_suffix(stem, suffix):

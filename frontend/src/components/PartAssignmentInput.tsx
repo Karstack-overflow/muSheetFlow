@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Autocomplete } from "@base-ui/react/autocomplete";
-import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, XIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
 import { matchingOptions } from "@/lib/voiceReview";
@@ -33,7 +33,11 @@ export default function PartAssignmentInput({ label, options, value, onChange }:
         onChange(next);
       }}>
       <div className="relative">
-        <Autocomplete.Input render={<Input className="pr-8" />} aria-label={label} placeholder="–" />
+        <Autocomplete.Input render={<Input className={value ? "pr-14" : "pr-8"} />} aria-label={label} placeholder="–" />
+        <Autocomplete.Clear aria-label={t("voiceSplit.clearValue", { field: label })} title={t("voiceSplit.clearValue", { field: label })}
+          className="absolute inset-y-0 right-7 flex w-6 items-center justify-center text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground">
+          <XIcon className="size-3.5" />
+        </Autocomplete.Clear>
         <Autocomplete.Trigger aria-label={t("voiceSplit.selectValue", { field: label })} tabIndex={-1}
           className="group absolute inset-y-0 right-0 flex w-8 items-center justify-center rounded-r-lg text-muted-foreground outline-none hover:text-foreground">
           <ChevronDownIcon className="size-4 transition-transform group-data-popup-open:rotate-180" />

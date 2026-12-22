@@ -111,7 +111,10 @@ export type VoiceReviewDraft = {
   }[]
 }
 
-export type ProjectSettings = {
+/** Details of the work, entered in the project and used for every ZIP. Older projects lack them. */
+export type WorkDetails = Partial<Record<"title" | "composer" | "arranger" | "publisher" | "archive_id", string>>
+
+export type ProjectSettings = WorkDetails & {
   rotation: number
   do_split: boolean
   crop_x: number
@@ -126,4 +129,10 @@ export type ProjectSettings = {
   target_language: string
   tab: string
   output_format: string
+}
+
+/** Transpositions and clefs offered in both reviews. */
+export type PartOptions = {
+  keys: string[]
+  clefs: { Deutsch: string; English: string }[]
 }

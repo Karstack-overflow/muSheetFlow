@@ -20,7 +20,7 @@ import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Label } from "../ui/label";
 import { Progress, ProgressLabel } from "../ui/progress";
-import { analyzeVoicesMutationOptions, mappingsQueryOptions, splitVoicesMutationOptions, voiceAnalysisProgressOptions } from "@/lib/queries";
+import { analyzeVoicesMutationOptions, mappingsQueryOptions, partOptionsQueryOptions, splitVoicesMutationOptions, voiceAnalysisProgressOptions } from "@/lib/queries";
 import { queryClient } from "@/main";
 import { api } from "@/lib/api";
 import {
@@ -116,11 +116,13 @@ export default function SplitByVoicesDialog({
     else onOpenChange(false);
   };
   const mappings = useQuery({ ...mappingsQueryOptions(), enabled: open });
+  const partOptions = useQuery({ ...partOptionsQueryOptions(), enabled: open });
   const instrumentNames = useMemo(
     () => Array.from(new Set((mappings.data ?? []).map((m) => (m as Record<string, string>)[targetLanguage] || m.English).filter(Boolean))).sort(),
     [mappings.data, targetLanguage],
   );
-  const assignmentOptions = partAssignmentOptions(instrumentNames, targetLanguage);
+  const assignmentOptions = partAssignmentOptions(
+    instrumentNames, partOptions.data ?? { keys: [], clefs: [] }, targetLanguage);
 
   useEffect(() => {
     if (!open) return;

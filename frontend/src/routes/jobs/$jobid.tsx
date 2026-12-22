@@ -25,7 +25,7 @@ import { downloadFile } from "@/lib/download";
 import { partListCsv } from "@/lib/partList";
 import {
   isJobRunning, jobDetailsQueryOptions, jobLanguageMutationOptions, jobResultsMutationOptions,
-  jobResultsQueryOptions, mappingsQueryOptions,
+  jobResultsQueryOptions, mappingsQueryOptions, partOptionsQueryOptions,
 } from "@/lib/queries";
 import type { Job, JobResult } from "@/lib/types";
 import { needsReview } from "@/lib/voiceReview";
@@ -106,6 +106,7 @@ function JobEditor({ job }: { job: Job }) {
   const { t } = useTranslation();
   const { data: jobResults } = useSuspenseQuery(jobResultsQueryOptions(job.id));
   const { data: mappings } = useSuspenseQuery(mappingsQueryOptions());
+  const { data: partOptions } = useSuspenseQuery(partOptionsQueryOptions());
 
   const [previewOffset, setPreviewOffset] = useState({ top: 0, left: 0 });
   const [enlarged, setEnlarged] = useState<JobResult | null>(null);
@@ -129,7 +130,7 @@ function JobEditor({ job }: { job: Job }) {
   const hasZip = job.status === "completed" && !!job.result_file;
 
   const instruments = [...new Set(mappings.map((entry) => entry[job.target_language]).filter(Boolean))].sort();
-  const options = partAssignmentOptions(instruments, job.target_language);
+  const options = partAssignmentOptions(instruments, partOptions, job.target_language);
 
   const updatePart = (index: number, changes: Partial<JobResult>) => {
     setEdits((prev) => (prev ?? jobResults).map((part, i) =>

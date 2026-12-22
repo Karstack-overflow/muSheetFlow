@@ -245,7 +245,8 @@
     "splitHere": "Neue Stimme ab hier",
     "splitFromPage": "Neue Stimme ab Seite {{n}}",
     "merged": "S. {{range}}: jetzt bei „{{name}}“.",
-    "undo": "Rückgängig"
+    "undo": "Rückgängig",
+    "clearValue": "{{field}} leeren"
   },
   "review": {
     "include": "Ins ZIP aufnehmen",
@@ -413,6 +414,25 @@
     "projectDelete": "Das Projekt konnte nicht gelöscht werden.",
     "filesDelete": "Die Dateien konnten nicht gelöscht werden.",
     "voiceAnalysis": "Die Stimmen konnten nicht erkannt werden.",
-    "voiceSplit": "Die Stimmen konnten nicht erstellt werden."
+    "voiceSplit": "Die Stimmen konnten nicht erstellt werden.",
+    "partOptionsSave": "Die Stimmungen und Schlüssel konnten nicht gespeichert werden."
+  },
+  "partOptions": {
+    "title": "Stimmungen und Schlüssel",
+    "description": "Diese Einträge stehen beim Prüfen zur Auswahl, in allen Projekten.",
+    "keys": "Stimmungen",
+    "keysHint": "Bestehende Stimmen behalten ihre Angabe, auch wenn du einen Eintrag entfernst.",
+    "clefs": "Notenschlüssel",
+    "clefsHint": "Automatisch erkannt werden nur Violin- und Bassschlüssel.",
+    "newKey": "Neue Stimmung, z. B. H",
+    "clefGerman": "Deutscher Name",
+    "clefEnglish": "Englischer Name",
+    "add": "Hinzufügen",
+    "saved": "Stimmungen und Schlüssel gespeichert."
+  },
+  "workDetails": {
+    "heading": "Angaben zum Werk",
+    "empty": "Titel, Komponist, Arrangeur und Verlag für das ZIP",
+    "hint": "Wird automatisch gespeichert und beim Erstellen des ZIP übernommen."
   }
 }
