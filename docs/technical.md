@@ -1,0 +1,233 @@
+# Technical details
+
+How the recognition, the review and the export work, for developers and administrators.
+The guide for librarians is [notenwart.md](notenwart.md) (German).
+
+## Page processing
+
+1. Render each visible page at 300 DPI. Pages of a split PDF use the layout of the **Prepare** step.
+2. Turn and straighten the page.
+3. Fit it to A4 portrait, A4 landscape or keep its own size (*As cropped*).
+4. Raise the contrast.
+5. Read the instrument from the header of parts nobody has confirmed. The text of the header
+   also becomes the searchable text layer.
+6. Write the pages as images into a new PDF. The original is never changed.
+
+Project settings from earlier versions (rotation, A3 split, crop) still apply until they are
+removed in the **Prepare** step.
+
+## Voice recognition
+
+Voice analysis reads the part label from the header and, when the header has
+none, from the footer. It uses the PDF text layer when it is readable and local
+Tesseract otherwise, also for PDFs whose embedded fonts yield only control codes.
+The label may share its line with the work title, a tempo marking or the composer.
+Combined parts such as *Horn F I & III*, a key before or after the instrument and
+typical OCR errors such as *Flügelhom*, *Posaunein8b*, *ITROMPETE* or a flat read
+as *Be* are recognized, as are ordinals (*1st Bb Clarinets*), plurals (*Flutes*,
+*Klarinetten*) and joined numbers (*1/2. Horn*); a label in parentheses only names
+an alternative part. Words of the work title never name the instrument, so
+*Trompeten-Echo* is no trumpet part, and copyright lines such as *Edition Hohner*
+are skipped. A page whose header names several instruments on lines of their own
+is taken as a conductor score and flagged. Pages are read in parallel, by up to
+eight Tesseract processes with one thread each.
+
+Scanned march cards often lie sideways in the PDF. When the staff lines of a
+scanned page run vertically, its header is read in both turns and the turn with
+more confidently read text wins; pages without a clear result follow the
+orientation of most pages in the set. The review shows these pages upright; the PDFs
+themselves are not turned.
+
+Pages join the previous part or conductor score as follows:
+
+- A page that carries the next page number and agrees with any explicit page total
+  continues the part.
+- Many sets head the first page of every part with the work title, composer or
+  arranger. These words are recognized because they recur in the headers of many
+  pages. A first page needs at least two of them and about 40 % of a typical
+  title block, because movement titles such as *Vienna Woods* recur on later
+  pages. A page without them continues the previous part if its own label is
+  missing, matches, or differs only in the footer; a different label in the
+  footer is flagged for review. A different label in the header starts a new
+  part, which covers sets that mix parts with and without the title. A first page
+  without a readable label takes the label of its continuation and is flagged.
+- Without such title words, a page joins only if it has no page number and
+  nothing in its header area except short OCR fragments or common performance
+  directions such as *a tempo*, *rit.* or *Più mosso*, or if its footer repeats
+  the label of the part. On scans this decision only counts words that Tesseract
+  read with confidence, so notes, slurs and handwritten marks that OCR turns into
+  stray letters do not split a part. Footers of scans are read the same way.
+
+In every case the page must not be blank, must have the format and orientation
+of the previous page within 6 % (phone scans of one set differ slightly in size),
+and must not follow a part whose numbering is already complete. The review
+marks pages that joined a part without a label of their own. Labels whose part
+numbers were guessed from OCR errors, labels that contradict each other on one
+page, and labels that occur on more than one print are flagged for review.
+
+Sets often contain several printed copies of a part. Groups with the same label
+and page count are compared page by page: after aligning the scans, the ink of
+each page must lie on the ink of the other. Scans of one print match closely,
+pencil marks included, while parts that differ only in their clef do not. The
+review shows the copies of a print as one card, such as *3 copies (same
+print)* with the pages of the further copies, exports only the first copy by
+default and offers to export all of them. Name and fields of the card apply to
+every copy, and *Show copies separately* opens one card per copy.
+
+The clef of each part is read from the start of its first staff: a treble clef
+reaches well above and below the staff, a bass clef sits in its upper half. The
+review fills the clef field with it (*Violinschlüssel* or *Bassschlüssel*),
+and leaves it empty for percussion, unusual clefs or pages without a clear staff.
+Treble and bass clef versions of one part, such as *Posaune 1* in both, are then
+no longer flagged as the same label occurring twice.
+
+The recognized instruments come from the instrument mapping. The saved
+`instrument_mapping.json` extends the built-in list: it keeps only new and changed
+entries and the built-in instruments that were deleted, matched by their English
+name. Instruments and terms added to the built-in list later, such as
+*Bassposaune*, therefore also reach a mapping saved earlier, unless that entry was
+changed or deleted there. Files saved by older versions, which hold the whole list,
+are read as changes to every entry they contain; instruments missing from them are
+added from the built-in list.
+
+## Prepared layouts
+
+The **Prepare** step turns, cuts and trims the sheets of a PDF, with exceptions for single
+sheets. The voice analysis, the split and the processing of unsplit PDFs use this layout. Preparing
+a PDF leaves existing voices active until the next successful split.
+The layout is stored under `.pdf-preparations/`. No additional input PDF is created.
+The in-memory page crops preserve the source text layer and are not redactions.
+Generated parts record the zero-based sheet indices and normalized visible
+rectangles in `source_regions`. The export job skips the legacy A3 split for
+these parts. Its separate margin and output format settings still apply.
+
+## Review, drafts and splitting
+
+Ambiguous pages are flagged for review. Covers, instrument lists, advertisements and
+blank pages are recognized and excluded from the export unless they are selected; conductor
+scores are labelled as such. Merging a group with its neighbour moves its pages to the
+previous visible group selected for export, or to the next eligible one. Without a suitable
+target the group stays in place.
+
+Changes are saved as a draft in the project under `.voice-drafts/`. A draft is valid for the
+same source PDF and layout, and changing a layout with an existing draft requires explicit
+confirmation. A successful split clears the draft. A damaged draft falls back to a fresh
+analysis. There is one draft per source, so review it in one window at a time.
+
+Each group in the review has fields for instrument, part number, key and
+clef. Splitting confirms these fields for the generated PDF. The processing job
+then uses the confirmed fields, including intentionally empty ones, and runs no
+instrument OCR for that PDF. The job review marks them as confirmed, and you can
+still edit them there. A group without an instrument is not confirmed, so the
+job suggests one by OCR and marks it for review. The same applies to PDFs that
+were uploaded directly or split before this feature. The group name only sets
+the generated filename.
+
+Confirmations and split provenance are stored per generated PDF in the project folder under
+`.voice-assignments/`, together with the PDF's SHA-256 checksum. They survive
+restarts. A confirmation is ignored if the PDF changes, and it is removed when
+the PDF is deleted. Changing the job's output language keeps confirmed fields.
+
+Splitting the same original again replaces its active voice PDFs. The previous
+PDFs and their sidecars are kept in the project's
+`.previous-voice-splits/<original filename>/split-…/` directory. Future export
+jobs read only the active PDFs. Completed export jobs keep their existing
+results. PDFs from older splits that lack provenance stay in the project and
+can be checked manually before export. New assignments record checksums for
+both the source and the part. Parts with the checksum of the source are
+replaced even after the source was deleted and uploaded again unchanged. If
+the source content changes, the previous
+parts stay active for manual review. Older records without a source checksum
+rely on the original filename, split marker and part checksum. If a part has
+itself been split, replacing its parent is blocked to protect its descendants.
+
+To restore a previous split, stop the app. Move the current voices and their
+matching `.voice-assignments/<filename>.json` files aside together, then copy
+the chosen archived PDFs and their sidecars back to the corresponding paths
+in the project. Keep the source PDF in place and start the app again.
+
+## Import of pre-sorted ZIPs
+
+A PDF in an archive represents one part unless you split
+it explicitly. Keep the source archive separately. The project holds unchanged
+PDFs and checksum-bound origin records in `.zip-sources/`. Archive directory
+names are used as evidence only. A colliding basename gets a numeric suffix.
+
+The import stages all files first. Each ZIP can have up to 2,000 entries. The
+combined size of uncompressed PDF members per request is limited to 512 MiB.
+Only stored and deflated PDF members are supported. Encrypted members, unsafe
+paths and invalid PDFs abort the upload. Other file types are skipped.
+
+The job compares PDF subject or keywords, first-page header text, the filename
+and the immediate parent folder. Local header OCR can supplement incomplete
+scan labels. Automatic review requires two distinct, consistent sources including
+PDF metadata, header text or a matching OCR label. A matching filename and
+folder alone leave the part open for manual review. Conflicts, single hints
+and flagged copies also stay open. Byte-identical imported PDFs are flagged and
+remain selected until the reviewer excludes them. A job records the digest of every PDF it
+reads. When the project changes afterwards, its ZIP dialog lists the added,
+removed or changed PDFs. While an export or split runs, deleting PDFs answers
+409, as uploading does.
+
+Use **Remember spelling** to add an instrument alias to an existing mapping.
+The explicit action applies to future analyses across projects. A duplicate
+term for a different instrument is rejected. Edit aliases in the mapping
+table. No correction history, additional service or database is required.
+
+## ZIP export
+
+**Part list** in the ZIP step downloads the assignments shown there as a CSV
+table (UTF-8, semicolons): instrument, part, transposition, clef, page count,
+whether the part goes into the ZIP, and the project file.
+
+Sources used for voice splitting stay in the project and are skipped by
+subsequent processing jobs. You can include any original PDF as an unchanged
+copy at the root of the ZIP alongside `manifest.json`.
+
+The default filename is `{title} - {instrument} {voice}.pdf`. Names are unique
+across registers. Transposition and clef can resolve collisions, and any
+remaining collision receives a number shown in the preview. Unmapped instruments
+use the configurable default register. Each register has one folder, and the
+default folder template is `{register}`.
+
+Choose the folder of each instrument under **Instruments → Folders in the ZIP**.
+A folder applies to the German and English name of an instrument, and renaming a
+folder moves all its instruments. A wind band preset fills in numbered folders in
+score order (*0 Partitur*, *1 Flöte-Oboe*, *2 Klarinette*, *3 Fagott-Saxophon*,
+*4 Trompete-Horn*, *5 Tiefes Blech*, *6 Schlagzeug*, *7 Weitere Instrumente*) and
+sends all other instruments to *Sonstige*. The preset applies while nothing has
+been saved, and a button restores it. Folders and templates are saved on the
+server in `data/export_settings.json`, so every browser and device uses the same
+ones. Settings that older versions kept in a browser are used there until the
+folders are first saved on the server. *Back up as file* downloads the settings
+as a JSON file, and *Load from file* reads such a file, for example from another
+installation; **Save** then applies it. The downloaded file can also be copied to
+`data/export_settings.json` as it is.
+Filename placeholders are `title`, `composer`, `arranger`, `instrument`,
+`register`, `voice`, `key`, `clef`, and `archive_id`. Include the instrument
+and either the title or a populated archive ID. Folder templates accept
+`register`, `title`, `composer`, `arranger`, and `archive_id`. They describe a
+single folder per register.
+
+Title and composer are written to PDF title and author metadata. Arranger and
+publisher are stored as XMP metadata. The manifest lists the metadata, each
+relative path with the project PDF it came from (`project_file`), and the
+optional original's SHA-256 checksum. The server uses this
+same manifest to preview paths and build the ZIP.
+
+## Local voice-analysis benchmark
+
+From `backend/`, run `python benchmark_voices.py /path/to/score.pdf --language English`.
+The command prints JSON with the page count, detected parts and groups, unknown
+pages, unnumbered continuation pages, possible duplicates and processing time. Page indices are zero-based.
+
+Use `--expected /path/to/reference.json` to count pages requiring a correction.
+The reference must assign every page exactly once, using the same labels as the
+selected language. A page counts once if its label or its ordered group differs.
+Without a reference, the correction count is `null`.
+
+```json
+{"groups":[{"instrument":"Clarinet","voice":"2","key":"Bb","pages":[0,1]}]}
+```
+
+Keep real score PDFs and their evaluation files outside the repository.
