@@ -731,8 +731,8 @@ async def preview_crop(
 
 
 @app.delete("/projects/{project_name}")
-async def delete_project(project_name: str):
-
+async def delete_project(project_name: str, delete_jobs: bool = False):
+    """Delete a project. Its jobs and their ZIPs stay unless delete_jobs is set."""
     project_path = os.path.join(UPLOAD_DIR, project_name)
     if not os.path.isdir(project_path) and os.path.isdir(UPLOAD_DIR):
         # Fallback for legacy projects created with leading/trailing whitespace
@@ -741,7 +741,17 @@ async def delete_project(project_name: str):
                 project_path = os.path.join(UPLOAD_DIR, d)
                 break
     if os.path.isdir(project_path):
-        shutil.rmtree(project_path)
+        jobs = [job for job in list(jobs_db.values()) if job["project"].strip() == project_name.strip()]
+        if any(job["status"] in {"processing", "pending"} for job in jobs):
+            raise HTTPException(409, "Wait for the project's job to finish before deleting it")
+        try:
+            with project_voice_lock(project_path, replacing=True):
+                shutil.rmtree(project_path)
+        except BlockingIOError as exc:
+            raise HTTPException(409, "Wait for the current export or split to finish") from exc
+        if delete_jobs:
+            for job in jobs:
+                _delete_job_files(job)
         return {"status": "success", "message": f"Project {project_name} deleted"}
     return Response(status_code=404)
 
@@ -874,14 +884,8 @@ async def finalize_job(job_id: str, request: PackageRequest):
     return {"status": "success", "file": zip_name}
 
 
-@app.delete("/jobs/{job_id}")
-async def delete_job(job_id: str):
-    job = jobs_db.get(job_id)
-    if job is None:
-        raise HTTPException(404, "Job not found")
-    if job["status"] in {"processing", "pending"}:
-        raise HTTPException(409, "Wait for the job to finish before deleting it")
-
+def _delete_job_files(job):
+    job_id = job["id"]
     job_dir = Path(OUTPUT_DIR) / job_id
     if job_dir.is_dir():
         shutil.rmtree(job_dir)
@@ -889,6 +893,16 @@ async def delete_job(job_id: str):
     if Path(result).name == result and result.endswith(".zip"):
         (Path(OUTPUT_DIR) / result).unlink(missing_ok=True)
     del jobs_db[job_id]
+
+
+@app.delete("/jobs/{job_id}")
+async def delete_job(job_id: str):
+    job = jobs_db.get(job_id)
+    if job is None:
+        raise HTTPException(404, "Job not found")
+    if job["status"] in {"processing", "pending"}:
+        raise HTTPException(409, "Wait for the job to finish before deleting it")
+    _delete_job_files(job)
     return {"status": "success"}
 
 

@@ -1,8 +1,10 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import {
   AlertCircleIcon,
   Loader2,
@@ -11,6 +13,8 @@ import {
   Trash2,
 } from "lucide-react";
 import {
+  isJobRunning,
+  jobsQueryOptions,
   projectsQueryOptions,
   projectCreateMutationOptions,
   projectDeleteMutationOptions,
@@ -39,6 +43,10 @@ export const Route = createFileRoute("/projects/")({
 function RouteComponent() {
   const [newProjectName, setNewProjectName] = useState("");
   const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
+  const [deleteJobs, setDeleteJobs] = useState(false);
+  const jobs = useQuery({ ...jobsQueryOptions(), enabled: projectToDelete !== null });
+  const projectJobs = (jobs.data ?? []).filter((job) => job.project.trim() === projectToDelete?.name.trim());
+  const jobRunning = projectJobs.some(isJobRunning);
   const { data: projects } = useSuspenseQuery(projectsQueryOptions());
   const navigate = useNavigate({ from: Route.fullPath });
   const { t } = useTranslation();
@@ -60,6 +68,7 @@ function RouteComponent() {
         queryKey: ["projects"],
         refetchType: "all",
       });
+      queryClient.invalidateQueries({ queryKey: ["jobs"] });
       toast.success(t("projects.deleted", { name: projectToDelete?.name }));
       setProjectToDelete(null);
     },
@@ -106,7 +115,10 @@ function RouteComponent() {
               </div>
               <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-destructive"
                 aria-label={t("projects.deleteTitle", { name: project.name })} title={t("projects.delete")}
-                onClick={() => setProjectToDelete(project)}>
+                onClick={() => {
+                  setDeleteJobs(false);
+                  setProjectToDelete(project);
+                }}>
                 <Trash2 />
               </Button>
             </li>
@@ -142,6 +154,17 @@ function RouteComponent() {
               </Alert>
             </DialogDescription>
           </DialogHeader>
+          {jobRunning ? (
+            <p role="status" className="rounded-lg bg-amber-500/10 p-3 text-sm">{t("projects.jobRunning")}</p>
+          ) : projectJobs.length > 0 && (
+            <div className="space-y-1">
+              <Label className="font-normal">
+                <Checkbox checked={deleteJobs} onCheckedChange={(checked) => setDeleteJobs(checked === true)} />
+                {t("projects.deleteJobs", { count: projectJobs.length })}
+              </Label>
+              <p className="pl-6 text-xs text-muted-foreground">{t("projects.deleteJobsHint")}</p>
+            </div>
+          )}
           <DialogFooter className="mt-4">
             <Button
               variant="outline"
@@ -151,9 +174,8 @@ function RouteComponent() {
             </Button>
             <Button
               variant="destructive"
-              onClick={() =>
-                deleteProjectMutation.mutate(projectToDelete!.name)
-              }
+              disabled={jobs.isFetching || jobRunning || deleteProjectMutation.isPending}
+              onClick={() => deleteProjectMutation.mutate({ name: projectToDelete!.name, deleteJobs })}
             >
               {t("projects.deleteForever")}
             </Button>

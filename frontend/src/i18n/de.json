@@ -49,7 +49,11 @@
     "created": "Projekt \"{{name}}\" wurde erstellt!",
     "deleted": "Projekt \"{{name}}\" wurde gelöscht!",
     "name": "Name des Werks",
-    "empty": "Noch keine Projekte."
+    "empty": "Noch keine Projekte.",
+    "deleteJobs_one": "Auch den zugehörigen Auftrag mit seinem ZIP löschen",
+    "deleteJobs_other": "Auch die {{count}} zugehörigen Aufträge mit ihren ZIPs löschen",
+    "deleteJobsHint": "Ohne Häkchen bleibt unter „Aufträge“ alles erhalten.",
+    "jobRunning": "Für dieses Projekt läuft noch ein Auftrag. Warte, bis er fertig ist."
   },
   "project": {
     "managePdfs": "Noten und Stimmen",

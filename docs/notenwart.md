@@ -59,6 +59,7 @@ Beim erneuten Aufteilen dasselbe Original öffnen. Den vollständigen Satz prüf
 Danach unter **Verarbeitung** einen **neuen** Auftrag starten. Frühere Aufträge behalten ihren damaligen Stand. Öffnest du in einem früheren Auftrag **ZIP erstellen**, nennt ein Hinweis die seither geänderten PDFs. Im Dialog **ZIP erstellen** die Dateiauswahl prüfen, **Weiter zum Inhalt** wählen und erst danach **ZIP erstellen**. Bei einer Korrektur von Klarinette 3 auf Klarinette 2 darf im neuen ZIP nur die korrigierte Stimme dieses Drucks stehen.
 
 - Frühere Fassungen bleiben im Projekt unter `.previous-voice-splits/` erhalten. Sie belegen Speicherplatz und werden beim Löschen des Projekts mit entfernt.
+- Beim Löschen eines Projekts bleiben seine Aufträge und ZIPs erhalten, ausser du setzt im Dialog das Häkchen zum Mitlöschen. Solange ein Auftrag läuft, lässt sich das Projekt nicht löschen.
 - Ältere Dateien ohne Herkunftsnachweis und manuell hinzugefügte PDFs bleiben aktiv. Diese bei Bedarf im ZIP-Dialog abwählen.
 - Wurde eine erzeugte Stimme selbst erneut aufgeteilt, blockiert die Anwendung den Austausch des übergeordneten Satzes. Vor einer Bereinigung die abgeleiteten Stimmen und das Projekt sichern.
 - Das ZIP enthält standardmässig einen Ordner pro Register und ein `manifest.json`. Das Manifest nennt bei jeder Stimme unter `project_file` die PDF im Projekt, aus der sie stammt. Das unveränderte Original lässt sich zusätzlich auswählen.
