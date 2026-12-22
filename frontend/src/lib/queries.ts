@@ -57,6 +57,15 @@ export const jobDetailsQueryOptions = (jobId: string) =>
 
   })
 
+/** The newest job of a project and the PDFs that changed since it read them. */
+export const projectProcessingQueryOptions = (project: string) =>
+  queryOptions({
+    queryKey: ["jobs", "project", project],
+    queryFn: async () =>
+      (await api.get<{ job: Job | null; outdated_files: string[] }>(
+        `/projects/${encodeURIComponent(project)}/processing`)).data,
+  })
+
 export const jobResultsQueryOptions = (jobId: string) =>
   queryOptions({
     queryKey: ["jobs", jobId, "results"],
@@ -92,10 +101,12 @@ export const jobResultsMutationOptions = () => {
   return mutationOptions({
     mutationFn: ({ results, jobId }: { results: JobResult[]; jobId: string }) =>
       api.post(`/jobs/${jobId}/results`, results),
-    onSuccess: (_, { jobId }) => queryClient.invalidateQueries({
-      queryKey: ["jobs", jobId],
-      refetchType: "all",
-    }),
+    onSuccess: (_, { jobId, results }) => {
+      queryClient.setQueryData(jobResultsQueryOptions(jobId).queryKey, results);
+      // Reviewed parts are also kept with the project.
+      queryClient.invalidateQueries({ queryKey: ["project-files"] });
+    },
+    onError: showError("jobResults"),
   })
 }
 

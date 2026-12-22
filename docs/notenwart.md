@@ -1,6 +1,6 @@
 # Vom Notensatz zum geprüften ZIP
 
-Kurz: Projekt anlegen, Scan hochladen, bei Bedarf **Vorbereiten**, unter **Stimmen** auf **Nach Stimmen trennen**, offene Fälle prüfen, **Weiter zur Verarbeitung**, offene Stimmen kontrollieren, **ZIP erstellen**.
+Kurz: Projekt anlegen, Scan hochladen, bei Bedarf **Vorbereiten**, unter **Stimmen** auf **Nach Stimmen trennen**, offene Fälle prüfen, **Weiter zum ZIP**, offene Stimmen kontrollieren, **ZIP erstellen**.
 
 Pro Werk empfiehlt sich ein eigenes Projekt. Die Verarbeitung liest alle aktiven PDFs eines Projekts. Bereits vorsortierte Einzelstimmen kannst du direkt hochladen. Ein vollständiger Satz und die gleichen Stimmen als Einzeldateien können sonst doppelt im Export auftauchen.
 
@@ -8,8 +8,8 @@ Pro Werk empfiehlt sich ein eigenes Projekt. Die Verarbeitung liest alle aktiven
 
 1. Unter **Noten** auf **PDF oder ZIP hinzufügen** klicken. Pro Projekt ein Werk verwenden. Ein Konzertordner mit mehreren Werken wird nicht automatisch nach Titeln getrennt.
 2. Das ZIP auswählen und **Upload starten**. Jede PDF bleibt unverändert. Bei identischen Dateinamen erhält die weitere Datei einen Zusatz wie `(2)`. Der ursprüngliche Pfad steht später bei der Stimme. Das ZIP selbst bitte separat aufbewahren.
-3. Bereits getrennte Stimmen können direkt über **Weiter zur Verarbeitung** verarbeitet werden. Enthält das ZIP auch einen Gesamtsatz, diesen vor der Verarbeitung wie unten beschrieben aufteilen.
-4. Das Ergebnis der Verarbeitung steht unter **Fertige Noten**. Gross angezeigt werden nur die offenen Stimmen, die geprüften stehen darunter als Liste und lassen sich zum Korrigieren aufklappen. Ordner und Dateiname allein liefern einen Vorschlag, den du selbst bestätigst. Für die automatische Bestätigung müssen mindestens zwei Quellen übereinstimmen. Eine davon muss aus der PDF stammen (Textschicht, Metadaten oder erkannte Kopfzeile). Widersprüche, einzelne Hinweise und markierte Kopien bleiben offen. Die Karten zeigen die Herkunft der Vorschläge. Ein Klick auf das Notenbild öffnet die Stimme, dort blätterst du mit den Pfeilen durch alle Seiten. Bei widersprüchlichen Angaben die Felder anhand der Vorschau ausfüllen und **Als geprüft markieren** wählen. Beim Aufteilen bestätigte Stimmen erscheinen nur dann wieder als offen, wenn du sie bearbeitest oder erneut zur Prüfung öffnest.
+3. Bereits getrennte Stimmen können direkt über **Weiter zum ZIP** verarbeitet werden. Enthält das ZIP auch einen Gesamtsatz, diesen vorher wie unten beschrieben aufteilen.
+4. Im Schritt **ZIP** startet die Verarbeitung von selbst. Hat sich seit dem letzten Mal etwas geändert, wird sie wiederholt. Unveränderte Stimmen mit bestätigter Zuweisung werden dabei übernommen und nicht neu berechnet. Korrekturen werden automatisch gespeichert und gelten nach **Als geprüft markieren** auch im Projekt. **Fertige Noten** listet die Ergebnisse aller Projekte. Gross angezeigt werden nur die offenen Stimmen, die geprüften stehen darunter als Liste und lassen sich zum Korrigieren aufklappen. Ordner und Dateiname allein liefern einen Vorschlag, den du selbst bestätigst. Für die automatische Bestätigung müssen mindestens zwei Quellen übereinstimmen. Eine davon muss aus der PDF stammen (Textschicht, Metadaten oder erkannte Kopfzeile). Widersprüche, einzelne Hinweise und markierte Kopien bleiben offen. Die Karten zeigen die Herkunft der Vorschläge. Ein Klick auf das Notenbild öffnet die Stimme, dort blätterst du mit den Pfeilen durch alle Seiten. Bei widersprüchlichen Angaben die Felder anhand der Vorschau ausfüllen und **Als geprüft markieren** wählen. Beim Aufteilen bestätigte Stimmen erscheinen nur dann wieder als offen, wenn du sie bearbeitest oder erneut zur Prüfung öffnest.
 5. Bei identischen PDF-Dateien die benötigten Exemplare über **Ins ZIP aufnehmen** auswählen. Gleiche Dateiinhalte können auch beabsichtigte Mehrfachdrucke sein. Die Auswahl gilt ebenfalls im Dialog **ZIP erstellen**.
 6. Zum Unterbrechen **Speichern** wählen. Dadurch bleiben Korrekturen, Prüfstatus und Auswahl erhalten. **ZIP erstellen** speichert sie ebenfalls. Vor dem Erstellen den Inhalt des ZIP prüfen. Beim Verlassen der Seite mit ungespeicherten Änderungen erscheint eine Warnung.
 
@@ -32,7 +32,7 @@ Enthält jedes Blatt schon genau eine Notenseite, kannst du direkt zum Schritt *
 5. Bei gemischten Sätzen **Nur Querformat-Blätter teilen** ankreuzen. A3-Blätter werden dann geteilt, A4-Seiten im Hochformat bleiben ganz. **Auch für die … anderen PDFs übernehmen** überträgt den Standard auf die übrigen PDFs, deren Ausnahmen bleiben.
 6. Änderungen werden automatisch gespeichert. Danach **Weiter zu den Stimmen** wählen. **Alles zurücksetzen** entfernt die Vorbereitung.
 
-Das Original bleibt unverändert. Die Vorbereitung wird pro PDF in `.pdf-preparations/` abgelegt. Ein Prüfentwurf ist an den Schnitt gebunden. Vor einer Änderung muss das Verwerfen des Entwurfs angekreuzt werden. Bereits erzeugte Stimmen bleiben bis zum erfolgreichen erneuten Aufteilen aktiv. Erst danach die Verarbeitung neu starten.
+Das Original bleibt unverändert. Die Vorbereitung wird pro PDF in `.pdf-preparations/` abgelegt. Ein Prüfentwurf ist an den Schnitt gebunden. Vor einer Änderung muss das Verwerfen des Entwurfs angekreuzt werden. Bereits erzeugte Stimmen bleiben bis zum erfolgreichen erneuten Aufteilen aktiv. Danach den Schritt **ZIP** öffnen.
 
 Die Vorbereitung gilt für die Stimmerkennung und die Verarbeitung. Drehung, A3-Teilung und Zuschnitt aus früheren Versionen galten für das ganze Projekt. Sind sie noch gesetzt, zeigt **Vorbereiten** einen Hinweis und **Entfernen** hebt sie auf. Der Zuschnitt ist keine sichere Schwärzung. In den Projekt-PDFs können ausserhalb des sichtbaren Bereichs noch Daten des ursprünglichen Blatts enthalten sein.
 
@@ -47,11 +47,11 @@ Die Vorbereitung gilt für die Stimmerkennung und die Verarbeitung. Drehung, A3-
 
 ## Einzelne Stimme zuweisen
 
-Enthält ein PDF nur eine Stimme, unter **Stimmen** die Zeile aufklappen, Instrument und weitere Angaben eintragen und **Übernehmen** wählen. So korrigierst du auch eine bereits getrennte Stimme. Ohne Instrument schlägt die Verarbeitung eines vor. Danach die Verarbeitung neu starten, fertige Noten ändern sich nicht von selbst.
+Enthält ein PDF nur eine Stimme, unter **Stimmen** die Zeile aufklappen, Instrument und weitere Angaben eintragen und **Übernehmen** wählen. So korrigierst du auch eine bereits getrennte Stimme. Ohne Instrument schlägt die Verarbeitung eines vor. Der Schritt **ZIP** übernimmt die Änderung beim nächsten Öffnen.
 
 ## Quer gescannte Marschkarten aufrichten
 
-Liegen Karten quer im PDF, sie vor dem Aufteilen im Schritt **Vorbereiten** drehen. Ohne dein Zutun bleibt die ganze Seite erhalten. Frühere Versionen schnitten ringsum 5 % ab. Fehlt in älteren fertigen Noten am Rand etwas, die Verarbeitung neu starten. Für Karten im Querformat unter **Verarbeitung** das Ausgabeformat **A4 Querformat** wählen, sonst werden sie auf die Breite einer Hochformatseite verkleinert.
+Liegen Karten quer im PDF, sie vor dem Aufteilen im Schritt **Vorbereiten** drehen. Ohne dein Zutun bleibt die ganze Seite erhalten. Frühere Versionen schnitten ringsum 5 % ab. Fehlt in älteren fertigen Noten am Rand etwas, im Schritt **ZIP** unter **Darstellung der Noten** auf **Neu verarbeiten** klicken. Für Karten im Querformat dort das Ausgabeformat **A4 Querformat** wählen und neu verarbeiten, sonst werden sie auf die Breite einer Hochformatseite verkleinert.
 
 ## Angaben zum Werk vorab eintragen
 
@@ -61,7 +61,7 @@ Titel, Komponist, Arrangeur, Verlag und Archiv-ID kannst du jederzeit im Projekt
 
 Beim erneuten Aufteilen dasselbe Original öffnen. Den vollständigen Satz prüfen und aufteilen, auch wenn nur eine Stimme geändert wurde. Der Vorgang ersetzt alle eindeutig zugeordneten Stimmen dieses Originals, auch wenn das Original zwischendurch gelöscht und unverändert neu hochgeladen wurde. Während eines laufenden Exports warten, bis die Verarbeitung beendet ist. Aufteilen, Hochladen und Löschen werden bis dahin mit einem Hinweis abgelehnt.
 
-Danach unter **Verarbeitung** neu starten. Frühere Ergebnisse unter **Fertige Noten** behalten ihren damaligen Stand. Öffnest du dort bei einem früheren Ergebnis **ZIP erstellen**, nennt ein Hinweis die seither geänderten PDFs. Im Dialog **ZIP erstellen** die Dateiauswahl prüfen, **Weiter zum Inhalt** wählen und erst danach **ZIP erstellen**. Bei einer Korrektur von Klarinette 3 auf Klarinette 2 darf im neuen ZIP nur die korrigierte Stimme dieses Drucks stehen.
+Danach den Schritt **ZIP** öffnen, die Verarbeitung startet von selbst. Frühere Ergebnisse mit ZIP bleiben unter **Fertige Noten** mit ihrem damaligen Stand erhalten. Automatische Ergebnisse, aus denen kein ZIP erstellt wurde, ersetzt die App durch das neue. Öffnest du dort bei einem früheren Ergebnis **ZIP erstellen**, nennt ein Hinweis die seither geänderten PDFs. Im Dialog **ZIP erstellen** die Dateiauswahl prüfen, **Weiter zum Inhalt** wählen und erst danach **ZIP erstellen**. Bei einer Korrektur von Klarinette 3 auf Klarinette 2 darf im neuen ZIP nur die korrigierte Stimme dieses Drucks stehen.
 
 - Frühere Fassungen bleiben im Projekt unter `.previous-voice-splits/` erhalten. Sie belegen Speicherplatz und werden beim Löschen des Projekts mit entfernt.
 - Beim Löschen eines Projekts bleiben seine fertigen Noten und ZIPs erhalten, ausser du setzt im Dialog das Häkchen zum Mitlöschen. Solange die Verarbeitung läuft, lässt sich das Projekt nicht löschen.

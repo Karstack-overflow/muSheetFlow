@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
 
 from api_jobs import (
-    ExportJobRequest, background_export_task, jobs_db, load_jobs, outdated_inputs, save_job_meta, write_job_json,
+    ExportJobRequest, background_export_task, confirm_reviewed_parts, delete_job_files, jobs_db, latest_job, load_jobs, outdated_inputs, save_job_meta, write_job_json,
 )
 from core.export_package import (
     PackageRequest, WorkDetails, build_export_plan, load_work_details, metadata_defaults, normalize_export_key, write_export_zip,
@@ -542,6 +542,10 @@ async def batch_preview(project_name: str, req: BatchPreviewRequest):
 async def start_export(
     project_name: str, req: ExportJobRequest, background_tasks: BackgroundTasks
 ):
+    if req.automatic:  # Two open windows must not start the same work twice.
+        running = latest_job(project_name)
+        if running and running["status"] in {"pending", "processing"}:
+            return {"job_id": running["id"]}
     job_id = str(uuid.uuid4())
     jobs_db[job_id] = {
         "id": job_id,
@@ -551,11 +555,24 @@ async def start_export(
         "progress": 0,
         "total": 0,
         "target_language": req.target_language,
+        "automatic": req.automatic,
+        "page_settings": req.page_settings(),
     }
     save_job_meta(job_id)
     background_tasks.add_task(background_export_task, job_id, project_name, req)
     return {"job_id": job_id}
 
+
+
+@app.get("/projects/{project_name}/processing")
+def project_processing(project_name: str):
+    """The newest job of a project and the PDFs that changed since it read them."""
+    project_path = os.path.join(UPLOAD_DIR, project_name)
+    if not os.path.isdir(project_path):
+        raise HTTPException(404, "Project not found")
+    job = latest_job(project_name)
+    ready = job and job["status"] in {"awaiting_assignment", "completed"}
+    return {"job": job, "outdated_files": outdated_inputs(job, project_path) if ready else []}
 
 
 @app.get("/jobs/stream")
@@ -798,7 +815,8 @@ async def delete_project(project_name: str, delete_jobs: bool = False):
             raise HTTPException(409, "Wait for the current export or split to finish") from exc
         if delete_jobs:
             for job in jobs:
-                _delete_job_files(job)
+                delete_job_files(job, OUTPUT_DIR)
+                del jobs_db[job["id"]]
         return {"status": "success", "message": f"Project {project_name} deleted"}
     return Response(status_code=404)
 
@@ -850,9 +868,14 @@ async def update_job_language(job_id: str, payload: dict = Body(...)):
 
 
 @app.post("/jobs/{job_id}/results")
-async def save_job_results(job_id: str, payload: list = Body(...)):
+def save_job_results(job_id: str, payload: List[dict] = Body(...)):
     if job_id not in jobs_db:
         return Response(status_code=404)
+    job = jobs_db[job_id]
+    try:
+        confirm_reviewed_parts(job, payload, os.path.join(UPLOAD_DIR, job["project"]))
+    except BlockingIOError:
+        raise HTTPException(409, "Wait for the current export or split to finish")
     res_path = os.path.join(OUTPUT_DIR, job_id, "results.json")
     write_job_json(res_path, payload)
     return {"status": "success"}
@@ -931,17 +954,6 @@ async def finalize_job(job_id: str, request: PackageRequest):
     return {"status": "success", "file": zip_name}
 
 
-def _delete_job_files(job):
-    job_id = job["id"]
-    job_dir = Path(OUTPUT_DIR) / job_id
-    if job_dir.is_dir():
-        shutil.rmtree(job_dir)
-    result = job.get("result_file") or f"export-{job_id}.zip"
-    if Path(result).name == result and result.endswith(".zip"):
-        (Path(OUTPUT_DIR) / result).unlink(missing_ok=True)
-    del jobs_db[job_id]
-
-
 @app.delete("/jobs/{job_id}")
 async def delete_job(job_id: str):
     job = jobs_db.get(job_id)
@@ -949,7 +961,8 @@ async def delete_job(job_id: str):
         raise HTTPException(404, "Job not found")
     if job["status"] in {"processing", "pending"}:
         raise HTTPException(409, "Wait for the job to finish before deleting it")
-    _delete_job_files(job)
+    delete_job_files(job, OUTPUT_DIR)
+    del jobs_db[job_id]
     return {"status": "success"}
 
 

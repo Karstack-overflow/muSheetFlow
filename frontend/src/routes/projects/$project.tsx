@@ -1,17 +1,12 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useRef, useState } from "react";
-import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import FileList from "@/components/project/FileList";
 import PartsStep from "@/components/project/PartsStep";
 import PrepareStep from "@/components/project/PrepareStep";
-import ExportSettings from "@/components/project/ExportSettings";
+import ZipStep from "@/components/project/ZipStep";
 import type { ProjectSettings } from "@/lib/types";
-import { useTranslation } from "react-i18next";
-import { ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { latestJob } from "@/lib/jobs";
 import {
-  jobsQueryOptions,
   projectFilesQueryOptions,
   projectSettingsQueryOptions,
   projectSettingsMutationOptions,
@@ -37,8 +32,6 @@ export const Route = createFileRoute("/projects/$project")({
 
 function RouteComponent() {
   const { project: encodedProject } = Route.useParams();
-
-  const navigate = useNavigate({ from: Route.fullPath });
   const project = decodeURIComponent(encodedProject);
 
   const { data: files } = useSuspenseQuery(projectFilesQueryOptions(project));
@@ -46,11 +39,6 @@ function RouteComponent() {
   const { data: settings } = useSuspenseQuery(
     projectSettingsQueryOptions(project),
   );
-
-  const { t } = useTranslation();
-  const { data: jobs = [] } = useQuery(jobsQueryOptions());
-  const projectJobs = jobs.filter((job) => job.project.trim() === project.trim());
-  const latest = latestJob(projectJobs);
 
   const [prepareFile, setPrepareFile] = useState<string | null>(null);
   const [reviewFile, setReviewFile] = useState<string | null>(null);
@@ -76,16 +64,7 @@ function RouteComponent() {
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">{project}</h1>
-        {projectJobs.length > 0 && (
-          <Button variant="outline" nativeButton={false}
-            render={latest ? <Link to="/jobs/$jobid" params={{ jobid: latest.id }} /> : <Link to="/jobs" />}>
-            {t("project.finishedParts")}
-            <ArrowRight />
-          </Button>
-        )}
-      </div>
+      <h1 className="text-2xl font-semibold">{project}</h1>
       <Tabs
         value={files.length > 0 ? tab : "upload"}
         className="gap-4"
@@ -123,26 +102,15 @@ function RouteComponent() {
           />
         </TabsContent>
         <TabsContent value="settings">
-          <ExportSettings
+          <ZipStep
             project={project}
-            crop={{ x: settings.crop_x, y: settings.crop_y, width: settings.crop_w, height: settings.crop_h }}
-            rotation={settings.rotation}
-            doSplit={settings.do_split}
-            autoDeskew={settings.auto_deskew ?? true}
-            autoEnhance={settings.auto_enhance ?? true}
-            removeWhitePages={settings.remove_white_pages ?? false}
-            autoTightCrop={settings.auto_tight_crop ?? false}
-            jpegQuality={settings.jpeg_quality ?? 70}
-            targetLang={settings.target_language}
-            outputFormat={settings.output_format || "A4 Portrait"}
-            onAutoDeskewChange={(v) => updateSettings({ auto_deskew: v })}
-            onAutoEnhanceChange={(v) => updateSettings({ auto_enhance: v })}
-            onRemoveWhitePagesChange={(v) => updateSettings({ remove_white_pages: v })}
-            onAutoTightCropChange={(v) => updateSettings({ auto_tight_crop: v })}
-            onJpegQualityChange={(v) => updateSettings({ jpeg_quality: v })}
-            onTargetLangChange={(v) => updateSettings({ target_language: v })}
-            onOutputFormatChange={(v) => updateSettings({ output_format: v })}
-            onExportStarted={(jobid) => navigate({ to: "/jobs/$jobid", params: { jobid } })}
+            files={files}
+            settings={settings}
+            onSettingsChange={updateSettings}
+            onReview={(filename) => {
+              setReviewFile(filename);
+              updateSettings({ tab: "parts" });
+            }}
           />
         </TabsContent>
       </Tabs>
