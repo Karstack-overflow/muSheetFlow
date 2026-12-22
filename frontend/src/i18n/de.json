@@ -156,7 +156,7 @@
     "draftSaved": "Prüfentwurf gespeichert.",
     "draftResumed": "Prüfentwurf fortgesetzt.",
     "draftError": "Der Prüfentwurf konnte nicht gespeichert werden. Öffne die Prüfung neu, wenn sich das PDF geändert hat.",
-    "showAllToMove": "Zum Verschieben von Seiten oder Entfernen einer Gruppe zuerst alle Gruppen anzeigen.",
+    "showAllToMove": "Zum Verschieben von Seiten oder Zusammenlegen von Gruppen zuerst alle Gruppen anzeigen.",
     "closeUnsaved": "Ohne Speichern schliessen",
     "onlyOpen": "Nur offene Fälle",
     "noOpen": "Alles geprüft",
@@ -213,8 +213,7 @@
     "moveLeft": "In vorherige Gruppe",
     "moveRight": "In nächste Gruppe",
     "noMergeTarget": "Die Seiten bleiben in dieser Gruppe. Wähle eine weitere sichtbare Gruppe für den Export aus oder verschiebe die Seiten einzeln.",
-    "removeGroup": "Gruppe entfernen",
-    "addGroup": "Neue Gruppe",
+    "removeGroup": "Mit Nachbargruppe zusammenlegen",
     "splitting": "Erstelle Stimmen…",
     "validationEmpty": "Mindestens eine Gruppe muss Seiten enthalten.",
     "validationOrphans": "{{count}} Seiten sind keiner Gruppe zugeordnet.",
@@ -241,7 +240,12 @@
     "split_one": "{{count}} Stimme erstellen",
     "split_other": "{{count}} Stimmen erstellen",
     "success_one": "{{count}} Stimme erstellt. Zuordnung im Projekt gespeichert.",
-    "success_other": "{{count}} Stimmen erstellt. Zuordnungen im Projekt gespeichert."
+    "success_other": "{{count}} Stimmen erstellt. Zuordnungen im Projekt gespeichert.",
+    "joinAsCopy": "Weiteres Exemplar von S. {{range}}",
+    "splitHere": "Neue Stimme ab hier",
+    "splitFromPage": "Neue Stimme ab Seite {{n}}",
+    "merged": "S. {{range}}: jetzt bei „{{name}}“.",
+    "undo": "Rückgängig"
   },
   "review": {
     "include": "Ins ZIP aufnehmen",

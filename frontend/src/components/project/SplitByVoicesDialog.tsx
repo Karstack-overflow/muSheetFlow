@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Copy, Loader2, Plus, Scissors } from "lucide-react";
+import { Copy, Loader2, Scissors } from "lucide-react";
 
 import {
   Dialog,
@@ -24,11 +24,10 @@ import { analyzeVoicesMutationOptions, mappingsQueryOptions, splitVoicesMutation
 import { queryClient } from "@/main";
 import { api } from "@/lib/api";
 import {
-  assignmentName, isFurtherCopy, isOpenForReview, pageRange, removeVoiceGroup, toReviewGroups, type ReviewGroup,
+  assignmentName, copyTargets, isFurtherCopy, isOpenForReview, joinAsCopy, pageRange, removeVoiceGroup, splitVoiceGroup,
+  toReviewGroups, type ReviewGroup,
 } from "@/lib/voiceReview";
 import type { VoiceAssignment, VoiceReviewDraft } from "@/lib/types";
-
-const EMPTY_ASSIGNMENT: VoiceAssignment = { instrument: "", voice: "", key: "", clef: "" };
 
 export default function SplitByVoicesDialog({
   project,
@@ -202,11 +201,6 @@ export default function SplitByVoicesDialog({
   const updateGroup = (groupIdx: number, changes: Partial<ReviewGroup>) =>
     setGroups((prev) => prev.map((g, i) => (i === groupIdx ? { ...g, ...changes } : g)));
 
-  const addGroup = () => {
-    setOnlyOpen(false);
-    setGroups((prev) => [...prev, { name: `Voice ${prev.length + 1}`, assignment: EMPTY_ASSIGNMENT, pages: [] }]);
-  };
-
   const removeGroup = (groupIdx: number) => {
     const next = removeVoiceGroup(groups, groupIdx, hidden);
     if (!next) {
@@ -214,6 +208,14 @@ export default function SplitByVoicesDialog({
       return;
     }
     setGroups(next);
+    const [page] = groups[groupIdx].pages;
+    const target = page && next.find((group) => group.pages.includes(page));
+    if (target) {
+      toast.info(t("voiceSplit.merged", { range: pageRange(groups[groupIdx]), name: target.name }), {
+        // Undo only while nothing else changed.
+        action: { label: t("voiceSplit.undo"), onClick: () => setGroups((now) => (now === next ? groups : now)) },
+      });
+    }
   };
 
   const validation = useMemo(() => {
@@ -331,6 +333,15 @@ export default function SplitByVoicesDialog({
                     onRemove={() => removeGroup(gIdx)}
                     onPreview={setPreviewPage}
                     onMovePage={(pageIdx, direction) => movePage(gIdx, pageIdx, direction)}
+                    // A split would leave the copies behind this card as they are.
+                    onSplit={collapsedCopies.length ? undefined
+                      : (pageIdx) => setGroups(splitVoiceGroup(groups, gIdx, pageIdx))}
+                    joinActions={copyTargets(groups, gIdx).map((target) => (
+                      <Button key={target} variant="outline" size="sm"
+                        onClick={() => setGroups(joinAsCopy(groups, gIdx, target))}>
+                        <Copy /> {t("voiceSplit.joinAsCopy", { range: pageRange(groups[target]) })}
+                      </Button>
+                    ))}
                     copyActions={group.copy && (
                       <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                         <Copy className="size-4" aria-hidden="true" />
@@ -355,9 +366,6 @@ export default function SplitByVoicesDialog({
                 );
               })}
               {onlyOpen && openGroups === 0 && <p>{t("voiceSplit.noOpen")}</p>}
-              <Button variant="outline" onClick={addGroup} className="self-start">
-                <Plus className="size-4" /> {t("voiceSplit.addGroup")}
-              </Button>
             </div>
           )}
         </div>

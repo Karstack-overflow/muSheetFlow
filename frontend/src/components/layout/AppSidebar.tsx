@@ -92,7 +92,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <Button
           render={
             <a
-              href="https://github.com/3engel/muSheetFlow"
+              href="https://github.com/Karstack-overflow/muSheetFlow"
               target="_blank"
             />
           }

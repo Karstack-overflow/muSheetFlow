@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { matchingOptions, needsReview, removeVoiceGroup } from "../src/lib/voiceReview.ts";
+import { copyTargets, joinAsCopy, matchingOptions, needsReview, removeVoiceGroup, splitVoiceGroup } from "../src/lib/voiceReview.ts";
 
 const group = (page) => ({ pages: [{ page }], reviewed: true });
 const visible = () => false;
@@ -68,4 +68,51 @@ test("typing part of a name offers the closest instrument first", () => {
   assert.deepEqual(matchingOptions(options, "posau"), ["Posaune", "Bassposaune"]);
   assert.deepEqual(matchingOptions(options, " "), options);
   assert.deepEqual(matchingOptions(options, "Alphorn"), []);
+});
+
+const clarinet = (pages, more = {}) => ({
+  name: "Klarinette 3", assignment: { instrument: "Klarinette", voice: "3", key: "Bb", clef: "" },
+  pages: pages.map((page) => ({ page })), reviewReasons: ["same_label_different_prints"], ...more,
+});
+
+test("a new part starts at the chosen page, right after its group", () => {
+  const parts = [clarinet([0, 1, 2], { reviewed: true }), clarinet([3])];
+  const result = splitVoiceGroup(parts, 0, 1);
+  assert.deepEqual(result.map((part) => part.pages.map((p) => p.page)), [[0], [1, 2], [3]]);
+  assert.equal(result[0].reviewed, false);
+  assert.equal(result[1].reviewed, undefined);
+  assert.equal(result[1].review, true);
+  // Two copies in one group: split them, then join the second as a copy.
+  assert.deepEqual(copyTargets(splitVoiceGroup([clarinet([0, 1])], 0, 1), 1), [0]);
+});
+
+test("a missed copy joins an existing set and follows its export choice", () => {
+  const parts = [
+    clarinet([0, 1], { copySet: 0, copy: { number: 1, count: 2 }, reviewed: true }),
+    clarinet([2, 3], { copySet: 0, copy: { number: 2, count: 2 }, excluded: true }),
+    clarinet([4, 5]),
+  ];
+  assert.deepEqual(copyTargets(parts, 2), [0]);
+  const result = joinAsCopy(parts, 2, 0);
+  assert.deepEqual(result.map((part) => part.copy), [1, 2, 3].map((number) => ({ number, count: 3 })));
+  assert.deepEqual(result.map((part) => !!part.excluded), [false, true, true]);
+  assert.deepEqual(result.map((part) => part.reviewReasons), [[], [], []]);
+});
+
+test("two sets merge, while another print of the label stays flagged", () => {
+  const parts = [
+    clarinet([0]), clarinet([1], { copySet: 1, copy: { number: 1, count: 2 } }),
+    clarinet([2], { copySet: 1, copy: { number: 2, count: 2 } }), clarinet([3]),
+  ];
+  const result = joinAsCopy(parts, 1, 0);
+  assert.deepEqual(result.map((part) => part.copy?.number), [1, 2, 3, undefined]);
+  assert.equal(new Set(result.slice(0, 3).map((part) => part.copySet)).size, 1);
+  assert.equal(result[3], parts[3]);
+  assert.equal(result[0].reviewReasons.length, 1);
+});
+
+test("parts that differ in label, length or clef are no copies", () => {
+  const bass = clarinet([5], { assignment: { ...clarinet([]).assignment, clef: "Bassschlüssel" } });
+  const treble = clarinet([6], { assignment: { ...clarinet([]).assignment, clef: "Violinschlüssel" } });
+  assert.deepEqual(copyTargets([clarinet([0, 1]), bass, treble], 2), []);
 });
