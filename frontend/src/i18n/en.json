@@ -49,7 +49,11 @@
     "created": "Project \"{{name}}\" was created!",
     "deleted": "Project \"{{name}}\" was deleted!",
     "name": "Name of the work",
-    "empty": "No projects yet."
+    "empty": "No projects yet.",
+    "deleteJobs_one": "Also delete its job and ZIP",
+    "deleteJobs_other": "Also delete its {{count}} jobs and their ZIPs",
+    "deleteJobsHint": "Otherwise everything stays available under “Jobs”.",
+    "jobRunning": "A job is still running for this project. Wait for it to finish."
   },
   "project": {
     "managePdfs": "Scores and parts",

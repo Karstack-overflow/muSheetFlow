@@ -136,7 +136,8 @@ export const projectCreateMutationOptions = () => {
 
 export const projectDeleteMutationOptions = () => {
   return mutationOptions({
-    mutationFn: (id: string) => api.delete(`/projects/${encodeURIComponent(id)}`),
+    mutationFn: ({ name, deleteJobs }: { name: string; deleteJobs: boolean }) =>
+      api.delete(`/projects/${encodeURIComponent(name)}`, { params: { delete_jobs: deleteJobs } }),
     onError: showError("projectDelete")
   })
 }
