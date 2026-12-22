@@ -32,6 +32,16 @@ class PartLabelTests(unittest.TestCase):
             (["Bb Baritone 1 (1. Tenorhorn in Bb)"], ("Bariton", "1", "Bb")),
         ])
 
+    def test_a_bass_clef_read_as_nine_is_no_part_number(self):
+        for lines, label, doubtful in (
+            (["TUBA in Bb 9:"], ("Tuba", "", "Bb"), False),
+            (["2nd TROMBONE in C 9:"], ("Posaune", "2", "C"), False),
+            (["Horn 4+9"], ("Horn", "4", ""), True),
+            (["Horn in F 4+9"], ("Horn", "4", "F"), True),
+        ):
+            with self.subTest(lines=lines):
+                self.assertEqual(read_label(lines, "Deutsch", DEFAULT_MAPPING), (label, doubtful))
+
     def test_corrects_typical_ocr_errors(self):
         self.assertLabels([
             (["2. Posaunein8b"], ("Posaune", "2", "Bb")),
@@ -94,7 +104,7 @@ class PartLabelTests(unittest.TestCase):
             (["Posaune 1", "Posaune 2"], ("Posaune", "1+2", ""), True),
             (["Trompete I in B", "Trompete in B"], ("Trompete", "1", "Bb"), False),
             (["L FLUGELHORN in Bb"], ("Flügelhorn", "1", "Bb"), True),
-            (["9 /4 HORN"], ("Horn", "4+9", ""), True),
+            (["9 /4 HORN"], ("Horn", "4", ""), True),
         ):
             with self.subTest(lines=lines):
                 self.assertEqual(read_label(lines, "Deutsch", DEFAULT_MAPPING), (label, doubtful))
