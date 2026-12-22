@@ -130,6 +130,11 @@ def _is_filename_title(title, project_dir):
     return any(stem == title or stem.startswith(f"{title}_") for stem in stems)
 
 
+# Scanning programs enter themselves as the author, for example "TIFF/PDF Convert Library".
+_SOFTWARE_AUTHOR = re.compile(
+    r"\b(?:pdf|tiff?|scan(?:s|ner|ned)?|convert(?:er)?|software|acrobat|adobe|ghostscript|microsoft)\b", re.IGNORECASE)
+
+
 def metadata_defaults(project_title, job_dir, project_dir, filenames):
     available = defaultdict(set)
     for filename in filenames:
@@ -137,6 +142,7 @@ def metadata_defaults(project_title, job_dir, project_dir, filenames):
             for key, value in read_score_metadata(pdf).items():
                 available[key].add(value)
     available["title"] = {title for title in available["title"] if not _is_filename_title(title, project_dir)}
+    available["composer"] = {name for name in available["composer"] if not _SOFTWARE_AUTHOR.search(name)}
     defaults = {key: next(iter(available[key])) if len(available[key]) == 1 else ""
                 for key in METADATA_FIELDS}
     # What the librarian entered in the project outweighs metadata embedded in the PDFs.

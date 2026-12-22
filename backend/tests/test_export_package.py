@@ -166,6 +166,15 @@ class ExportPackageTests(unittest.TestCase):
         plan = build_export_plan("Suite in F", self.job, self.project, request)
         self.assertEqual(plan["manifest"]["metadata"]["title"], "First Suite")
 
+    def test_scanning_software_is_no_composer(self):
+        request = PackageRequest(assignments={"a.pdf": "Horn", "b.pdf": "Tuba"})
+        self.make_pdf(self.job / "b.pdf", {"composer": "Example TIFF/PDF Convert Library"})
+        for author, expected in (("Example TIFF/PDF Convert Library", ""), ("Pat Scanlan", "Pat Scanlan")):
+            self.make_pdf(self.job / "a.pdf", {"composer": author})
+            plan = build_export_plan("Suite", self.job, self.project, request)
+            self.assertEqual(plan["metadata_conflicts"], [])
+            self.assertEqual(plan["manifest"]["metadata"]["composer"], expected)
+
     def test_conflicting_embedded_metadata_requires_an_explicit_value(self):
         self.make_pdf(self.job / "a.pdf", {"title": "Suite", "composer": "Composer A"})
         self.make_pdf(self.job / "b.pdf", {"title": "Suite", "composer": "Composer B"})
