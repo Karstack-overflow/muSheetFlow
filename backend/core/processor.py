@@ -504,6 +504,10 @@ def apply_percentage_crop_and_center(
     return final_canvas
 
 
+# Part of a page, from the top, that is made searchable.
+_HEADING_SHARE = 0.25
+
+
 def process_pdf_document_pct(
     pdf_path,
     base_rotation=0,
@@ -585,14 +589,18 @@ def process_pdf_document_pct(
 
             if create_searchable:
                 try:
+                    # Title, credits and part label. OCR of the staves takes most of the
+                    # processing time and only yields stray letters.
+                    heading = final_img.crop((0, 0, final_img.width, int(final_img.height * _HEADING_SHARE)))
                     pdf_bytes = pytesseract.image_to_pdf_or_hocr(
-                        final_img.convert("RGB"),
+                        heading.convert("RGB"),
                         extension="pdf",
                         lang="eng+deu+ita",
                         config="-c textonly_pdf=1",
                     )
                     text_doc = fitz.open(stream=pdf_bytes, filetype="pdf")
-                    page_pdf.show_pdf_page(rect, text_doc, 0)
+                    page_pdf.show_pdf_page(
+                        fitz.Rect(0, 0, rect.width, heading.height * 72 / 300), text_doc, 0)
                     text_doc.close()
                 except Exception as e:
                     print(f"OCR Error auf Seite {page_num}: {e}")
