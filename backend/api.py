@@ -308,6 +308,16 @@ def analyze_voices(  # Sync, so the slow analysis runs in the thread pool, not t
             _voice_progress.pop(key, None)
 
 
+def _page_image(page, bounds):
+    scale = 1800 / max(bounds.width, bounds.height)
+    image = page.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=bounds, alpha=False, annots=False)
+    return Response(
+        image.tobytes("jpeg", jpg_quality=92),
+        media_type="image/jpeg",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 @app.get("/projects/{project_name}/files/{filename}/voice-preview/{page_index}")
 def voice_page_preview(
     project_name: str, filename: str, page_index: int, region: Literal["header", "page", "original"] = "header",
@@ -331,13 +341,7 @@ def voice_page_preview(
         bounds = page.rect
         if region == "header":
             bounds.y1 = bounds.y0 + bounds.height * 0.22
-        scale = 1800 / max(bounds.width, bounds.height)
-        image = page.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=bounds, alpha=False, annots=False)
-        return Response(
-            image.tobytes("jpeg", jpg_quality=92),
-            media_type="image/jpeg",
-            headers={"Cache-Control": "no-store"},
-        )
+        return _page_image(page, bounds)
 
 
 @app.post("/projects/{project_name}/files/{filename}/split-voices")
@@ -573,6 +577,21 @@ async def download_job(job_id: str):
     return FileResponse(
         zip_path, media_type="application/zip", filename=job["result_file"]
     )
+
+
+@app.get("/jobs/{job_id}/files/{filename}/pages/{page_index}")
+def job_page_preview(job_id: str, filename: str, page_index: int):
+    """Render a page of a processed part as it goes into the ZIP."""
+    if job_id not in jobs_db or not pdf_filename(filename):
+        raise HTTPException(404, "File not found")
+    path = Path(OUTPUT_DIR) / job_id / filename
+    if not path.is_file():
+        raise HTTPException(404, "File not found")
+    with fitz.open(path) as document:
+        if not 0 <= page_index < len(document):
+            raise HTTPException(404, "Page not found")
+        page = document[page_index]
+        return _page_image(page, page.rect)
 
 
 @app.get("/jobs/{job_id}/download_single")

@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 
-export function previewUrl(jobId: string, part: JobResult) {
+function previewUrl(jobId: string, part: JobResult) {
   return `${API_BASE_URL}/exports/${jobId}/${part.temp_file.replace(".pdf", "_thumb.jpg")}`;
 }
 
@@ -43,6 +43,11 @@ export default function PartCard({ jobId, part, options, language, previewOffset
         className="group/preview relative h-40 w-full overflow-hidden border-b bg-white outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
         <img src={previewUrl(jobId, part)} alt="" className="absolute w-[700px] max-w-none"
           style={{ top: -previewOffset.top, left: -previewOffset.left }} />
+        {(part.page_count ?? 0) > 1 && (
+          <span className="absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 text-xs text-white">
+            {t("review.pageCount", { count: part.page_count })}
+          </span>
+        )}
         <span className="absolute right-2 bottom-2 rounded-md bg-primary p-1 text-primary-foreground opacity-0 transition-opacity group-hover/preview:opacity-100 group-focus-visible/preview:opacity-100">
           <ZoomIn className="size-4" aria-hidden="true" />
         </span>

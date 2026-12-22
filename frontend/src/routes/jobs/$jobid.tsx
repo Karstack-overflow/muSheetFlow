@@ -7,7 +7,8 @@ import { toast } from "sonner";
 
 import { LoadingActivity } from "@/components/LoadingActivity";
 import { SuccessBadge, WarningBadge } from "@/components/StatusBadges";
-import PartCard, { previewUrl } from "@/components/jobs/PartCard";
+import PartCard from "@/components/jobs/PartCard";
+import PartPreview from "@/components/jobs/PartPreview";
 import ScoreExportDialog from "@/components/jobs/ScoreExportDialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,6 @@ import { Progress, ProgressLabel } from "@/components/ui/progress";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Slider } from "@/components/ui/slider";
 import { API_BASE_URL } from "@/lib/api";
 import { PART_ASSIGNMENT_FIELDS, partAssignmentOptions } from "@/lib/constants";
@@ -239,17 +239,7 @@ function JobEditor({ job }: { job: Job }) {
         ))}
       </div>
 
-      <Sheet open={enlarged !== null} onOpenChange={(open) => { if (!open) setEnlarged(null); }}>
-        <SheetContent className="min-w-full md:min-w-3/4 lg:min-w-1/2">
-          <SheetHeader>
-            <SheetTitle>{enlarged?.original_filename}</SheetTitle>
-            <SheetDescription>{enlarged?.raw_ocr && t("jobDetail.ocrText", { text: enlarged.raw_ocr })}</SheetDescription>
-          </SheetHeader>
-          <div className="overflow-y-auto px-4 pb-4">
-            {enlarged && <img src={previewUrl(job.id, enlarged)} alt={enlarged.original_filename} className="w-full rounded-md border bg-white" />}
-          </div>
-        </SheetContent>
-      </Sheet>
+      {enlarged && <PartPreview jobId={job.id} part={enlarged} onClose={() => setEnlarged(null)} />}
     </div>
   );
 }

@@ -275,7 +275,12 @@
       "conflict": "Widersprüchliche Angaben"
     },
     "unknown": "Instrument unbekannt",
-    "enlarge": "{{name}} vergrössern"
+    "enlarge": "{{name}} vergrössern",
+    "pageCount_one": "{{count}} Seite",
+    "pageCount_other": "{{count}} Seiten",
+    "pageOf": "Seite {{page}} von {{total}}",
+    "previousPage": "Vorherige Seite",
+    "nextPage": "Nächste Seite"
   },
   "upload": {
     "error": "Die PDF-Datei konnte nicht hochgeladen werden.",

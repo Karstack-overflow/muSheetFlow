@@ -275,7 +275,12 @@
       "conflict": "Conflicting labels"
     },
     "unknown": "Unknown instrument",
-    "enlarge": "Enlarge {{name}}"
+    "enlarge": "Enlarge {{name}}",
+    "pageCount_one": "{{count}} page",
+    "pageCount_other": "{{count}} pages",
+    "pageOf": "Page {{page}} of {{total}}",
+    "previousPage": "Previous page",
+    "nextPage": "Next page"
   },
   "upload": {
     "error": "Could not upload the PDF.",
