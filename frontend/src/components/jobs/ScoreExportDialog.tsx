@@ -3,11 +3,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Folder, ListTree, Loader2, Package } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "@tanstack/react-router";
-import { api } from "@/lib/api";
+import { api, serverMessage } from "@/lib/api";
 import { completeRegisters } from "@/lib/exportFolders";
 import { exportSettingsQueryOptions, resolveExportSettings } from "@/lib/exportSettings";
 import type { ExportSettings } from "@/lib/exportSettingsFile";
-import { mappingsQueryOptions } from "@/lib/queries";
+import { mappingsQueryOptions, projectSettingsMutationOptions, projectSettingsQueryOptions } from "@/lib/queries";
 import type { JobResult } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -51,16 +51,13 @@ function groupByFolder<Entry extends { path: string }>(entries: Entry[]) {
   return [...folders].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
 }
 
-function apiError(error: unknown, fallback: string) {
-  const detail = (error as { response?: { data?: { detail?: unknown } } } | null)
-    ?.response?.data?.detail;
-  return typeof detail === "string" ? detail : fallback;
-}
-
 export default function ScoreExportDialog({
-  jobId, results, hasZip, onComplete, onInclude,
+  jobId, project, results, openCount, hasZip, onComplete, onInclude,
 }: {
   jobId: string;
+  project: string;
+  // Parts nobody has checked yet.
+  openCount: number;
   // An existing ZIP makes its download the main action.
   hasZip: boolean;
   results: JobResult[];
@@ -99,8 +96,20 @@ export default function ScoreExportDialog({
       return { data: response.data, payload };
     },
     onSuccess: setPreview,
-    onError: (cause) => setError(apiError(cause, t("scoreExport.error"))),
+    onError: (cause) => setError(serverMessage(cause)),
   });
+  const saveDetails = useMutation(projectSettingsMutationOptions());
+  // What was entered here also belongs to the project, so the next ZIP starts with it.
+  const keepDetails = async () => {
+    const entered = { ...metadata, ...(editedArchiveId !== null && { archive_id: editedArchiveId }) };
+    if (!Object.keys(entered).length) return;
+    try {
+      const settings = await queryClient.fetchQuery(projectSettingsQueryOptions(project));
+      await saveDetails.mutateAsync({ projectName: project, settings: { ...settings, ...entered } });
+    } catch {
+      // The project was deleted; the ZIP is complete without it.
+    }
+  };
   const exportMutation = useMutation({
     mutationFn: async (plan: { data: Preview; payload: Payload }) => {
       // Keep the corrections, review marks and selection behind this ZIP in the job,
@@ -108,13 +117,14 @@ export default function ScoreExportDialog({
       await api.post(`${jobUrl}/results`, results);
       return api.post(`${jobUrl}/finalize`, { ...plan.payload, preview_id: plan.data.preview_id });
     },
-    onSuccess: () => {
+    onSuccess: async () => {
+      await keepDetails();
       setOpen(false);
       onComplete(results);
     },
     onError: (cause) => {
       setPreview(null);
-      setError(apiError(cause, t("scoreExport.error")));
+      setError(serverMessage(cause));
     },
   });
   const archiveId = editedArchiveId ?? defaults.data?.archive_id ?? "";
@@ -167,6 +177,9 @@ export default function ScoreExportDialog({
               files: defaults.data.outdated_files.join(", "),
             })}
           </p>
+        )}
+        {openCount > 0 && (
+          <p role="status" className="rounded-lg bg-amber-500/10 p-3 text-sm">{t("scoreExport.openParts", { count: openCount })}</p>
         )}
         <fieldset disabled={busy} className="grid gap-4">
           <div className="grid gap-3 sm:grid-cols-2">

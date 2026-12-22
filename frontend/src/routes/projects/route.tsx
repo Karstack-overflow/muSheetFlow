@@ -1,12 +1,6 @@
-import { createFileRoute, Outlet } from '@tanstack/react-router'
-import { List } from "lucide-react";
+import { createFileRoute, Outlet } from "@tanstack/react-router";
 
-export const Route = createFileRoute('/projects')({
-  component: RouteComponent,
-  staticData: { title: "nav.projects", icon: List, sortIndex: 10 },
-})
-
-function RouteComponent() {
-  return <Outlet />;
-}
-
+export const Route = createFileRoute("/projects")({
+  component: Outlet,
+  staticData: { title: "nav.projects" },
+});

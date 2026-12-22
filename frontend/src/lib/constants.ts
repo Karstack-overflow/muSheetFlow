@@ -1,5 +1,7 @@
 import type { PartOptions } from "./types";
 
+export const APP_NAME = "muSheetFlow";
+
 const VOICES = ["1", "2", "3", "4", "5", "6", "7", "8"];
 
 export const PART_ASSIGNMENT_FIELDS = ["instrument", "voice", "key", "clef"] as const;
@@ -23,5 +25,5 @@ export const LANGUAGES = [
 export const OUTPUT_FORMATS = [
   { label: "export.a4Portrait", value: "A4 Portrait" },
   { label: "export.a4Landscape", value: "A4 Landscape" },
-  { label: "export.asCropped", value: "As Cropped" },
+  { label: "export.asCropped", value: "As cropped" },
 ] as const;

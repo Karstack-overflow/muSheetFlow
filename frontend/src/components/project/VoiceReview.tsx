@@ -2,13 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useIsMutating, useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { ArrowLeft, Copy, Loader2, Scissors } from "lucide-react";
+import { ArrowDown, ArrowLeft, Copy, Loader2, Scissors } from "lucide-react";
 
 import VoiceGroupCard from "./VoiceGroupCard";
 import VoicePagePreview from "./VoicePagePreview";
 import { useAssignmentOptions } from "./useAssignmentOptions";
 import { PART_ASSIGNMENT_FIELDS } from "@/lib/constants";
-import { SuccessBadge, WarningBadge } from "../StatusBadges";
+import { ReviewSummary, SuccessBadge, WarningBadge } from "../StatusBadges";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Label } from "../ui/label";
@@ -43,7 +43,8 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
   const { page_count: pageCount, source_revision: sourceRevision } = "draft" in analysis ? analysis.draft : analysis;
   const [groups, setGroups] = useState(initial.groups);
   const [previewPage, setPreviewPage] = useState<ReviewGroup["pages"][number] | null>(null);
-  const [onlyOpen, setOnlyOpen] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
   const [saved, setSaved] = useState(initial);
   // Copy sets shown as one card per copy; all others show only their first copy.
   const [separateSets, setSeparateSets] = useState(initial.separateSets);
@@ -151,7 +152,13 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
   };
   const assignmentOptions = useAssignmentOptions(targetLanguage);
 
-  // Show the full sequence before moving pages or merging a removed group.
+  /** Scroll to the next open part below, or to the first one again. */
+  const showNextOpen = () => {
+    const open = [...list.current?.querySelectorAll("[data-open]") ?? []];
+    const next = open.find((card) => card.getBoundingClientRect().top > 100) ?? open[0];
+    next?.scrollIntoView({ block: "start", behavior: "smooth" });
+  };
+
   const movePage = (groupIdx: number, pageIdx: number, direction: -1 | 1) => {
     const target = visibleNeighbour(groupIdx, direction);
     if (target < 0) return;
@@ -260,36 +267,32 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
     <div className="space-y-3">
         {groups.length > 0 && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-            <span>{t("review.summary", { pages: pageCount, parts, duplicates })}</span>
+            <ReviewSummary pages={pageCount} parts={parts} copies={duplicates} />
             {openGroups > 0
               ? <WarningBadge>{t("voiceSplit.openCount", { count: openGroups })}</WarningBadge>
               : <SuccessBadge>{t("voiceSplit.noOpen")}</SuccessBadge>}
             <Label className="ml-auto font-normal">
-              <Checkbox checked={onlyOpen} onCheckedChange={(checked) => setOnlyOpen(checked === true)} />
-              {t("voiceSplit.onlyOpen")}
+              <Checkbox checked={showAll} onCheckedChange={(checked) => setShowAll(checked === true)} />
+              {t("voiceSplit.showAll")}
             </Label>
           </div>
-        )}
-
-        {onlyOpen && openGroups > 0 && (
-          <p className="text-sm text-muted-foreground">{t("voiceSplit.showAllToMove")}</p>
         )}
           {groups.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
               {t("voiceSplit.noGroups")}
             </p>
           ) : (
-            <div className="flex flex-col gap-3">
+            <div ref={list} className="flex flex-col gap-2">
               {groups.map((group, gIdx) => {
-                if (hidden(group, groups) || (onlyOpen && !isOpenForReview(group))) return null;
+                if (hidden(group, groups)) return null;
                 const collapsedCopies = group.copy?.number === 1 && group.copySet !== undefined
                   && !separateSets.has(group.copySet)
                   ? groups.filter((g) => g.copySet === group.copySet && hidden(g, groups))
                   : [];
                 const firstCopy = group.copy?.number === 1;
                 return (
-                  <VoiceGroupCard key={gIdx} group={group} options={assignmentOptions} targetLanguage={targetLanguage}
-                    locked={onlyOpen}
+                  <VoiceGroupCard key={group.pages[0]?.page ?? `empty-${gIdx}`} group={group} options={assignmentOptions} targetLanguage={targetLanguage}
+                    showAll={showAll}
                     canMoveBack={visibleNeighbour(gIdx, -1) >= 0} canMoveOn={visibleNeighbour(gIdx, 1) >= 0}
                     onRename={(name) => renameGroup(gIdx, name)}
                     onAssign={(field, value) => assignField(gIdx, field, value)}
@@ -331,7 +334,6 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
                     )} />
                 );
               })}
-              {onlyOpen && openGroups === 0 && <p>{t("voiceSplit.noOpen")}</p>}
             </div>
           )}
 
@@ -348,6 +350,7 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
         <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t bg-background py-3">
           <p className="mr-auto text-sm text-muted-foreground" role="status">
             {t(saveDraft.isError ? "voiceSplit.notSaved" : hasChanges ? "voiceSplit.saving" : "voiceSplit.autosaved")}
+            {openGroups > 0 && <span className="block text-xs">{t("voiceSplit.openIsConfirmed")}</span>}
           </p>
           {saveDraft.isError && <>
             <Button variant="destructive" onClick={close} disabled={isSplitting}>{t("voiceSplit.closeUnsaved")}</Button>
@@ -356,7 +359,10 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
           <Button variant="outline" onClick={closeReview} disabled={isSplitting || saveDraft.isPending}>
             <ArrowLeft /> {t("voiceSplit.cancel")}
           </Button>
-          <Button onClick={handleSplit} disabled={isSplitting || saveDraft.isPending || !validation.ok}>
+          {openGroups > 0 && (
+            <Button onClick={showNextOpen}><ArrowDown /> {t("voiceSplit.nextOpen")}</Button>
+          )}
+          <Button variant={openGroups > 0 ? "outline" : "default"} onClick={handleSplit} disabled={isSplitting || saveDraft.isPending || !validation.ok}>
             {isSplitting
               ? <><Loader2 className="animate-spin" /> {t("voiceSplit.splitting")}</>
               : <><Scissors /> {t("voiceSplit.split", { count: parts })}</>}

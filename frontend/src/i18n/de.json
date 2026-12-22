@@ -1,36 +1,37 @@
 {
   "nav": {
-    "home": "Start",
     "projects": "Notenprojekte",
     "jobs": "Fertige Noten",
     "mapping": "Instrumente",
-    "about": "Über",
-    "navigation": "Navigation",
-    "info": "Info"
+    "about": "Info"
   },
   "about": {
-    "badge": "Über diese Anwendung",
-    "description": "Vom Scan zum sortierten Notensatz: Stimmen erkennen, prüfen und als ZIP nach Registern ausgeben.",
-    "projectManagement": "Projekte verwalten",
-    "projectManagementDesc": "Ein Projekt sammelt alle PDFs eines Werks. Die Originale bleiben unverändert.",
-    "ocrRecognition": "Stimmen erkennen",
-    "ocrRecognitionDesc": "Instrument, Stimme, Stimmung und Notenschlüssel werden aus den Noten vorgeschlagen. Du bestätigst sie.",
-    "batchExport": "Export nach Registern",
-    "batchExportDesc": "Das ZIP enthält einen Ordner pro Register und ein Verzeichnis aller Stimmen. Die Stimmenliste gibt es auch als Tabelle.",
-    "multiLanguage": "Lokal und zweisprachig",
-    "multiLanguageDesc": "Die Verarbeitung läuft auf deinem Server. Instrumentennamen gibt es auf Deutsch und Englisch.",
-    "workflow": "Ablauf",
-    "workflowDesc": "In vier Schritten vom Scan zum ZIP.",
-    "step1Title": "1. Projekt anlegen",
-    "step1Desc": "Lege für jedes Werk ein eigenes Projekt an.",
-    "step2Title": "2. Noten hinzufügen",
-    "step2Desc": "Lade den gescannten Satz, einzelne Stimmen oder ein ZIP hoch.",
-    "step3Title": "3. Stimmen trennen",
-    "step3Desc": "Trenne einen ganzen Satz nach Stimmen, prüfe die offenen Fälle und erstelle das ZIP.",
-    "step4Title": "4. Prüfen und exportieren",
-    "step4Desc": "Kontrolliere die Zuordnungen am Notenkopf und erstelle das ZIP.",
-    "tech": "Technik",
-    "techDesc": "Die App kombiniert ein React-Frontend mit einem Python-Backend für PDF- und OCR-Verarbeitung."
+    "description": "Vom Scan zum sortierten Notensatz, auf deinem eigenen Server.",
+    "workflow": "So geht es",
+    "version": "Version",
+    "build": "Stand",
+    "development": "Entwicklung",
+    "guide": "Anleitung",
+    "source": "Quellcode",
+    "credit": "Freie Software unter der GPL-3.0. Aufgebaut auf <original>muSheetFlow von 3engel</original>.",
+    "steps": {
+      "upload": {
+        "title": "Noten",
+        "text": "Lade den gescannten Satz, einzelne Stimmen oder ein ZIP hoch."
+      },
+      "prepare": {
+        "title": "Vorbereiten",
+        "text": "Drehe schiefe Scans und teile Blätter mit zwei Seiten. Oft ist hier nichts zu tun."
+      },
+      "parts": {
+        "title": "Stimmen",
+        "text": "Trenne den Satz nach Stimmen und prüfe, was nicht sicher erkannt wurde."
+      },
+      "zip": {
+        "title": "ZIP",
+        "text": "Kontrolliere die fertigen Stimmen und lade sie nach Registern sortiert herunter."
+      }
+    }
   },
   "projects": {
     "newProject": "Neues Notenprojekt",
@@ -41,19 +42,19 @@
     "file_one": "{{count}} Datei",
     "file_other": "{{count}} Dateien",
     "delete": "Löschen",
-    "deleteTitle": "Projekt \"{{name}}\" löschen",
-    "deleteConfirm": "Möchtest du das Projekt \"{{name}}\" wirklich löschen?",
-    "deleteWarning": "Diese Aktion kann nicht rückgängig gemacht werden.",
+    "deleteTitle": "Projekt „{{name}}“ löschen?",
+    "deleteWarning": "Die hochgeladenen Noten und alle Zuweisungen werden gelöscht. Das lässt sich nicht rückgängig machen.",
     "cancel": "Abbrechen",
     "deleteForever": "Unwiderruflich löschen",
-    "created": "Projekt \"{{name}}\" wurde erstellt!",
-    "deleted": "Projekt \"{{name}}\" wurde gelöscht!",
+    "created": "Projekt „{{name}}“ angelegt",
+    "deleted": "Projekt „{{name}}“ gelöscht",
     "name": "Name des Werks",
     "empty": "Noch keine Projekte.",
     "deleteJobs_one": "Auch die fertigen Noten mit ihrem ZIP löschen",
     "deleteJobs_other": "Auch die fertigen Noten aus {{count}} Verarbeitungen mit ihren ZIPs löschen",
     "deleteJobsHint": "Ohne Häkchen bleibt unter „Fertige Noten“ alles erhalten.",
-    "jobRunning": "Die Verarbeitung dieses Projekts läuft noch. Warte, bis sie fertig ist."
+    "jobRunning": "Die Verarbeitung dieses Projekts läuft noch. Warte, bis sie fertig ist.",
+    "search": "Projekt suchen"
   },
   "project": {
     "managePdfs": "Noten",
@@ -125,11 +126,11 @@
     "continue": "Weiter zu den Stimmen"
   },
   "files": {
-    "empty": "Lade einen gescannten Satz, einzelne Stimmen oder ein ZIP hoch. Die Originale bleiben unverändert.",
+    "empty": "Ziehe einen gescannten Satz, einzelne Stimmen oder ein ZIP hierher. Die Originale bleiben unverändert.",
     "selected": "{{selected}} von {{total}} markiert",
     "deleteSelected": "Ausgewählte löschen",
     "splitVoices": "Nach Stimmen trennen",
-    "deleted": "Dateien erfolgreich gelöscht!",
+    "deleted": "Gelöscht",
     "emptyTitle": "Noten hinzufügen",
     "selectAll": "Alle Dateien auswählen",
     "select": "{{name}} auswählen",
@@ -169,14 +170,14 @@
     "manifest": "Stimmen und Schlüssel maschinenlesbar",
     "noOriginal": "Kein Original",
     "again": "Neues ZIP erstellen",
-    "editFolders": "Ordner und Dateinamen ändern"
+    "editFolders": "Ordner und Dateinamen ändern",
+    "openParts_one": "{{count}} Stimme ist noch nicht geprüft. Sie kommt so ins ZIP, wie sie jetzt eingetragen ist.",
+    "openParts_other": "{{count}} Stimmen sind noch nicht geprüft. Sie kommen so ins ZIP, wie sie jetzt eingetragen sind."
   },
   "voiceSplit": {
     "saveDraft": "Entwurf speichern",
     "draftError": "Der Prüfentwurf konnte nicht gespeichert werden. Öffne die Prüfung neu, wenn sich das PDF geändert hat.",
-    "showAllToMove": "Zum Verschieben von Seiten oder Zusammenlegen von Gruppen zuerst alle Gruppen anzeigen.",
     "closeUnsaved": "Ohne Speichern verlassen",
-    "onlyOpen": "Nur offene Fälle",
     "noOpen": "Alles geprüft",
     "markReviewed": "Als geprüft markieren",
     "reopenReview": "Erneut prüfen",
@@ -205,10 +206,11 @@
       "cover": "Deckblatt",
       "instrument_list": "Instrumentenverzeichnis",
       "advertisement": "Werbung",
-      "unknown": "Unbekannte Seite"
+      "unknown": "Unbekannte Seite",
+      "blank": "Leere Seite"
     },
     "title": "Stimmen prüfen: {{filename}}",
-    "description": "Prüfe Instrument, Stimme und Schlüssel. Seiten verschiebst du mit den Pfeilen in die Nachbargruppe.",
+    "description": "Prüfe die markierten Stimmen. Sicher erkannte sind zugeklappt.",
     "progress": {
       "open": "PDF und Entwurf prüfen",
       "render": "Seiten und Vorschaubilder vorbereiten",
@@ -276,7 +278,10 @@
     "keepPageNumber": "Seite {{n}} wieder aufnehmen",
     "skipped": "Weggelassen",
     "skippedCount_one": "{{count}} weggelassen",
-    "skippedCount_other": "{{count}} weggelassen"
+    "skippedCount_other": "{{count}} weggelassen",
+    "showAll": "Alle Stimmen aufklappen",
+    "nextOpen": "Nächste offene Stimme",
+    "openIsConfirmed": "Beim Erstellen gelten auch die offenen Stimmen als geprüft."
   },
   "review": {
     "include": "Ins ZIP aufnehmen",
@@ -287,7 +292,6 @@
     "addTerm": "Für {{instrument}} speichern",
     "termSaved": "Schreibweise gespeichert.",
     "termError": "Bitte den Begriff ohne Nummer oder Stimmung prüfen. Bereits belegte Begriffe bleiben unverändert.",
-    "summary": "{{pages}} Seiten · {{parts}} Stimmen · {{duplicates}} weitere Kopien",
     "check": "Prüfen",
     "checked": "Geprüft",
     "duplicate": "Identisches PDF wie {{file}}. Auswahl im ZIP prüfen.",
@@ -308,26 +312,19 @@
     "previousPage": "Vorherige Seite",
     "nextPage": "Nächste Seite",
     "checkedParts": "Geprüfte Stimmen ({{count}})",
-    "checkedHint": "Hier ist nichts mehr zu tun. Zum Korrigieren eine Stimme aufklappen."
+    "checkedHint": "Hier ist nichts mehr zu tun. Zum Korrigieren eine Stimme aufklappen.",
+    "partCount_one": "{{count}} Stimme",
+    "partCount_other": "{{count}} Stimmen",
+    "copyCount_one": "{{count}} weitere Kopie",
+    "copyCount_other": "{{count}} weitere Kopien"
   },
   "upload": {
-    "error": "Die PDF-Datei konnte nicht hochgeladen werden.",
     "addPdfs": "PDF oder ZIP hinzufügen",
-    "title": "PDFs und ZIP-Archive hochladen",
-    "description": "Ein Werk pro Projekt. Ordner im ZIP helfen bei der Zuordnung. Nur PDFs werden importiert.",
-    "dropHere": "Dateien hier loslassen",
-    "dragDrop": "PDFs oder ZIP hier ablegen",
-    "multipleAllowed": "Mehrere Dateien sind möglich. Bereits ausgewählte Dateien bleiben in der Warteschlange erhalten.",
-    "selectFiles": "Dateien auswählen",
-    "queue": "Warteschlange",
-    "noFiles": "Noch keine Dateien ausgewählt.",
-    "filesReady": "{{count}} Datei(en) bereit zum Upload.",
-    "clearQueue": "Warteschlange leeren",
-    "remove": "{{name}} entfernen",
-    "uploading": "Dateien werden hochgeladen",
-    "startUpload": "Upload starten",
-    "cancel": "Abbrechen",
-    "success": "{{count}} PDF(s) importiert."
+    "error": "Hochladen fehlgeschlagen",
+    "rejected": "Nur PDF- und ZIP-Dateien sind möglich",
+    "uploading": "Wird hochgeladen… {{progress}} %",
+    "success_one": "{{count}} PDF hinzugefügt",
+    "success_other": "{{count}} PDFs hinzugefügt"
   },
   "export": {
     "deskew": "Auto-Begradigung",
@@ -352,44 +349,27 @@
   },
   "jobs": {
     "title": "Fertige Noten",
-    "project": "Projekt",
-    "status": "Status",
-    "refresh": "Liste aktualisieren",
-    "assignInstruments": "Stimmen prüfen",
-    "downloadZip": "ZIP herunterladen",
-    "deleteJob": "Löschen",
     "noJobs": "Noch keine fertigen Noten. Sie entstehen, wenn du in einem Projekt den Schritt „ZIP“ öffnest.",
-    "deleteTitle": "Fertige Noten „{{name}}“ löschen",
-    "deleteConfirm": "Sollen die fertigen Noten „{{name}}“ mit ihrem ZIP gelöscht werden? Die Noten im Projekt bleiben erhalten.",
-    "cancel": "Abbrechen",
-    "deleteForever": "Unwiderruflich löschen",
+    "deleteTitle": "Fertige Noten „{{name}}“ löschen?",
+    "deleteConfirm": "Auch das ZIP wird gelöscht. Die Noten im Projekt bleiben erhalten.",
     "deleted": "Fertige Noten „{{name}}“ gelöscht",
-    "actions": "Aktionen für {{name}}",
-    "created": "Erstellt"
+    "description": "Die Ergebnisse aller Projekte, das neueste zuerst.",
+    "zip": "ZIP"
   },
   "jobDetail": {
-    "assignInstruments": "Stimmen prüfen",
-    "outputLanguage": "Ausgabesprache",
     "outputLanguageDesc": "In dieser Sprache werden die Instrumente für Dateinamen ausgegeben.",
-    "german": "Deutsch",
-    "english": "English",
     "save": "Erneut speichern",
     "downloadZip": "ZIP herunterladen",
     "finalized": "ZIP erstellt. Du kannst es jetzt herunterladen.",
-    "topPlacement": "Vorschau nach unten verschieben",
-    "leftPlacement": "Vorschau nach rechts verschieben",
     "downloadSingleVoice": "Einzelne Stimme herunterladen",
     "assignHint": "Kontrolliere die offenen Stimmen am Notenkopf. Danach erstellst du das ZIP, sortiert nach Registern.",
     "saved": "Gespeichert",
-    "viewSettings": "Sprache und Vorschau",
-    "outputLanguageLocked": "Die Änderungen werden noch gespeichert.",
     "processing": "Stimmen werden verarbeitet",
     "processingHint": "Du kannst die Seite verlassen. Die Verarbeitung läuft im Hintergrund weiter.",
     "failed": "„{{project}}“ konnte nicht verarbeitet werden",
     "allChecked": "Alles geprüft. Du kannst jetzt das ZIP erstellen.",
     "ocrText": "Erkannter Text: {{text}}",
-    "saving": "Wird gespeichert…",
-    "previewSettings": "Vorschau verschieben"
+    "saving": "Wird gespeichert…"
   },
   "mapping": {
     "title": "Instrumente",
@@ -408,9 +388,8 @@
   "status": {
     "processing": "In Arbeit",
     "waitingAssignment": "Bereit zum Prüfen",
-    "completed": "Abgeschlossen",
-    "error": "Fehler: {{error}}",
-    "pending": "Ausstehend"
+    "completed": "ZIP erstellt",
+    "failed": "Fehlgeschlagen"
   },
   "common": {
     "tryAgain": "Erneut versuchen",
@@ -460,15 +439,14 @@
     "hint": "Wird automatisch gespeichert und beim Erstellen des ZIP übernommen."
   },
   "parts": {
-    "description": "Einen Satz mit mehreren Stimmen trennst du hier nach Stimmen. Bei einem PDF mit nur einer Stimme klappst du die Zeile auf und trägst sie ein. Ohne Angabe schlägt die Verarbeitung eine vor.",
-    "assigned": "Zugewiesen",
-    "automatic": "Vorschlag bei Verarbeitung",
+    "description": "Einen ganzen Satz trennst du hier nach Stimmen. Enthält ein PDF nur eine Stimme, klappe die Zeile auf und trage sie ein.",
+    "automatic": "Wird vorgeschlagen",
     "draft": "Prüfung offen",
     "resume": "Prüfung fortsetzen",
     "splitAgain": "Neu trennen",
     "apply": "Übernehmen",
     "header": "Kopf der ersten Seite",
-    "remove": "{{name}} löschen",
+    "remove": "Stimme löschen",
     "saveError": "Stimme nicht gespeichert"
   },
   "zip": {

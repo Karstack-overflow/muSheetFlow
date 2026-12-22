@@ -2,12 +2,8 @@
 interface ImportMetaEnv {
   readonly PACKAGE_VERSION: string;
 
-  readonly VITE_APP_TITLE: string;
-  readonly VITE_APP_DESCRIPTION: string;
-
-
-
-  // more env variables...
+  /** When and from which commit the image was built, empty in development. */
+  readonly BUILD: string;
 }
 
 interface ImportMeta {

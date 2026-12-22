@@ -1,56 +1,49 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { Input } from "@/components/ui/input";
+import { useTranslation } from "react-i18next";
+import { Loader2, Music, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { JobStatus } from "@/components/StatusBadges";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import {
-  AlertCircleIcon,
-  Loader2,
-  Music,
-  Plus,
-  Trash2,
-} from "lucide-react";
-import {
-  isJobRunning,
-  jobsQueryOptions,
-  projectsQueryOptions,
-  projectCreateMutationOptions,
-  projectDeleteMutationOptions,
-} from "../../lib/queries";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { newestByProject } from "@/lib/jobs";
+import {
+  isJobRunning, jobsQueryOptions, projectCreateMutationOptions, projectDeleteMutationOptions, projectsQueryOptions,
+} from "@/lib/queries";
+import type { Project } from "@/lib/types";
 import { queryClient } from "@/main";
-import { Project } from "@/lib/types";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { toast } from "sonner";
-import { useTranslation } from "react-i18next";
+
+/** From this number on, a search field finds a project faster than looking through the cards. */
+const SEARCH_FROM = 9;
 
 export const Route = createFileRoute("/projects/")({
   component: RouteComponent,
-  loader: async ({ context: { queryClient } }) => {
-    return await queryClient.ensureQueryData(projectsQueryOptions());
-  },
+  loader: ({ context: { queryClient } }) => queryClient.ensureQueryData(projectsQueryOptions()),
 });
 
 function RouteComponent() {
   const [newProjectName, setNewProjectName] = useState("");
   const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
   const [deleteJobs, setDeleteJobs] = useState(false);
-  const jobs = useQuery({ ...jobsQueryOptions(), enabled: projectToDelete !== null });
+  const [search, setSearch] = useState("");
+  const jobs = useQuery({
+    ...jobsQueryOptions(),
+    refetchInterval: ({ state }) => (state.data?.some(isJobRunning) ? 1500 : false),
+  });
+  const newestJob = newestByProject(jobs.data ?? []);
   const projectJobs = (jobs.data ?? []).filter((job) => job.project.trim() === projectToDelete?.name.trim());
   const jobRunning = projectJobs.some(isJobRunning);
   const { data: projects } = useSuspenseQuery(projectsQueryOptions());
   const navigate = useNavigate({ from: Route.fullPath });
   const { t } = useTranslation();
   const name = newProjectName.trim();
+  const shown = projects.filter((project) => project.name.toLowerCase().includes(search.trim().toLowerCase()));
 
   const newProjectMutation = useMutation({
     ...projectCreateMutationOptions(),
@@ -96,10 +89,16 @@ function RouteComponent() {
       </form>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold">{t("projects.continueProject")}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold">{t("projects.continueProject")}</h2>
+          {projects.length >= SEARCH_FROM && (
+            <Input type="search" className="max-w-64" value={search} onChange={(event) => setSearch(event.target.value)}
+              aria-label={t("projects.search")} placeholder={t("projects.search")} />
+          )}
+        </div>
         {projects.length === 0 && <p className="text-muted-foreground">{t("projects.empty")}</p>}
         <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {projects.map((project) => (
+          {shown.map((project) => (
             <li key={project.name}
               className="relative flex items-center gap-3 rounded-xl border bg-card p-4 transition-colors focus-within:border-primary hover:border-primary">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -111,7 +110,11 @@ function RouteComponent() {
                   className="block truncate font-medium outline-none after:absolute after:inset-0">
                   {project.name}
                 </Link>
-                <p className="text-sm text-muted-foreground">{t("projects.file", { count: project.file_count })}</p>
+                <div className="mt-0.5 flex h-5 items-center gap-2 text-sm text-muted-foreground">
+                  {newestJob.has(project.name)
+                    ? <JobStatus job={newestJob.get(project.name)!} />
+                    : t("projects.file", { count: project.file_count })}
+                </div>
               </div>
               <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-destructive"
                 aria-label={t("projects.deleteTitle", { name: project.name })} title={t("projects.delete")}
@@ -132,27 +135,8 @@ function RouteComponent() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>
-              {t("projects.deleteTitle", { name: projectToDelete?.name })}
-            </DialogTitle>
-            <DialogDescription
-              className="flex flex-col gap-2"
-              render={<div />}
-            >
-              <p>
-                {t("projects.deleteConfirm", { name: projectToDelete?.name })}
-              </p>
-              <Alert
-                variant="destructive"
-                className="max-w-md"
-              >
-                <AlertCircleIcon />
-
-                <AlertDescription>
-                  {t("projects.deleteWarning")}
-                </AlertDescription>
-              </Alert>
-            </DialogDescription>
+            <DialogTitle>{t("projects.deleteTitle", { name: projectToDelete?.name })}</DialogTitle>
+            <DialogDescription>{t("projects.deleteWarning")}</DialogDescription>
           </DialogHeader>
           {jobRunning ? (
             <p role="status" className="rounded-lg bg-amber-500/10 p-3 text-sm">{t("projects.jobRunning")}</p>

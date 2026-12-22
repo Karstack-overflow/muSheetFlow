@@ -1,79 +1,32 @@
+import { Fragment } from "react";
 import { Link, useMatches } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-
-import { Home } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { Fragment } from "react/jsx-runtime";
 import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator
+  Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator,
 } from "../ui/breadcrumb";
 
-export function AppBreadcrumb({ classname }: { classname?: string }) {
-  const matches = useMatches();
+/** Where the page is, for example "Projects / Radetzky March". */
+export function AppBreadcrumb() {
   const { t } = useTranslation();
-
+  const matches = useMatches();
   if (matches.some((match) => match.status === "pending")) return null;
 
-  const matchesWithCrumbs = matches.filter(
-    (match) =>
-      match.staticData?.title !== undefined ||
-      match.staticData?.getDynamicTitle !== undefined
-  );
-
-  const homeContent = (path: string, crumb: string) => {
-    return path === "/" ? <Home size="16" /> : crumb;
-  };
-
+  const crumbs = matches.flatMap((match) => {
+    const { title, getDynamicTitle } = match.staticData ?? {};
+    const text = getDynamicTitle?.(match) ?? (title && t(title));
+    return text ? [{ id: match.id, to: match.pathname, text }] : [];
+  });
   return (
     <Breadcrumb>
       <BreadcrumbList>
-        {matchesWithCrumbs.map((match, index) => {
-          const isLast = index === matchesWithCrumbs.length - 1;
-          const crumbFn = match.staticData?.getDynamicTitle;
-
-          const crumb =
-            typeof crumbFn === "function"
-              ? crumbFn(match)
-              : t(match.staticData.title || "[UNSET]");
-          return (
-            <Fragment key={match.id}>
-              {!isLast && (
-                <>
-                  <BreadcrumbItem className={cn(classname, "hidden md:block")}>
-                    <BreadcrumbLink
-                      render={
-                        <Link
-                          to={match.pathname}
-                          title={crumb}
-                          className={cn(classname, "hover:text-foreground")}
-                        >
-                          {homeContent(match.pathname, crumb)}
-                        </Link>
-                      }
-                    ></BreadcrumbLink>
-                  </BreadcrumbItem>
-                  <BreadcrumbSeparator
-                    className={cn(classname, "hidden md:block")}
-                  >
-                    /
-                  </BreadcrumbSeparator>
-                </>
-              )}
-              {isLast && (
-                <BreadcrumbItem>
-                  <BreadcrumbPage className={classname}>
-                    {homeContent(match.pathname, crumb)}
-                  </BreadcrumbPage>
-                </BreadcrumbItem>
-              )}
-            </Fragment>
-          );
-        })}
+        {crumbs.map(({ id, to, text }, index) => index < crumbs.length - 1 ? (
+          <Fragment key={id}>
+            <BreadcrumbItem><BreadcrumbLink render={<Link to={to} />}>{text}</BreadcrumbLink></BreadcrumbItem>
+            <BreadcrumbSeparator>/</BreadcrumbSeparator>
+          </Fragment>
+        ) : (
+          <BreadcrumbItem key={id}><BreadcrumbPage>{text}</BreadcrumbPage></BreadcrumbItem>
+        ))}
       </BreadcrumbList>
     </Breadcrumb>
   );

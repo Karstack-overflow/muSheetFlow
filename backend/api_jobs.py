@@ -1,19 +1,23 @@
+import io
+import json
+import os
+import shutil
+import threading
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import pymupdf as fitz
+from pydantic import BaseModel
+
+from core import processor
 from core.project_files import pdf_filename, project_voice_lock, split_source_marker
 from core.pdf_preparation import ReviewSource
 from core.voice_assignments import (
     load_confirmed_assignment, load_voice_record, normalize_assignment, update_confirmed_assignment,
 )
 from core.score_import import read_source, suggest_part
-from pydantic import BaseModel
-import os
-import shutil
-import uuid
-import pymupdf as fitz
-import json
-import threading
-from pathlib import Path
-from tempfile import TemporaryDirectory
-from concurrent.futures import ThreadPoolExecutor
 
 class ExportJobRequest(BaseModel):
     rotation: int = 0
@@ -34,7 +38,7 @@ class ExportJobRequest(BaseModel):
         return self.model_dump(exclude={"automatic", "target_language"}) | {"rendering": _RENDERING}
 
 # Raise when the processing draws pages differently, so that older pages are not reused.
-_RENDERING = 1
+_RENDERING = 2
 
 jobs_db = {}
 DATA_DIR = os.getenv("DATA_DIR", "../data")
@@ -60,11 +64,10 @@ def save_job_meta(job_id):
     write_job_json(Path(OUTPUT_DIR) / job_id / "job_meta.json", jobs_db[job_id].copy())
 
 
-def load_jobs(*, recover_interrupted=False):
+def load_jobs():
+    """Read the saved jobs at the start. A job that was running is recovered or marked as failed."""
     for meta_path in Path(OUTPUT_DIR).glob("*/job_meta.json"):
         job_id = meta_path.parent.name
-        if not recover_interrupted and jobs_db.get(job_id, {}).get("status") in {"pending", "processing"}:
-            continue
         try:
             with meta_path.open(encoding="utf-8") as file:
                 job = json.load(file)
@@ -72,7 +75,7 @@ def load_jobs(*, recover_interrupted=False):
             continue
         if not isinstance(job, dict):
             continue
-        if recover_interrupted and job.get("status") in {"pending", "processing"}:
+        if job.get("status") in {"pending", "processing"}:
             try:
                 with meta_path.with_name("results.json").open(encoding="utf-8") as file:
                     results = json.load(file)
@@ -156,9 +159,6 @@ def _process_single_file(filename, project_path, job_dir, req, previous=None):
     A voice confirmed in the split dialog keeps its confirmed fields, including
     intentionally empty ones. OCR only suggests assignments for other PDFs.
     """
-    from core.processor import process_pdf_document_pct, extract_instrument_name_ocr, read_header_ocr
-    import io
-
     source_path = os.path.join(project_path, filename)
 
     record = load_voice_record(project_path, filename) or {}
@@ -168,7 +168,7 @@ def _process_single_file(filename, project_path, job_dir, req, previous=None):
         if reused:
             return reused
     preparation = ReviewSource.load(Path(source_path)).plan
-    out_bytes, first_page_cropped = process_pdf_document_pct(
+    out_bytes, first_page_cropped = processor.process_pdf_document_pct(
         source_path,
         base_rotation=req.rotation,
         do_split=req.do_split and not record.get("source_regions") and not preparation.cuts(),  # Already cut.
@@ -176,7 +176,6 @@ def _process_single_file(filename, project_path, job_dir, req, previous=None):
         crop_y=req.crop["y"],
         crop_w=req.crop["width"],
         crop_h=req.crop["height"],
-        target_language=req.target_language,
         auto_deskew_after=req.auto_deskew,
         auto_contrast=req.auto_enhance,
         remove_white_pages=req.remove_white_pages,
@@ -198,11 +197,11 @@ def _process_single_file(filename, project_path, job_dir, req, previous=None):
     if source:
         suggestion = suggest_part(
             source_path, source, req.target_language,
-            read_scan=(lambda: read_header_ocr(first_page_cropped)) if first_page_cropped is not None else None,
+            read_scan=(lambda: processor.read_header_ocr(first_page_cropped)) if first_page_cropped is not None else None,
         )
     if first_page_cropped is not None:
         if confirmed is None and not source:
-            mapped_info, raw_text = extract_instrument_name_ocr(
+            mapped_info, raw_text = processor.extract_instrument_name_ocr(
                 first_page_cropped, target_language=req.target_language
             )
         img_preview = io.BytesIO()
@@ -238,6 +237,13 @@ def active_pdfs(project_path):
     }
 
 
+def _score_order(project_path, filename):
+    """Parts of a split score in the order of the score instead of the alphabet."""
+    record = load_voice_record(project_path, filename) or {}
+    source, pages = record.get("source"), record.get("pages")
+    return (source, min(pages), filename) if source and pages else (filename, -1, filename)
+
+
 def outdated_inputs(job, project_path):
     """Names of PDFs added, removed, changed or assigned differently since the job read them."""
     inputs = job.get("inputs")
@@ -266,7 +272,7 @@ def background_export_task(job_id: str, project_name: str, req: ExportJobRequest
             jobs_db[job_id]["assignments"] = {
                 name: fields for name in inputs if (fields := load_confirmed_assignment(project_path, name))
             }
-            pdf_files = list(inputs)
+            pdf_files = sorted(inputs, key=lambda name: _score_order(project_path, name))
             # Pages of the last run whose PDF, preparation and settings are the same.
             last = latest_job(project_name, finished=True, before=job_id)
             same = {}
@@ -295,7 +301,7 @@ def background_export_task(job_id: str, project_name: str, req: ExportJobRequest
                 f.add_done_callback(_on_done)
                 futures.append((filename, f))
 
-            # Collect results in original filename order
+            # Collect results in the order of the files
             seen = {}
             for filename, future in futures:
                 result = future.result()  # A missing part must fail the job, never disappear silently.

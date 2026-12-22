@@ -46,7 +46,7 @@ export function toReviewGroups(groups: VoiceGroup[]): ReviewGroup[] {
     name: g.name,
     // Unresolved pages start without an instrument, so they are not sent as confirmed.
     assignment: {
-      instrument: g.instrument === "Unknown_Instrument" ? "" : g.instrument,
+      instrument: isUnknown(g.instrument) ? "" : g.instrument,
       voice: g.voice,
       key: g.key,
       clef: g.clef ?? "",
@@ -58,8 +58,7 @@ export function toReviewGroups(groups: VoiceGroup[]): ReviewGroup[] {
     reviewReasons: g.review_reasons,
     copySet: g.copy?.of,
     copy: g.copy ? { number: g.copy.number, count: g.copy.count } : undefined,
-    excluded: g.kind === "cover" || g.kind === "instrument_list" || g.kind === "advertisement"
-      || (g.copy?.number ?? 1) > 1,
+    excluded: ["cover", "instrument_list", "advertisement", "blank"].includes(g.kind ?? "") || (g.copy?.number ?? 1) > 1,
     pages: g.pages.map((p, idx) => ({
       page: p,
       thumbnail: g.thumbnails[idx],
@@ -165,8 +164,12 @@ export function removeVoiceGroup(
   );
 }
 
+/** Names the recognition uses for "not found". */
+export const isUnknown = (name: string | undefined) =>
+  ["unknown", "unknown_instrument"].includes((name ?? "").trim().toLowerCase());
+
 export function hasInstrument(result: JobResult) {
-  return !["", "unknown", "unknown_instrument"].includes(result.instrument.trim().toLowerCase());
+  return !!result.instrument.trim() && !isUnknown(result.instrument);
 }
 
 function agreedByEvidence(result: JobResult) {

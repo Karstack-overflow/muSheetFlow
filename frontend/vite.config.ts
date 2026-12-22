@@ -4,11 +4,9 @@ import packageJson from './package.json';
 import { tanstackRouter } from '@tanstack/router-vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'path';
-import { devtools } from '@tanstack/devtools-vite'
 
 export default defineConfig({
   plugins: [
-    devtools(),
     tanstackRouter({
       target: 'react',
       autoCodeSplitting: true,
@@ -22,7 +20,8 @@ export default defineConfig({
     },
   },
   define: {
-    'import.meta.env.PACKAGE_VERSION': JSON.stringify(packageJson.version)
+    'import.meta.env.PACKAGE_VERSION': JSON.stringify(packageJson.version),
+    'import.meta.env.BUILD': JSON.stringify(process.env.APP_BUILD ?? ''),
   },
   server: {
     port: 3000,

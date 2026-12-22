@@ -1,19 +1,17 @@
-import asyncio
-import io
 import json
 import os
 import shutil
 import uuid
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, List, Literal, Optional
 from urllib.parse import quote
 from uuid import UUID
 
 import pymupdf as fitz
-import uvicorn
 from fastapi import BackgroundTasks, Body, Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
 
@@ -28,14 +26,6 @@ from core.part_options import PartOptions, load_part_options, save_part_options
 from core.export_settings import ExportSettings, load_export_settings, save_export_settings
 from core.mapping import add_instrument_term, load_mapping, save_mapping, standardize_name
 from core.pdf_preparation import Preparation, ReviewSource, StaleReview, crop_page, preparation_path
-from core.processor import (
-    deskew_image,
-    extract_instrument_name_ocr,
-    generate_overlay,
-    is_landscape_pil,
-    pdf_page_to_image,
-    split_image_vertically,
-)
 from core.project_files import pdf_filename, project_voice_lock, split_source_marker
 from core.score_import import import_files, source_path
 from core.voice_assignments import (
@@ -51,7 +41,7 @@ os.makedirs(UPLOAD_DIR, exist_ok=True)
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
 
-load_jobs(recover_interrupted=True)
+load_jobs()
 
 
 def validate_project_name(name: str) -> str:
@@ -118,6 +108,8 @@ async def get_project_settings(project_name: str):
             settings = json.load(f)
         if all(settings.get(name) == value for name, value in _FORMER_CROP.items()):
             settings.update(_FULL_PAGE)
+        if settings.get("output_format") == "As Cropped":  # Former spelling, which gave A4 pages.
+            settings["output_format"] = "As cropped"
         return settings
     return ProjectSettings().model_dump()
 
@@ -144,7 +136,7 @@ async def create_project(project: ProjectCreate):
 async def upload_files(project_name: str, files: List[UploadFile] = File(...)):
     project_path = os.path.join(UPLOAD_DIR, project_name)
     if not os.path.exists(project_path):
-        return {"error": "Project not found"}
+        raise HTTPException(404, "Project not found")
 
     try:
         saved_files = import_files(Path(project_path), files)
@@ -158,11 +150,20 @@ async def upload_files(project_name: str, files: List[UploadFile] = File(...)):
     return {"status": "success", "saved_files": saved_files}
 
 
+@lru_cache(maxsize=4096)
+def _page_count(path: Path, modified: int):
+    try:
+        with fitz.open(path) as document:
+            return document.page_count
+    except (RuntimeError, ValueError):
+        return None
+
+
 @app.get("/projects/{project_name}/files")
 def list_files(project_name: str):
     project_path = os.path.join(UPLOAD_DIR, project_name)
     if not os.path.exists(project_path):
-        return {"error": "Project not found"}
+        raise HTTPException(404, "Project not found")
 
     files = []
     for f in os.listdir(project_path):
@@ -181,6 +182,8 @@ def list_files(project_name: str):
                 # What the split review confirmed for this part; the export reads the same record.
                 "assignment": normalize_assignment(record.get("assignment")),
                 "source": record.get("source"),
+                "source_pages": record.get("pages"),
+                "page_count": _page_count(file_path, stat.st_mtime_ns),
                 "split_source": split_source_marker(project_path, f).is_file(),
                 "prepared": preparation_path(file_path).is_file(),
                 "draft": voice_draft_path(file_path).is_file(),
@@ -407,7 +410,7 @@ async def split_voices(
 async def delete_files(project_name: str, files: List[str] = Body(...)):
     project_path = os.path.join(UPLOAD_DIR, project_name)
     if not os.path.exists(project_path):
-        return {"error": "Project not found"}
+        raise HTTPException(404, "Project not found")
 
     if not all(pdf_filename(file) for file in files):
         raise HTTPException(400, "Only project PDF filenames can be deleted")
@@ -429,112 +432,6 @@ async def delete_files(project_name: str, files: List[str] = Body(...)):
         raise HTTPException(409, "Wait for the current export or split to finish")
 
     return {"status": "success", "deleted_files": deleted_files}
-
-
-@app.get("/projects/{project_name}/overlay")
-async def get_overlay(
-    project_name: str,
-    base_rotation: int = 0,
-    do_split: bool = False,
-    single_file: bool = False,
-):
-    project_path = os.path.join(UPLOAD_DIR, project_name)
-    if not os.path.exists(project_path):
-        return Response(status_code=404)
-
-    pdf_files = [f for f in os.listdir(project_path) if pdf_filename(f)]
-    pdf_files.sort()
-
-    if single_file and pdf_files:
-        pdf_files = [pdf_files[0]]
-
-    abs_paths = [os.path.join(project_path, f) for f in pdf_files]
-    overlay_img = generate_overlay(
-        abs_paths, base_rotation=base_rotation, do_split=do_split
-    )
-
-    if overlay_img is None:
-        return Response(status_code=400, content="Could not generate overlay")
-
-    img_byte_arr = io.BytesIO()
-    # Speichere als JPEG für schnellere Übertragung im Browser
-    if overlay_img.mode in ("RGBA", "P"):
-        overlay_img = overlay_img.convert("RGB")
-    overlay_img.save(img_byte_arr, format="JPEG", quality=80)
-
-    return Response(content=img_byte_arr.getvalue(), media_type="image/jpeg", headers={"Cache-Control": "no-store"})
-
-
-class CropConfig(BaseModel):
-    unit: str
-    x: float
-    y: float
-    width: float
-    height: float
-
-
-class BatchPreviewRequest(BaseModel):
-    rotation: int = 0
-    do_split: bool = False
-    crop: CropConfig
-    target_language: str = "English"
-
-
-@app.post("/projects/{project_name}/batch_preview")
-async def batch_preview(project_name: str, req: BatchPreviewRequest):
-    project_path = os.path.join(UPLOAD_DIR, project_name)
-    if not os.path.exists(project_path):
-        return {"error": "Project not found"}
-
-    pdf_files = [f for f in os.listdir(project_path) if pdf_filename(f)]
-    results = []
-
-    for filename in sorted(pdf_files):
-        pdf_path = os.path.join(project_path, filename)
-        try:
-            pdf_document = fitz.open(pdf_path)
-            if pdf_document.page_count > 0:
-                page = pdf_document.load_page(0)
-                img_pil = pdf_page_to_image(
-                    page, dpi=150
-                )  # use 150 dpi for faster preview OCR
-                img_pil = deskew_image(img_pil, 0.0, req.rotation)
-
-                parts = (
-                    split_image_vertically(img_pil)
-                    if req.do_split and is_landscape_pil(img_pil)
-                    else [img_pil]
-                )
-
-                for idx, part in enumerate(parts):
-                    w, h = part.size
-                    # Apply percentage crop
-                    left = int((req.crop.x / 100) * w)
-                    top = int((req.crop.y / 100) * h)
-                    right = int(((req.crop.x + req.crop.width) / 100) * w)
-                    bottom = int(((req.crop.y + req.crop.height) / 100) * h)
-
-                    cropped = part.crop((left, top, right, bottom))
-                    mapped_name, raw_text = extract_instrument_name_ocr(
-                        cropped, target_language=req.target_language
-                    )
-
-                    # Store result
-                    res_filename = (
-                        filename if not req.do_split else f"{filename} (Part {idx+1})"
-                    )
-                    results.append(
-                        {
-                            "filename": res_filename,
-                            "raw_ocr": raw_text,
-                            "mapped_instrument": mapped_name,
-                        }
-                    )
-            pdf_document.close()
-        except Exception as e:
-            results.append({"filename": filename, "error": str(e)})
-
-    return {"results": results}
 
 
 # --- JOBS API ---
@@ -564,7 +461,6 @@ async def start_export(
     return {"job_id": job_id}
 
 
-
 @app.get("/projects/{project_name}/processing")
 def project_processing(project_name: str):
     """The newest job of a project and the PDFs that changed since it read them."""
@@ -576,32 +472,9 @@ def project_processing(project_name: str):
     return {"job": job, "outdated_files": outdated_inputs(job, project_path) if ready else []}
 
 
-@app.get("/jobs/stream")
-async def jobs_stream(request: Request):
-    async def event_generator():
-        while True:
-            if await request.is_disconnected():
-                break
-            try:
-                # convert dict values to list
-                jobs_list = list(jobs_db.values())
-                yield f"data: {json.dumps(jobs_list)}\n\n"
-            except Exception:
-                pass
-            await asyncio.sleep(1.0)
-
-    return StreamingResponse(event_generator(), media_type="text/event-stream")
-
-
 @app.get("/jobs")
 async def list_jobs():
     return list(jobs_db.values())
-
-
-@app.put("/jobs")
-async def refresh_jobs():
-    load_jobs()
-    return {"status": "success", "message": "Jobs refreshed from disk"}
 
 
 @app.get("/jobs/{job_id}")
@@ -612,17 +485,12 @@ async def get_job_status(job_id: str):
 
 
 @app.get("/jobs/{job_id}/download")
-async def download_job(job_id: str):
-    if job_id not in jobs_db:
-        return Response(status_code=404)
-    job = jobs_db[job_id]
-    if job["status"] != "completed":
-        return {"error": "Job not completed"}
-
-    zip_path = os.path.join(OUTPUT_DIR, job["result_file"])
-    return FileResponse(
-        zip_path, media_type="application/zip", filename=job["result_file"]
-    )
+def download_job(job_id: str):
+    job = jobs_db.get(job_id)
+    path = os.path.join(OUTPUT_DIR, job["result_file"]) if job and job.get("result_file") else ""
+    if not os.path.isfile(path):
+        raise HTTPException(404, "ZIP not found")
+    return FileResponse(path, media_type="application/zip", filename=f"{job['project']}.zip")
 
 
 @app.get("/jobs/{job_id}/files/{filename}/pages/{page_index}")
@@ -641,7 +509,7 @@ def job_page_preview(job_id: str, filename: str, page_index: int):
 
 
 @app.get("/jobs/{job_id}/download_single")
-async def download_single_job_file(job_id: str, temp_file: str, instrument: str, key: str = ""):
+def download_single_job_file(job_id: str, temp_file: str, instrument: str, key: str = ""):
     if job_id not in jobs_db:
         return Response(status_code=404)
 
@@ -742,65 +610,8 @@ async def update_part_options(options: PartOptions):
     return options
 
 
-# -- CROP PREVIEW API --
-
-@app.get("/projects/{project_name}/preview_crop")
-async def preview_crop(
-    project_name: str,
-    filename: str,
-    rotation: int = 0,
-    do_split: bool = False,
-    cx: float = 0,
-    cy: float = 0,
-    cw: float = 0,
-    ch: float = 0,
-):
-    if not pdf_filename(filename):
-        raise HTTPException(400, "A PDF filename is required")
-    project_path = os.path.join(UPLOAD_DIR, project_name)
-    pdf_path = os.path.join(project_path, filename)
-    if not os.path.exists(pdf_path):
-        return Response(status_code=404)
-
-    try:
-        pdf_document = fitz.open(pdf_path)
-        if pdf_document.page_count == 0:
-            return Response(status_code=400)
-
-        page = pdf_document.load_page(0)
-        img_pil = pdf_page_to_image(page, dpi=100)  # Fast render for small thumbnail
-        img_pil = deskew_image(img_pil, 0.0, rotation)
-
-        parts = (
-            split_image_vertically(img_pil)
-            if do_split and is_landscape_pil(img_pil)
-            else [img_pil]
-        )
-        part = parts[0]
-
-        w, h = part.size
-        left = int((cx / 100) * w)
-        top = int((cy / 100) * h)
-        right = int(((cx + cw) / 100) * w)
-        bottom = int(((cy + ch) / 100) * h)
-
-        left = max(0, min(left, w - 1))
-        right = max(left + 1, min(right, w))
-        top = max(0, min(top, h - 1))
-        bottom = max(top + 1, min(bottom, h))
-
-        cropped = part.crop((left, top, right, bottom))
-        img_byte_arr = io.BytesIO()
-        cropped.save(img_byte_arr, format="JPEG", quality=85)
-        pdf_document.close()
-
-        return Response(content=img_byte_arr.getvalue(), media_type="image/jpeg")
-    except Exception as e:
-        return Response(status_code=500, content=str(e))
-
-
 @app.delete("/projects/{project_name}")
-async def delete_project(project_name: str, delete_jobs: bool = False):
+def delete_project(project_name: str, delete_jobs: bool = False):
     """Delete a project. Its jobs and their ZIPs stay unless delete_jobs is set."""
     project_path = os.path.join(UPLOAD_DIR, project_name)
     if not os.path.isdir(project_path) and os.path.isdir(UPLOAD_DIR):
@@ -827,7 +638,7 @@ async def delete_project(project_name: str, delete_jobs: bool = False):
 
 
 @app.get("/projects")
-async def list_projects():
+def list_projects():
     if not os.path.exists(UPLOAD_DIR):
         return []
 
@@ -842,7 +653,7 @@ async def list_projects():
 
 
 @app.post("/jobs/{job_id}/language")
-async def update_job_language(job_id: str, payload: dict = Body(...)):
+def update_job_language(job_id: str, payload: dict = Body(...)):
     # payload: {"language": "English"}
     lang = payload.get("language", "Deutsch")
     if job_id not in jobs_db:
@@ -906,7 +717,7 @@ def _job_package_paths(job_id):
 
 
 @app.get("/jobs/{job_id}/export-defaults")
-async def job_export_defaults(job_id: str):
+def job_export_defaults(job_id: str):
     job, job_dir, project_dir = _job_package_paths(job_id)
     filenames = sorted(path.name for path in job_dir.iterdir()
                        if pdf_filename(path.name) and path.is_file()) if job_dir.is_dir() else []
@@ -931,12 +742,12 @@ def _plan_job_package(job_id, request):
 
 
 @app.post("/jobs/{job_id}/export-preview")
-async def preview_job_export(job_id: str, request: PackageRequest):
+def preview_job_export(job_id: str, request: PackageRequest):
     return _plan_job_package(job_id, request)[3]
 
 
 @app.post("/jobs/{job_id}/finalize")
-async def finalize_job(job_id: str, request: PackageRequest):
+def finalize_job(job_id: str, request: PackageRequest):
     job, job_dir, project_dir, preview = _plan_job_package(job_id, request)
     # The historical API accepted assignment strings without a preview.
     legacy = request.options == PackageRequest(assignments={}).options and all(
@@ -969,7 +780,3 @@ async def delete_job(job_id: str):
     delete_job_files(job, OUTPUT_DIR)
     del jobs_db[job_id]
     return {"status": "success"}
-
-
-if __name__ == "__main__":
-    uvicorn.run("api:app", host="0.0.0.0", port=8000, reload=True)

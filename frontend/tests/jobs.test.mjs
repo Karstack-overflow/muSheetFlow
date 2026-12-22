@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { newestFirst, processingRequest, settingsChanged } from "../src/lib/jobs.ts";
+import { newestByProject, newestFirst, processingRequest, settingsChanged } from "../src/lib/jobs.ts";
 
 const old = { id: "old" };
 const first = { id: "first", created_at: "2026-12-22T10:00:00+01:00" };
@@ -8,6 +8,11 @@ const second = { id: "second", created_at: "2026-12-22T09:30:00+00:00" };
 
 test("dated jobs come first, the newest at the top", () => {
   assert.deepEqual(newestFirst([old, first, second]).map(({ id }) => id), ["second", "first", "old"]);
+});
+
+test("a project shows its newest job", () => {
+  const jobs = [old, first, second].map((job) => ({ ...job, project: job === second ? "Suite" : "March" }));
+  assert.deepEqual([...newestByProject(jobs)].map(([project, { id }]) => [project, id]), [["Suite", "second"], ["March", "first"]]);
 });
 
 test("pages are outdated only after a setting that changes them", () => {

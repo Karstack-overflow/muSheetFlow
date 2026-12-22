@@ -1,11 +1,11 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { AlertCircleIcon, ChevronDown, CircleCheck, Download, FileSpreadsheet, Loader2, Save } from "lucide-react";
+import { AlertCircleIcon, CircleCheck, Download, FileSpreadsheet, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 
 import { LoadingActivity } from "@/components/LoadingActivity";
-import { SuccessBadge, WarningBadge } from "@/components/StatusBadges";
+import { ReviewSummary, SuccessBadge, WarningBadge } from "@/components/StatusBadges";
 import CheckedPart from "@/components/jobs/CheckedPart";
 import PartCard from "@/components/jobs/PartCard";
 import PartPreview from "@/components/jobs/PartPreview";
@@ -17,10 +17,9 @@ import { Progress, ProgressLabel } from "@/components/ui/progress";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { Slider } from "@/components/ui/slider";
-import { API_BASE_URL } from "@/lib/api";
 import { PART_ASSIGNMENT_FIELDS, partAssignmentOptions } from "@/lib/constants";
 import { downloadFile } from "@/lib/download";
+import { zipUrl } from "@/lib/jobs";
 import { partListCsv } from "@/lib/partList";
 import {
   isJobRunning, jobDetailsQueryOptions, jobLanguageMutationOptions, jobResultsMutationOptions,
@@ -72,29 +71,12 @@ function JobProgress({ job, embedded }: { job: Job; embedded: boolean }) {
   );
 }
 
-function OffsetSlider({ label, value, onChange }: {
-  label: string;
-  value: number;
-  onChange: (value: number) => void;
-}) {
-  return (
-    <div className="grid gap-3 text-sm">
-      <div className="flex items-center justify-between gap-2">
-        <span>{label}</span>
-        <span className="text-muted-foreground tabular-nums">{value}px</span>
-      </div>
-      <Slider value={value} onValueChange={(next) => onChange(next as number)} step={1} min={0} max={300} />
-    </div>
-  );
-}
-
 function JobEditor({ job, embedded }: { job: Job; embedded: boolean }) {
   const { t } = useTranslation();
   const { data: jobResults } = useSuspenseQuery(jobResultsQueryOptions(job.id));
   const { data: mappings } = useSuspenseQuery(mappingsQueryOptions());
   const { data: partOptions } = useSuspenseQuery(partOptionsQueryOptions());
 
-  const [previewOffset, setPreviewOffset] = useState({ top: 0, left: 0 });
   const [enlarged, setEnlarged] = useState<JobResult | null>(null);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [edits, setEdits] = useState<JobResult[] | null>(null);
@@ -157,7 +139,6 @@ function JobEditor({ job, embedded }: { job: Job; embedded: boolean }) {
 
   const card = (part: JobResult, index: number) => (
     <PartCard jobId={job.id} part={part} options={options} language={job.target_language}
-      previewOffset={previewOffset}
       onChange={(changes) => updatePart(index, changes)}
       onReviewed={(reviewed) => {
         updatePart(index, { reviewed });
@@ -179,16 +160,29 @@ function JobEditor({ job, embedded }: { job: Job; embedded: boolean }) {
     <div className="flex flex-col gap-4">
       <LoadingActivity showLoader={saveLanguage.isPending} />
       {!embedded && (
-        <div>
-          <h1 className="text-2xl font-semibold">{t("jobDetail.assignInstruments")}</h1>
-          <p className="text-sm text-muted-foreground">{t("jobDetail.assignHint")}</p>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-semibold">{job.project}</h1>
+            <p className="text-sm text-muted-foreground">{t("jobDetail.assignHint")}</p>
+          </div>
+          <Label className="font-normal" title={t("jobDetail.outputLanguageDesc")}>
+            {t("export.ocrLanguage")}
+            <Select disabled={!!edits} value={job.target_language}
+              items={{ Deutsch: t("export.german"), English: t("export.english") }}
+              onValueChange={(newLang) => newLang &&
+                saveLanguage.mutate({ newLang, jobId: job.id }, { onSuccess: () => setEdits(null) })}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Deutsch">{t("export.german")}</SelectItem>
+                <SelectItem value="English">{t("export.english")}</SelectItem>
+              </SelectContent>
+            </Select>
+          </Label>
         </div>
       )}
 
       <div className="-mx-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-background px-4 py-3 md:sticky md:top-16 md:z-10">
-        <span className="text-sm">
-          {t("review.summary", { pages: pages || "–", parts: results.length, duplicates })}
-        </span>
+        <ReviewSummary pages={pages} parts={results.length} copies={duplicates} />
         {openCount > 0
           ? <WarningBadge>{t("voiceSplit.openCount", { count: openCount })}</WarningBadge>
           : <SuccessBadge>{t("voiceSplit.noOpen")}</SuccessBadge>}
@@ -207,6 +201,8 @@ function JobEditor({ job, embedded }: { job: Job; embedded: boolean }) {
           )}
           <ScoreExportDialog
             jobId={job.id}
+            project={job.project}
+            openCount={openCount}
             results={results}
             hasZip={hasZip}
             onInclude={(index, include) => updatePart(index, { excluded: !include })}
@@ -221,42 +217,13 @@ function JobEditor({ job, embedded }: { job: Job; embedded: boolean }) {
           />
           {hasZip && (
             <Button nativeButton={false}
-              render={<a href={`${API_BASE_URL}/exports/${job.result_file}`} download />}>
+              render={<a href={zipUrl(job)} download />}>
               <Download />
               {t("jobDetail.downloadZip")}
             </Button>
           )}
         </div>
       </div>
-
-      <details className="group rounded-xl border px-4 py-3">
-        <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium">
-          <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
-          {t(embedded ? "jobDetail.previewSettings" : "jobDetail.viewSettings")}
-        </summary>
-        <div className="grid gap-6 pt-4 md:grid-cols-3">
-          {!embedded && <div className="space-y-2">
-            <Label htmlFor="output-language">{t("jobDetail.outputLanguage")}</Label>
-            <Select id="output-language" disabled={!!edits} value={job.target_language}
-              items={{ Deutsch: t("jobDetail.german"), English: t("jobDetail.english") }}
-              onValueChange={(newLang) => newLang &&
-                saveLanguage.mutate({ newLang, jobId: job.id }, { onSuccess: () => setEdits(null) })}>
-              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="Deutsch">{t("jobDetail.german")}</SelectItem>
-                <SelectItem value="English">{t("jobDetail.english")}</SelectItem>
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">
-              {t(edits ? "jobDetail.outputLanguageLocked" : "jobDetail.outputLanguageDesc")}
-            </p>
-          </div>}
-          <OffsetSlider label={t("jobDetail.topPlacement")} value={previewOffset.top}
-            onChange={(top) => setPreviewOffset((prev) => ({ ...prev, top }))} />
-          <OffsetSlider label={t("jobDetail.leftPlacement")} value={previewOffset.left}
-            onChange={(left) => setPreviewOffset((prev) => ({ ...prev, left }))} />
-        </div>
-      </details>
 
       {results.length > 0 && !openCount && (!hasZip || edits) && (
         <p role="status" className="flex items-center gap-2 rounded-xl bg-green-600/10 p-4 font-medium text-green-800 dark:text-green-300">

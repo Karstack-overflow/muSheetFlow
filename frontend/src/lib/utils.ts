@@ -6,10 +6,8 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 
-export function formatFileSize(size: number) {
-  if (size < 1024 * 1024) {
-    return `${Math.max(size / 1024, 0.1).toFixed(1)} KB`;
-  }
-
-  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+export function formatFileSize(size: number, language: string) {
+  const megabytes = size / 1024 / 1024;
+  const [value, unit] = megabytes < 1 ? [Math.max(size / 1024, 0.1), "KB"] : [megabytes, "MB"];
+  return `${value.toLocaleString(language, { maximumFractionDigits: 1 })} ${unit}`;
 }

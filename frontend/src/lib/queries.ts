@@ -86,17 +86,6 @@ export const jobLanguageMutationOptions = () => {
   })
 }
 
-export const jobRefreshMutationOptions = () => {
-  return mutationOptions({
-    mutationFn: () =>
-      api.put(`/jobs`),
-    onSuccess: () => queryClient.invalidateQueries({
-      queryKey: ["jobs"],
-      refetchType: "all",
-    }),
-  })
-}
-
 export const jobResultsMutationOptions = () => {
   return mutationOptions({
     mutationFn: ({ results, jobId }: { results: JobResult[]; jobId: string }) =>

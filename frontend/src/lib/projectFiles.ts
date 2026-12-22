@@ -1,5 +1,14 @@
 import type { FileInfo } from "./types";
 
+const firstPage = ({ source_pages: pages }: FileInfo) => (pages?.length ? Math.min(...pages) : Infinity);
+const inScoreOrder = (a: FileInfo, b: FileInfo) =>
+  firstPage(a) === firstPage(b) ? a.filename.localeCompare(b.filename) : firstPage(a) - firstPage(b);
+
+/** More pages than a single part usually has, and nobody said which part it is: probably a full set. */
+export function looksLikeSet(file: FileInfo) {
+  return !file.split_source && !file.source && !file.assignment && (file.page_count ?? 0) > 4;
+}
+
 /** Files in reading order: every split score is followed by the parts made from it. */
 export function groupFilesBySource(files: FileInfo[]): { file: FileInfo; nested: boolean }[] {
   const names = new Set(files.map((file) => file.filename));
@@ -8,7 +17,7 @@ export function groupFilesBySource(files: FileInfo[]): { file: FileInfo; nested:
   const list = (file: FileInfo, nested: boolean): { file: FileInfo; nested: boolean }[] => {
     if (listed.has(file.filename)) return [];
     listed.add(file.filename);
-    return [{ file, nested }, ...files.filter((part) => isPart(part) && part.source === file.filename)
+    return [{ file, nested }, ...files.filter((part) => isPart(part) && part.source === file.filename).sort(inScoreOrder)
       .flatMap((part) => list(part, true))];
   };
   return files.filter((file) => !isPart(file)).flatMap((file) => list(file, false));
