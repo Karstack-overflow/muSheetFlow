@@ -152,6 +152,28 @@ class PreparationFlowTests(unittest.TestCase):
         with Image.open(BytesIO(turned)) as image:
             self.assertGreater(image.width, image.height)
 
+    def test_assign_a_single_pdf_and_keep_the_origin_of_a_part(self):
+        horn = {"instrument": "Horn", "voice": "1", "key": "F", "clef": ""}
+        url = self.base + "/assignment"
+        before = {"inputs": api_jobs.active_pdfs(self.project), "assignments": {}}
+        self.assertEqual(self.client.put(url, json=horn).json()["assignment"], horn)
+        self.assertEqual(self.client.get("/projects/Test/files").json()[0]["assignment"], horn)
+        self.assertEqual(api_jobs.outdated_inputs(before, self.project), ["set.pdf"])
+        self.assertIsNone(self.client.put(url, json={"voice": "2"}).json()["assignment"])
+        self.assertEqual(api_jobs.outdated_inputs(before, self.project), [])
+        self.assertEqual(self.source.read_bytes(), self.original)
+
+        revision = self.prepare()
+        [name] = self.client.post(self.base + "/split-voices", json={
+            "groups": [{"name": "Part", "pages": [1]}], "source_revision": revision}).json()["created_files"]
+        old = load_voice_record(self.project, name)
+        part = f"/projects/Test/files/{name}/assignment"
+        with project_voice_lock(self.project):
+            self.assertEqual(self.client.put(part, json=horn).status_code, 409)
+        self.assertEqual(self.client.put(part, json=horn).status_code, 200)
+        self.assertEqual(load_voice_record(self.project, name), {**old, "assignment": horn})
+        self.assertEqual(self.client.put(url, json=horn).status_code, 409)  # Now a split source.
+
     def test_draft_requires_explicit_discard_and_stale_reviews_cannot_write(self):
         revision = self.prepare()
         draft = {"source_revision": revision, "page_count": 3, "separate_sets": [],

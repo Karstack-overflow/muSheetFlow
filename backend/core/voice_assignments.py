@@ -83,6 +83,15 @@ def load_voice_record(project_path, filename, *, source=None):
     return record
 
 
+def update_confirmed_assignment(project_path, filename, assignment):
+    """Change the assignment of a project PDF and keep where its pages came from."""
+    record = load_voice_record(project_path, filename) or {}
+    return save_confirmed_assignment(
+        project_path, filename, assignment, record.get("source"), record.get("pages"),
+        source_revision=record.get("source_revision"), source_regions=record.get("source_regions"),
+    )
+
+
 def load_confirmed_assignment(project_path, filename):
     record = load_voice_record(project_path, filename)
     return normalize_assignment(record.get("assignment")) if record else None

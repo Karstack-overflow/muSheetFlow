@@ -5,7 +5,7 @@ import type {
   VoiceAssignment, VoiceGroup, VoiceReviewDraft,
 } from "@/lib/types";
 import { queryClient } from "@/main";
-import { mutationOptions, queryOptions } from "@tanstack/react-query";
+import { mutationOptions, queryOptions, skipToken } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 function showError(action: string) {
@@ -177,19 +177,38 @@ export const voiceAnalysisProgressOptions = (project: string, filename: string, 
     gcTime: 0,
   });
 
-export const analyzeVoicesMutationOptions = () => {
-  return mutationOptions({
-    mutationFn: async ({ projectName, filename, targetLanguage, progressId }: {
-      projectName: string; filename: string; targetLanguage: string; progressId: string;
-    }) => {
+const voiceAnalysisKey = (project: string, filename: string, language: string) =>
+  ["voice-analysis", project, filename, language];
+
+/** The id under which a running analysis reports its progress. */
+export const voiceAnalysisIdOptions = (project: string, filename: string, language: string) =>
+  queryOptions<string>({
+    queryKey: ["voice-analysis-id", project, filename, language],
+    queryFn: skipToken,
+    gcTime: Infinity,
+  });
+
+/** An analysis takes minutes, so it goes on while another step or page is open. */
+export const voiceAnalysisQueryOptions = (project: string, filename: string, language: string) =>
+  queryOptions({
+    queryKey: voiceAnalysisKey(project, filename, language),
+    queryFn: async () => {
+      // getRandomValues also works on HTTP when the app is opened on the local network.
+      const id = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+        (byte) => byte.toString(16).padStart(2, "0")).join("");
+      queryClient.setQueryData(voiceAnalysisIdOptions(project, filename, language).queryKey, id);
       const res = await api.post<VoiceAnalysis | { draft: VoiceReviewDraft }>(
-        `${voiceFilePath(projectName, filename)}/analyze-voices?target_language=${encodeURIComponent(targetLanguage)}&resume_draft=true&progress_id=${progressId}`,
+        `${voiceFilePath(project, filename)}/analyze-voices?target_language=${encodeURIComponent(language)}&resume_draft=true&progress_id=${id}`,
       );
       return res.data;
     },
-    onError: showError("voiceAnalysis"),
+    staleTime: Infinity,
+    retry: false,
   });
-}
+
+/** Analyze again next time, because the PDF, its preparation or its split changed. */
+export const forgetVoiceAnalyses = (project: string, filename?: string) =>
+  queryClient.removeQueries({ queryKey: ["voice-analysis", project, ...(filename ? [filename] : [])] });
 
 export const splitVoicesMutationOptions = () => {
   return mutationOptions({

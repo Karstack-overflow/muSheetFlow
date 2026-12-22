@@ -1,56 +1,52 @@
-import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useIsMutating, useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Copy, Loader2, Scissors } from "lucide-react";
+import { ArrowLeft, Copy, Loader2, Scissors } from "lucide-react";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "../ui/dialog";
 import VoiceGroupCard from "./VoiceGroupCard";
 import VoicePagePreview from "./VoicePagePreview";
-import { PART_ASSIGNMENT_FIELDS, partAssignmentOptions } from "@/lib/constants";
+import { useAssignmentOptions } from "./useAssignmentOptions";
+import { PART_ASSIGNMENT_FIELDS } from "@/lib/constants";
 import { SuccessBadge, WarningBadge } from "../StatusBadges";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Label } from "../ui/label";
 import { Progress, ProgressLabel } from "../ui/progress";
-import { analyzeVoicesMutationOptions, mappingsQueryOptions, partOptionsQueryOptions, splitVoicesMutationOptions, voiceAnalysisProgressOptions } from "@/lib/queries";
+import {
+  forgetVoiceAnalyses, splitVoicesMutationOptions, voiceAnalysisIdOptions, voiceAnalysisProgressOptions,
+  voiceAnalysisQueryOptions, voiceFilePath,
+} from "@/lib/queries";
 import { queryClient } from "@/main";
-import { api } from "@/lib/api";
+import { api, serverMessage } from "@/lib/api";
 import {
   assignmentName, copyTargets, isFurtherCopy, isOpenForReview, joinAsCopy, pageRange, removeVoiceGroup, splitVoiceGroup,
   toReviewGroups, type ReviewGroup,
 } from "@/lib/voiceReview";
-import type { VoiceAssignment, VoiceReviewDraft } from "@/lib/types";
+import type { VoiceAnalysis, VoiceAssignment, VoiceReviewDraft } from "@/lib/types";
 
-export default function SplitByVoicesDialog({
-  project,
-  filename,
-  targetLanguage,
-  open,
-  onOpenChange,
-}: {
+type ReviewProps = {
   project: string;
   filename: string;
   targetLanguage: string;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onClose: () => void;
+};
+
+/** Changes are saved as a draft by themselves, also when the page is left. */
+function Review({ project, filename, targetLanguage, onClose, analysis }: ReviewProps & {
+  analysis: VoiceAnalysis | { draft: VoiceReviewDraft };
 }) {
   const { t } = useTranslation();
-  const [groups, setGroups] = useState<ReviewGroup[]>([]);
-  const [pageCount, setPageCount] = useState<number>(0);
-  const [sourceRevision, setSourceRevision] = useState("");
+  const [initial] = useState(() => "draft" in analysis
+    ? { groups: analysis.draft.groups as ReviewGroup[], separateSets: new Set(analysis.draft.separate_sets) }
+    : { groups: toReviewGroups(analysis.groups), separateSets: new Set<number>() });
+  const { page_count: pageCount, source_revision: sourceRevision } = "draft" in analysis ? analysis.draft : analysis;
+  const [groups, setGroups] = useState(initial.groups);
   const [previewPage, setPreviewPage] = useState<ReviewGroup["pages"][number] | null>(null);
   const [onlyOpen, setOnlyOpen] = useState(false);
-  const [saved, setSaved] = useState<{ groups: ReviewGroup[]; separateSets: Set<number> } | null>(null);
+  const [saved, setSaved] = useState(initial);
   // Copy sets shown as one card per copy; all others show only their first copy.
-  const [separateSets, setSeparateSets] = useState<Set<number>>(new Set());
+  const [separateSets, setSeparateSets] = useState(initial.separateSets);
 
   // A further copy hides behind the card of its first copy while that card exists.
   const hidden = (g: ReviewGroup, all: ReviewGroup[]) =>
@@ -77,78 +73,83 @@ export default function SplitByVoicesDialog({
     });
   };
 
-  const analyzeMutation = useMutation(analyzeVoicesMutationOptions());
-  const { data: progress } = useQuery({
-    ...voiceAnalysisProgressOptions(project, filename, analyzeMutation.variables?.progressId ?? ""),
-    enabled: open && analyzeMutation.isPending && !!analyzeMutation.variables?.progressId,
-  });
-  const splitMutation = useMutation(splitVoicesMutationOptions());
-  const saveDraft = useMutation({
-    mutationFn: ({ draft }: { draft: VoiceReviewDraft; close: boolean; sets: Set<number> }) =>
-      api.put(`/projects/${encodeURIComponent(project)}/files/${encodeURIComponent(filename)}/voice-draft`, draft),
-    onSuccess: (_, { draft, close, sets }) => {
-      setSaved({ groups: draft.groups, separateSets: sets });
-      if (close && draft.groups === groups && sets === separateSets) onOpenChange(false);
-      else toast.success(t("voiceSplit.draftSaved"));
+  const finished = useRef(false);
+  const close = () => {
+    finished.current = true;
+    onClose();
+  };
+  // The analysis stays in use until this review closes: forgetting it earlier would reload the view.
+  const left = useRef(false);
+  const outdated = useRef(false);
+  const forgetAnalysis = () => {
+    outdated.current = true;
+    if (left.current) forgetVoiceAnalyses(project, filename);
+  };
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+      if (outdated.current) forgetVoiceAnalyses(project, filename);
+    };
+  }, [project, filename]);
+  const analysisKey = voiceAnalysisQueryOptions(project, filename, targetLanguage).queryKey;
+  const { mutate: split, isPending: isSplitting } = useMutation({
+    ...splitVoicesMutationOptions(),
+    onSuccess: (data) => {
+      forgetAnalysis();
+      queryClient.invalidateQueries({ queryKey: ["project-files", project] });
+      toast.success(t("voiceSplit.success", { count: data.created_files.length }));
+      close();
     },
-    onError: () => toast.error(t("voiceSplit.draftError")),
+  });
+  const saveDraft = useMutation({
+    scope: { id: `voice-draft-${project}-${filename}` },
+    mutationFn: ({ draft }: { draft: VoiceReviewDraft; close: boolean; sets: Set<number> }) =>
+      api.put(voiceFilePath(project, filename) + "/voice-draft", draft),
+    onSuccess: (_, { draft, close: closing, sets }) => {
+      setSaved({ groups: draft.groups, separateSets: sets });
+      queryClient.setQueryData(analysisKey, { draft });
+      queryClient.invalidateQueries({ queryKey: ["project-files", project] });
+      if (closing) close();
+    },
+    onError: () => {
+      forgetAnalysis();
+      toast.error(t("voiceSplit.draftError"));
+    },
   });
 
-  const saveReview = (close: boolean) =>
+  const saveReview = (closing: boolean) =>
     saveDraft.mutate({
-      close,
+      close: closing,
       sets: separateSets,
       draft: { source_revision: sourceRevision, page_count: pageCount, separate_sets: [...separateSets], groups },
     });
 
-  const hasChanges = !!sourceRevision && (groups !== saved?.groups || separateSets !== saved?.separateSets);
+  const hasChanges = groups !== saved.groups || separateSets !== saved.separateSets;
+  const latestSave = useRef(() => {});
   useEffect(() => {
-    if (!open || !hasChanges) return;
+    latestSave.current = () => {
+      if (hasChanges && !finished.current && !isSplitting) saveReview(false);
+    };
+  });
+  useEffect(() => () => latestSave.current(), []);
+  const canAutosave = hasChanges && !isSplitting && !saveDraft.isPending && !saveDraft.isError;
+  useEffect(() => {
+    if (!canAutosave) return;
+    const timer = setTimeout(() => latestSave.current(), 2000);
+    return () => clearTimeout(timer);
+  }, [canAutosave, groups, separateSets]);
+  useEffect(() => {
+    if (!hasChanges) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [open, hasChanges]);
+  }, [hasChanges]);
   const closeReview = () => {
-    if (saveDraft.isPending || splitMutation.isPending) return;
     if (hasChanges) saveReview(true);
-    else onOpenChange(false);
+    else close();
   };
-  const mappings = useQuery({ ...mappingsQueryOptions(), enabled: open });
-  const partOptions = useQuery({ ...partOptionsQueryOptions(), enabled: open });
-  const instrumentNames = useMemo(
-    () => Array.from(new Set((mappings.data ?? []).map((m) => (m as Record<string, string>)[targetLanguage] || m.English).filter(Boolean))).sort(),
-    [mappings.data, targetLanguage],
-  );
-  const assignmentOptions = partAssignmentOptions(
-    instrumentNames, partOptions.data ?? { keys: [], clefs: [] }, targetLanguage);
-
-  useEffect(() => {
-    if (!open) return;
-    let current = true;
-    // getRandomValues also works on HTTP when the app is opened on the local network.
-    const progressId = Array.from(crypto.getRandomValues(new Uint8Array(16)),
-      (byte) => byte.toString(16).padStart(2, "0")).join("");
-    analyzeMutation.mutate(
-      { projectName: project, filename, targetLanguage, progressId },
-      {
-        onSuccess: (data) => {
-          if (!current) return;
-          const draft = "draft" in data ? data.draft : null;
-          const nextGroups = "draft" in data ? data.draft.groups : toReviewGroups(data.groups);
-          const nextSeparateSets = new Set(draft?.separate_sets);
-          setSaved({ groups: nextGroups, separateSets: nextSeparateSets });
-          setGroups(nextGroups);
-          setSeparateSets(nextSeparateSets);
-          setPageCount("draft" in data ? data.draft.page_count : data.page_count);
-          setSourceRevision("draft" in data ? data.draft.source_revision : data.source_revision);
-          setOnlyOpen(false);
-          if (draft) toast.success(t("voiceSplit.draftResumed"));
-        },
-      },
-    );
-    return () => { current = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, project, filename, targetLanguage]);
+  const assignmentOptions = useAssignmentOptions(targetLanguage);
 
   // Show the full sequence before moving pages or merging a removed group.
   const movePage = (groupIdx: number, pageIdx: number, direction: -1 | 1) => {
@@ -248,37 +249,15 @@ export default function SplitByVoicesDialog({
           PART_ASSIGNMENT_FIELDS.map((field) => [field, g.assignment[field].trim()]),
         ) as VoiceAssignment,
       }));
-    splitMutation.mutate(
-      {
-        projectName: project,
-        filename,
-        groups: payload,
-        sourceRevision,
-      },
-      {
-        onSuccess: (data) => {
-          queryClient.invalidateQueries({ queryKey: ["project-files", project] });
-          toast.success(t("voiceSplit.success", { count: data.created_files.length }));
-          onOpenChange(false);
-        },
-      },
-    );
+    split({ projectName: project, filename, groups: payload, sourceRevision });
   };
 
-  const isAnalyzing = analyzeMutation.isPending;
-  const isSplitting = splitMutation.isPending;
   const duplicates = groups.filter(isFurtherCopy).length;
   const parts = groups.filter((group) => !group.excluded && group.pages.length > 0).length;
   const openGroups = groups.filter((group) => !hidden(group, groups) && isOpenForReview(group)).length;
 
   return (
-    <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) closeReview(); }}>
-      <DialogContent className="flex max-h-[94vh] flex-col overflow-hidden sm:max-w-6xl">
-        <DialogHeader>
-          <DialogTitle className="pr-8 leading-snug">{t("voiceSplit.title", { filename })}</DialogTitle>
-          <DialogDescription>{t("voiceSplit.description")}</DialogDescription>
-        </DialogHeader>
-
+    <div className="space-y-3">
         {groups.length > 0 && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
             <span>{t("review.summary", { pages: pageCount, parts, duplicates })}</span>
@@ -295,22 +274,7 @@ export default function SplitByVoicesDialog({
         {onlyOpen && openGroups > 0 && (
           <p className="text-sm text-muted-foreground">{t("voiceSplit.showAllToMove")}</p>
         )}
-        <div className="flex-1 overflow-y-auto -mx-4 px-4 py-2">
-          {isAnalyzing ? (
-            <div className="mx-auto max-w-md px-4 py-12 text-sm">
-              <Progress value={progress?.total ? progress.done * 100 / progress.total : null}>
-                <ProgressLabel className="flex items-center gap-2">
-                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                  {progress ? t(`voiceSplit.progress.${progress.phase}`) : t("voiceSplit.analyzing")}
-                </ProgressLabel>
-                {!!progress?.total && (
-                  <span className="ml-auto tabular-nums text-muted-foreground">
-                    {t("voiceSplit.progress.count", { done: progress.done, total: progress.total })}
-                  </span>
-                )}
-              </Progress>
-            </div>
-          ) : groups.length === 0 ? (
+          {groups.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
               {t("voiceSplit.noGroups")}
             </p>
@@ -368,9 +332,8 @@ export default function SplitByVoicesDialog({
               {onlyOpen && openGroups === 0 && <p>{t("voiceSplit.noOpen")}</p>}
             </div>
           )}
-        </div>
 
-        {!validation.ok && !isAnalyzing && groups.length > 0 && (
+        {!validation.ok && groups.length > 0 && (
           <p className="text-xs text-destructive">{validation.message}</p>
         )}
 
@@ -380,40 +343,75 @@ export default function SplitByVoicesDialog({
             onClose={() => setPreviewPage(null)} />
         )}
 
-        <DialogFooter>
-          {saveDraft.isError && (
-            <Button variant="destructive" onClick={() => onOpenChange(false)} disabled={isSplitting}>
-              {t("voiceSplit.closeUnsaved")}
-            </Button>
-          )}
-          <Button
-            variant="outline"
-            onClick={closeReview}
-            disabled={isSplitting || saveDraft.isPending}
-          >
-            {t("voiceSplit.cancel")}
-          </Button>
-          {!isAnalyzing && <>
-            <Button variant="outline" onClick={() => saveReview(false)}
-              disabled={!hasChanges || isSplitting || saveDraft.isPending}
-            >
-              {t("voiceSplit.saveDraft")}
-            </Button>
-            <Button
-              onClick={handleSplit}
-              disabled={isSplitting || saveDraft.isPending || !validation.ok}
-            >
-              {isSplitting ? (
-                <>
-                  <Loader2 className="size-4 animate-spin" /> {t("voiceSplit.splitting")}
-                </>
-              ) : (
-                <><Scissors /> {t("voiceSplit.split", { count: parts })}</>
-              )}
-            </Button>
+        <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t bg-background py-3">
+          <p className="mr-auto text-sm text-muted-foreground" role="status">
+            {t(saveDraft.isError ? "voiceSplit.notSaved" : hasChanges ? "voiceSplit.saving" : "voiceSplit.autosaved")}
+          </p>
+          {saveDraft.isError && <>
+            <Button variant="destructive" onClick={close} disabled={isSplitting}>{t("voiceSplit.closeUnsaved")}</Button>
+            <Button variant="outline" onClick={() => saveReview(false)} disabled={isSplitting}>{t("voiceSplit.saveDraft")}</Button>
           </>}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          <Button variant="outline" onClick={closeReview} disabled={isSplitting || saveDraft.isPending}>
+            <ArrowLeft /> {t("voiceSplit.cancel")}
+          </Button>
+          <Button onClick={handleSplit} disabled={isSplitting || saveDraft.isPending || !validation.ok}>
+            {isSplitting
+              ? <><Loader2 className="animate-spin" /> {t("voiceSplit.splitting")}</>
+              : <><Scissors /> {t("voiceSplit.split", { count: parts })}</>}
+          </Button>
+        </div>
+    </div>
+  );
+}
+
+function AnalysisProgress({ project, filename, targetLanguage }: Omit<ReviewProps, "onClose">) {
+  const { t } = useTranslation();
+  const { data: id = "" } = useQuery(voiceAnalysisIdOptions(project, filename, targetLanguage));
+  const { data: progress } = useQuery({ ...voiceAnalysisProgressOptions(project, filename, id), enabled: !!id });
+  return (
+    <div className="mx-auto max-w-md space-y-3 px-4 py-12 text-sm">
+      <Progress value={progress?.total ? progress.done * 100 / progress.total : null}>
+        <ProgressLabel className="flex items-center gap-2">
+          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          {progress ? t(`voiceSplit.progress.${progress.phase}`) : t("voiceSplit.analyzing")}
+        </ProgressLabel>
+        {!!progress?.total && (
+          <span className="ml-auto tabular-nums text-muted-foreground">
+            {t("voiceSplit.progress.count", { done: progress.done, total: progress.total })}
+          </span>
+        )}
+      </Progress>
+      <p className="text-muted-foreground">{t("voiceSplit.keepsRunning")}</p>
+    </div>
+  );
+}
+
+/** Split one PDF by voices: recognize the parts, then check them. */
+export default function VoiceReview(props: ReviewProps) {
+  const { t } = useTranslation();
+  const { project, filename, targetLanguage, onClose } = props;
+  // The preparation step may still be sending its last change.
+  const preparing = useIsMutating({ mutationKey: ["prepare", project] }) > 0;
+  const { data, error, refetch, isFetching } = useQuery({
+    ...voiceAnalysisQueryOptions(project, filename, targetLanguage), enabled: !preparing,
+  });
+  return (
+    <div className="space-y-3">
+      <div>
+        <h2 className="text-lg font-semibold wrap-anywhere">{t("voiceSplit.title", { filename })}</h2>
+        <p className="text-sm text-muted-foreground">{t("voiceSplit.description")}</p>
+      </div>
+      {data && !preparing ? <Review {...props} analysis={data} /> : (
+        <>
+          {error && !isFetching
+            ? <p role="alert">{serverMessage(error)}</p>
+            : <AnalysisProgress project={project} filename={filename} targetLanguage={targetLanguage} />}
+          <div className="flex justify-center gap-2">
+            <Button variant="outline" onClick={onClose}><ArrowLeft /> {t("voiceSplit.cancel")}</Button>
+            {error && !isFetching && <Button onClick={() => refetch()}>{t("voiceSplit.retry")}</Button>}
+          </div>
+        </>
+      )}
+    </div>
   );
 }

@@ -4,6 +4,7 @@ import { TabsList, TabsTrigger } from "../ui/tabs";
 const STEPS = [
   { value: "upload", label: "project.managePdfs" },
   { value: "prepare", label: "project.prepare" },
+  { value: "parts", label: "project.parts" },
   { value: "settings", label: "project.exportSettings" },
 ] as const;
 

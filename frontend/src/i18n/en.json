@@ -56,10 +56,11 @@
     "jobRunning": "This project is still being processed. Wait for it to finish."
   },
   "project": {
-    "managePdfs": "Scores and parts",
+    "managePdfs": "Scores",
     "exportSettings": "Processing",
     "finishedParts": "Go to the finished parts",
-    "prepare": "Prepare"
+    "prepare": "Prepare",
+    "parts": "Parts"
   },
   "preparation": {
     "active": "Prepared",
@@ -121,7 +122,8 @@
     "formerRotation": "rotation",
     "formerSplit": "A3 split",
     "formerCrop": "crop",
-    "removeFormer": "Remove"
+    "removeFormer": "Remove",
+    "continue": "Continue to the parts"
   },
   "files": {
     "empty": "Upload a scanned set, single parts or a ZIP. The originals stay unchanged.",
@@ -136,7 +138,10 @@
     "exported_one": "{{count}} PDF will be processed",
     "exported_other": "{{count}} PDFs will be processed",
     "splitInto_one": "Split into {{count}} part",
-    "splitInto_other": "Split into {{count}} parts"
+    "splitInto_other": "Split into {{count}} parts",
+    "next": "Continue",
+    "uploaded_one": "{{count}} PDF uploaded",
+    "uploaded_other": "{{count}} PDFs uploaded"
   },
   "scoreExport": {
     "outdated": "The project changed since these parts were processed ({{count}} PDF: {{files}}). This ZIP contains the parts as they were then. Start the processing again under \"Processing\" in the project for the current version.",
@@ -173,16 +178,14 @@
   },
   "voiceSplit": {
     "saveDraft": "Save draft",
-    "draftSaved": "Review draft saved.",
-    "draftResumed": "Review draft resumed.",
     "draftError": "Could not save the review draft. Reopen the review if the PDF changed.",
     "showAllToMove": "Show all groups before moving pages or removing a group.",
-    "closeUnsaved": "Close without saving",
+    "closeUnsaved": "Leave without saving",
     "onlyOpen": "Open cases only",
     "noOpen": "All checked",
     "markReviewed": "Mark as reviewed",
     "reopenReview": "Review again",
-    "cancel": "Close",
+    "cancel": "To the overview",
     "reasons": {
       "unknown_part": "No clear part label was found.",
       "uncertain_label": "OCR was uncertain about the part label.",
@@ -266,7 +269,12 @@
     "splitFromPage": "New part from page {{n}}",
     "merged": "P. {{range}}: now in \"{{name}}\".",
     "undo": "Undo",
-    "clearValue": "Clear {{field}}"
+    "clearValue": "Clear {{field}}",
+    "notSaved": "Draft not saved",
+    "saving": "Saving the draft…",
+    "autosaved": "Changes are saved as a draft automatically.",
+    "keepsRunning": "You can work elsewhere in the meantime. The recognition continues while this browser tab is open.",
+    "retry": "Try again"
   },
   "review": {
     "include": "Include in ZIP",
@@ -451,5 +459,17 @@
     "heading": "Details of the work",
     "empty": "Title, composer, arranger and publisher for the ZIP",
     "hint": "Saved automatically and used when you create the ZIP."
+  },
+  "parts": {
+    "description": "Split a set with several parts by voices here. For a PDF that holds a single part, open its row and enter the part. Without an entry, processing suggests one.",
+    "assigned": "Assigned",
+    "automatic": "Suggested when processing",
+    "draft": "Review open",
+    "resume": "Resume review",
+    "splitAgain": "Split again",
+    "apply": "Apply",
+    "header": "Top of the first page",
+    "remove": "Delete {{name}}",
+    "saveError": "Part not saved"
   }
 }

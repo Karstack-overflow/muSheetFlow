@@ -39,6 +39,7 @@ from core.project_files import pdf_filename, project_voice_lock, split_source_ma
 from core.score_import import import_files, source_path
 from core.voice_assignments import (
     ConfirmedAssignment, delete_confirmed_assignment, load_voice_record, normalize_assignment,
+    update_confirmed_assignment,
 )
 from core.voice_drafts import VoiceReviewDraft, load_voice_draft, voice_draft_path
 
@@ -181,6 +182,7 @@ def list_files(project_name: str):
                 "source": record.get("source"),
                 "split_source": split_source_marker(project_path, f).is_file(),
                 "prepared": preparation_path(file_path).is_file(),
+                "draft": voice_draft_path(file_path).is_file(),
                 "size": stat.st_size,
                 "created_at": datetime.fromtimestamp(stat.st_ctime).isoformat(),
             }
@@ -237,6 +239,19 @@ def save_preparation(project_name: str, filename: str, request: PreparationReque
                     write_job_json(preparation_path(path), {"digest": updated.digest, "plan": updated.plan.saved_form()})
                 voice_draft_path(path).unlink(missing_ok=True)
             return {"revision": updated.revision, "page_count": len(layout)}
+    except BlockingIOError:
+        raise HTTPException(409, "Wait for the current export or split to finish")
+
+
+@app.put("/projects/{project_name}/files/{filename}/assignment")
+def save_assignment(project_name: str, filename: str, assignment: ConfirmedAssignment):
+    """Confirm the part of a single PDF. Without an instrument, processing suggests one again."""
+    path = _project_pdf(project_name, filename)
+    try:
+        with project_voice_lock(path.parent, replacing=True):
+            if split_source_marker(path.parent, filename).is_file():
+                raise HTTPException(409, "This PDF is split. Assign its parts instead.")
+            return {"assignment": update_confirmed_assignment(path.parent, filename, assignment)}
     except BlockingIOError:
         raise HTTPException(409, "Wait for the current export or split to finish")
 

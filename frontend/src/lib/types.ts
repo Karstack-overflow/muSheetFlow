@@ -56,6 +56,8 @@ export type FileInfo = {
   source?: string | null
   split_source?: boolean
   prepared?: boolean
+  // An unfinished split review is saved.
+  draft?: boolean
   size: number
   created_at: string
 }

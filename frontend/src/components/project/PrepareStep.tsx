@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
   ArrowRight, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Columns2, CopyCheck, File, Loader2,
-  RotateCcw, RotateCw, Rows2, Scissors, Undo2,
+  RotateCcw, RotateCw, Rows2, Undo2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, API_BASE_URL, serverMessage } from "@/lib/api";
 import { groupFilesBySource, preparedTogether } from "@/lib/projectFiles";
-import { voiceFilePath } from "@/lib/queries";
+import { forgetVoiceAnalyses, voiceFilePath } from "@/lib/queries";
 import {
   rotateRule, ruleForSheet, setRule, sheetNumbers, wholePage, type PageRule, type Preparation, type PreparationInfo,
 } from "@/lib/pdfPreparation";
@@ -17,7 +17,6 @@ import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import SheetPreview from "./SheetPreview";
-import SplitByVoicesDialog from "./SplitByVoicesDialog";
 
 const directions = { none: File, horizontal: Rows2, vertical: Columns2 } as const;
 const sides = ["top", "bottom", "left", "right"] as const;
@@ -136,6 +135,7 @@ function Editor({ project, file, others }: { project: string; file: FileInfo; ot
       return response.data.revision;
     },
     onSuccess: (saved, next) => {
+      forgetVoiceAnalyses(project, file.filename);
       client.setQueryData<PreparationInfo>(queryKey, (info) => info && { ...info, revision: saved, plan: next, has_draft: false });
       client.invalidateQueries({ queryKey: ["project-files", project] });
     },
@@ -178,7 +178,10 @@ function Editor({ project, file, others }: { project: string; file: FileInfo; ot
       ? toast.warning(t("preparation.appliedExcept", { files: skipped.join(", ") }))
       : toast.success(t("preparation.applied", { count: others.length })),
     onError: (failure) => toast.error(t("preparation.saveError"), { description: serverMessage(failure) }),
-    onSettled: () => client.invalidateQueries({ queryKey: ["project-files", project] }),
+    onSettled: () => {
+      forgetVoiceAnalyses(project);
+      client.invalidateQueries({ queryKey: ["project-files", project] });
+    },
   });
 
   if (error) return <p role="alert">{serverMessage(error)}</p>;
@@ -279,24 +282,6 @@ function Editor({ project, file, others }: { project: string; file: FileInfo; ot
   );
 }
 
-function SplitWhenSaved({ project, filename, targetLanguage, onClose }: {
-  project: string; filename: string; targetLanguage: string; onClose: () => void;
-}) {
-  const saving = useIsMutating({ mutationKey: ["prepare", project] }) > 0;
-  const [ready, setReady] = useState(false);
-  // Wait one round, because the editor sends its last change while it closes.
-  useEffect(() => {
-    if (saving) return;
-    const wait = setTimeout(() => setReady(true));
-    return () => clearTimeout(wait);
-  }, [saving]);
-  if (!ready) return <Loader2 className="mx-auto my-10 animate-spin" />;
-  return (
-    <SplitByVoicesDialog project={project} filename={filename} targetLanguage={targetLanguage} open
-      onOpenChange={(open) => { if (!open) onClose(); }} />
-  );
-}
-
 /** Rotation, cut and margins of every PDF, before its voices are recognized and processed. */
 export default function PrepareStep({ project, files, selected, onSelect, settings, onSettingsChange, onContinue }: {
   project: string;
@@ -308,8 +293,6 @@ export default function PrepareStep({ project, files, selected, onSelect, settin
   onContinue: () => void;
 }) {
   const { t } = useTranslation();
-  const client = useQueryClient();
-  const [splitting, setSplitting] = useState(false);
   const listed = groupFilesBySource(files);
   const file = files.find(({ filename }) => filename === selected) ?? listed[0]?.file;
   if (!file) return null;
@@ -331,10 +314,7 @@ export default function PrepareStep({ project, files, selected, onSelect, settin
             {items.map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
           </SelectContent>
         </Select>
-        <div className="ml-auto flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => setSplitting(true)}><Scissors />{t("files.splitVoices")}</Button>
-          <Button onClick={onContinue}>{t("files.continue")}<ArrowRight /></Button>
-        </div>
+        <Button className="ml-auto" onClick={onContinue}>{t("preparation.continue")}<ArrowRight /></Button>
       </div>
       <p className="text-sm text-muted-foreground">{t("preparation.optional")}</p>
       {former.length > 0 && (
@@ -345,17 +325,7 @@ export default function PrepareStep({ project, files, selected, onSelect, settin
           })}>{t("preparation.removeFormer")}</Button>
         </div>
       )}
-      {/* The dialog reads the saved preparation, so the editor closes and saves first. */}
-      {!splitting && (
-        <Editor key={file.filename} project={project} file={file} others={preparedTogether(files, file)} />
-      )}
-      {splitting && (
-        <SplitWhenSaved project={project} filename={file.filename} targetLanguage={settings.target_language}
-          onClose={() => {
-            client.invalidateQueries({ queryKey: ["project-files", project] });
-            setSplitting(false);
-          }} />
-      )}
+      <Editor key={file.filename} project={project} file={file} others={preparedTogether(files, file)} />
     </div>
   );
 }
