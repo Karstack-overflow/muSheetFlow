@@ -305,15 +305,16 @@
     "success": "{{count}} PDF(s) importiert."
   },
   "rotation": {
-    "description": "Drehe die Noten in aufrechte Position. Für bessere Performance wird hier nur Seite 1 angezeigt.",
+    "description": "Drehe die Noten in aufrechte Position. Die Drehung gilt für alle Seiten des Projekts.",
     "splitA3": "A3-Seiten automatisch mittig teilen (A4-Seiten bleiben unverändert)",
     "left": "Links",
     "right": "Rechts"
   },
   "crop": {
-    "instruction": "Ziehe mit der Maus den Bereich auf, der erhalten bleiben soll (alles ausserhalb wird weggeschnitten).",
-    "info": "Alle Noten deines Projekts zum Abgleichen \"übereinander\" gelegt.",
-    "loading": "Lade Vorschau mit allen überlagerten Notenblättern..."
+    "instruction": "Standardmässig bleibt die ganze Seite erhalten. Zum Wegschneiden den Rahmen an den Ecken oder Kanten nach innen ziehen.",
+    "info": "Der Zuschnitt gilt für alle Seiten. Blättere durch, um zu prüfen, dass nichts fehlt.",
+    "loading": "Vorschau wird geladen",
+    "fullPage": "Ganze Seite"
   },
   "export": {
     "title": "Verarbeitung",

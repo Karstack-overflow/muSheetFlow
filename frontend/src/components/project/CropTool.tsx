@@ -1,10 +1,12 @@
-import { useState } from "react";
 import ReactCrop, { type Crop } from "react-image-crop";
 import "react-image-crop/dist/ReactCrop.css";
-import { Card, CardDescription, CardHeader } from "../ui/card";
-import { Loader2 } from "lucide-react";
+import { Maximize } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { API_BASE_URL } from "@/lib/api";
+import { Button } from "../ui/button";
+import { Card, CardContent, CardDescription } from "../ui/card";
+import ProjectPagePreview from "./ProjectPagePreview";
+
+const FULL_PAGE: Crop = { unit: "%", x: 0, y: 0, width: 100, height: 100 };
 
 export default function CropTool({
   project,
@@ -19,50 +21,33 @@ export default function CropTool({
   cropValue: Crop;
   onCropChange: (crop: Crop) => void;
 }) {
-  const [loading, setLoading] = useState(true);
   const { t } = useTranslation();
-
-  const imageUrl = `${API_BASE_URL}/projects/${encodeURIComponent(project)}/overlay?base_rotation=${rotation}&do_split=${doSplit}&single_file=false`;
+  const fullPage = cropValue.width >= 100 && cropValue.height >= 100;
 
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader>
-          <CardDescription>
-            <p>
-              {t("crop.instruction")}
-            </p>
-            <p>
-              {t("crop.info")}
-            </p>
+        <CardContent className="flex flex-wrap items-center justify-between gap-4">
+          <CardDescription className="max-w-3xl">
+            <p>{t("crop.instruction")}</p>
+            <p>{t("crop.info")}</p>
           </CardDescription>
-        </CardHeader>
+          <Button variant="outline" disabled={fullPage} onClick={() => onCropChange(FULL_PAGE)}>
+            <Maximize />
+            {t("crop.fullPage")}
+          </Button>
+        </CardContent>
       </Card>
 
-      <div className="border p-4 rounded-xl flex justify-center items-start w-full overflow-auto relative">
-        {loading && (
-          <div className="absolute inset-0 bg-muted-foreground/20 flex flex-col justify-center items-center z-10">
-            <div className="flex flex-col gap-1 justify-center items-center">
-              <Loader2 className="h-10 w-10 animate-spin " />
-              {t("crop.loading")}
-            </div>
-          </div>
+      <ProjectPagePreview project={project} rotation={rotation} doSplit={doSplit}>
+        {(image, loading) => (
+          // Without keepSelection a click beside the frame would leave an empty crop.
+          <ReactCrop className="max-h-[75vh]" crop={cropValue} keepSelection minWidth={40} minHeight={40} disabled={loading}
+            onChange={(_, percentCrop) => onCropChange(percentCrop)}>
+            {image}
+          </ReactCrop>
         )}
-
-        <ReactCrop
-          crop={cropValue}
-          onChange={(_, percentCrop) => onCropChange(percentCrop)}
-          disabled={loading}
-        >
-          <img
-            src={imageUrl}
-            alt="Overlay der gesamten Notenblätter"
-            className={`max-w-full h-auto min-h-80 object-contain transition-opacity duration-200 ${loading ? "opacity-50" : "opacity-100"}`}
-            onLoad={() => setLoading(false)}
-            onError={() => setLoading(false)}
-          />
-        </ReactCrop>
-      </div>
+      </ProjectPagePreview>
     </div>
   );
 }

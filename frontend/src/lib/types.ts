@@ -49,6 +49,13 @@ export type Project = {
 }
 
 
+/** A page as a job would process it; half is the side of a page split in the middle. */
+export type ProjectPage = {
+  filename: string
+  page: number
+  half: 0 | 1 | null
+}
+
 export type FileInfo = {
   filename: string
   // The part confirmed in the split review, and the PDF it was made from.

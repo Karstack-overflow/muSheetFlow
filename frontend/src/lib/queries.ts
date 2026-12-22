@@ -1,7 +1,7 @@
 import i18n from "@/i18n/i18n";
 import { api, serverMessage } from "@/lib/api";
 import type {
-  FileInfo, Job, JobResult, Mapping, PartOptions, Project, ProjectSettings, VoiceAnalysis, VoiceAnalysisProgress,
+  FileInfo, Job, JobResult, Mapping, PartOptions, Project, ProjectPage, ProjectSettings, VoiceAnalysis, VoiceAnalysisProgress,
   VoiceAssignment, VoiceGroup, VoiceReviewDraft,
 } from "@/lib/types";
 import { queryClient } from "@/main";
@@ -142,6 +142,15 @@ export const projectDeleteMutationOptions = () => {
   })
 }
 
+
+export const projectPagesQueryOptions = (projectName: string, rotation: number, doSplit: boolean) =>
+  queryOptions({
+    queryKey: ["project-files", projectName, "pages", rotation, doSplit],
+    queryFn: async () =>
+      (await api.get<ProjectPage[]>(`/projects/${encodeURIComponent(projectName)}/pages`, {
+        params: { base_rotation: rotation, do_split: doSplit },
+      })).data,
+  })
 
 export const projectFilesQueryOptions = (projectName: string) =>
   queryOptions({

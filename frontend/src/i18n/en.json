@@ -305,15 +305,16 @@
     "success": "Imported {{count}} PDF(s)."
   },
   "rotation": {
-    "description": "Rotate the score to an upright position. For better performance, only page 1 is shown here.",
+    "description": "Rotate the score to an upright position. The rotation applies to all pages of the project.",
     "splitA3": "Auto-split A3 pages in the middle (A4 pages stay unchanged)",
     "left": "Left",
     "right": "Right"
   },
   "crop": {
-    "instruction": "Drag the area you want to keep with the mouse (everything outside will be cropped).",
-    "info": "All scores in your project are overlaid for comparison.",
-    "loading": "Loading preview with all overlaid score sheets..."
+    "instruction": "By default the whole page is kept. To trim it, drag the corners or edges of the frame inwards.",
+    "info": "The crop applies to all pages. Page through them to check that nothing is missing.",
+    "loading": "Loading preview",
+    "fullPage": "Whole page"
   },
   "export": {
     "title": "Processing",
