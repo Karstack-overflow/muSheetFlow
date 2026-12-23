@@ -7,10 +7,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, API_BASE_URL, serverMessage } from "@/lib/api";
+import { OUTPUT_FORMATS } from "@/lib/constants";
 import { groupFilesBySource, preparedTogether } from "@/lib/projectFiles";
 import { forgetVoiceAnalyses, voiceFilePath } from "@/lib/queries";
 import {
-  maxMargin, paperFormats, rotateRule, ruleForSheet, setRule, sheetNumbers, wholePage, type PageRule, type Preparation, type PreparationInfo,
+  finishedFormats, maxMargin, pageFormat, paperFormats, rotateRule, ruleForSheet, setRule, sheetNumbers, wholePage, type PageRule, type Preparation, type PreparationInfo,
 } from "@/lib/pdfPreparation";
 import type { FileInfo, ProjectSettings } from "@/lib/types";
 import { Button } from "../ui/button";
@@ -22,9 +23,17 @@ const directions = { none: File, horizontal: Rows2, vertical: Columns2 } as cons
 const views = ["cut", "together", "result"] as const;
 const sides = ["top", "bottom", "left", "right"] as const;
 
-function RuleEditor({ rule, size, change }: { rule: PageRule; size: [number, number]; change: (next: PageRule) => void }) {
+function RuleEditor({ rule, size, outputFormat, change }: {
+  rule: PageRule;
+  size: [number, number];
+  outputFormat: string;
+  change: (next: PageRule) => void;
+}) {
   const { t } = useTranslation();
   const formats = paperFormats(rule, size);
+  const formatName = ({ name, orientation }: { name: string; orientation: "portrait" | "landscape" }) =>
+    `${name.toUpperCase()} ${t(`preparation.${orientation}`)}`;
+  const chosen = OUTPUT_FORMATS.find(({ value }) => value === outputFormat && value !== "Automatic");
   const trimmed = Object.values(rule.margins).some(Boolean);
   return (
     <>
@@ -88,14 +97,21 @@ function RuleEditor({ rule, size, change }: { rule: PageRule; size: [number, num
         <legend className="float-left mb-2 w-full font-medium">{t("preparation.trim")}</legend>
         <div className="clear-both flex flex-wrap gap-1">
           <Button size="sm" variant={trimmed ? "outline" : "default"} aria-pressed={!trimmed}
-            onClick={() => change({ ...rule, margins: wholePage.margins })}>{t("preparation.wholeSheet")}</Button>
+            onClick={() => change({ ...rule, margins: wholePage.margins })}>{t("preparation.wholeSheet")} ({pageFormat(...size).name.toUpperCase()})</Button>
           {formats.map(({ name, orientation, margins, active }) => (
             <Button key={name + orientation} size="sm" variant={active ? "default" : "outline"} aria-pressed={active}
               onClick={() => change({ ...rule, margins })}>
-              {name.toUpperCase()} {t(`preparation.${orientation}`)}
+              {formatName({ name, orientation })}
             </Button>
           ))}
         </div>
+        <p className="py-1" role="status">
+          {t("preparation.finished")}{" "}
+          <strong className="font-medium">
+            {chosen ? t(chosen.label) : finishedFormats(rule, size).map(formatName).join(", ")}
+          </strong>
+          {chosen && <span className="text-muted-foreground"> · {t("preparation.finishedFixed")}</span>}
+        </p>
         {trimmed && <p className="text-xs text-muted-foreground">{t("preparation.moveFrame")}</p>}
         {sides.map((side) => (
           <label key={side} className="mt-3 grid grid-cols-[4rem_1fr_3rem] items-center gap-1 text-xs">
@@ -113,7 +129,12 @@ function RuleEditor({ rule, size, change }: { rule: PageRule; size: [number, num
 }
 
 /** Changes are saved by themselves; the last one is sent when the editor closes. */
-function Editor({ project, file, others }: { project: string; file: FileInfo; others: FileInfo[] }) {
+function Editor({ project, file, others, outputFormat }: {
+  project: string;
+  file: FileInfo;
+  others: FileInfo[];
+  outputFormat: string;
+}) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const path = voiceFilePath(project, file.filename);
@@ -285,7 +306,7 @@ function Editor({ project, file, others }: { project: string; file: FileInfo; ot
               </div>
             )}
           </div>
-          <RuleEditor rule={rule} size={data.sizes[shown]} change={(next) => update(setRule(plan, shown, next))} />
+          <RuleEditor rule={rule} size={data.sizes[shown]} outputFormat={outputFormat} change={(next) => update(setRule(plan, shown, next))} />
           <Button variant="ghost" size="sm" onClick={() => update({ standard: wholePage, exceptions: {} })}>
             <Undo2 />{t("preparation.reset")}
           </Button>
@@ -348,7 +369,8 @@ export default function PrepareStep({ project, files, selected, onSelect, settin
           })}>{t("preparation.removeFormer")}</Button>
         </div>
       )}
-      <Editor key={file.filename} project={project} file={file} others={preparedTogether(files, file)} />
+      <Editor key={file.filename} project={project} file={file} others={preparedTogether(files, file)}
+        outputFormat={settings.output_format} />
     </div>
   );
 }

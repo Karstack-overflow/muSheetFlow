@@ -23,6 +23,7 @@ export const LANGUAGES = [
 ] as const;
 
 export const OUTPUT_FORMATS = [
+  { label: "export.automatic", value: "Automatic" },
   { label: "export.a4Portrait", value: "A4 Portrait" },
   { label: "export.a4Landscape", value: "A4 Landscape" },
   { label: "export.asCropped", value: "As cropped" },

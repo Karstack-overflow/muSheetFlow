@@ -274,12 +274,33 @@ def crop_percent(image_pil, x, y, width, height):
     return image_pil.crop((left, top, right, bottom))
 
 
-def fit_to_page(image_pil, output_format):
-    """Centre the image on an A4 page, or keep its own size with "As cropped"."""
+def page_format(width_mm, height_mm):
+    """Short and long side of the paper for a prepared page: the smallest one it fits on.
+
+    Pages up to a fifth larger than A4 or A3, such as concert format, are scaled down to it.
+    Scans without a real size are often far larger than A3 and become A4.
+    """
+    short, long = sorted((width_mm, height_mm))
+    for paper, tolerance in (((105, 148), 1.05), ((148, 210), 1.05), ((210, 297), 1.2), ((297, 420), 1.2)):
+        if short <= paper[0] * tolerance and long <= paper[1] * tolerance:
+            return paper
+    return 210, 297
+
+
+def fit_to_page(image_pil, output_format, prepared_size=None):
+    """Centre the image on its page, or keep its own size with "As cropped".
+
+    "Automatic" follows the size and orientation of the prepared page, in pixels, which
+    may be larger than the image when its empty margins were removed.
+    """
     if output_format.casefold() == "as cropped":
         return image_pil
-    short, long = int(210 / 25.4 * DPI), int(297 / 25.4 * DPI)
-    page_w, page_h = (long, short) if output_format == "A4 Landscape" else (short, long)
+    paper, landscape = (210, 297), output_format == "A4 Landscape"
+    if output_format == "Automatic":
+        width, height = prepared_size or image_pil.size
+        paper, landscape = page_format(width / DPI * 25.4, height / DPI * 25.4), width > height
+    short, long = (int(side / 25.4 * DPI) for side in paper)
+    page_w, page_h = (long, short) if landscape else (short, long)
     w, h = image_pil.size
     scale = min(page_w / w, page_h / h)
     size = max(1, int(w * scale)), max(1, int(h * scale))
@@ -331,11 +352,12 @@ def process_pdf_document_pct(
                 image = crop_percent(image, crop_x, crop_y, crop_w, crop_h)
                 if first_page is None:
                     first_page = image
+                prepared_size = image.size
                 if auto_deskew_after:
                     image = auto_deskew_cropped(image)
                 if auto_tight_crop and (bbox := auto_tight_bbox(image)):
                     image = image.crop(bbox)
-                image = fit_to_page(image, output_format)
+                image = fit_to_page(image, output_format, prepared_size)
                 if auto_contrast:
                     image = enhance_contrast(image)
 

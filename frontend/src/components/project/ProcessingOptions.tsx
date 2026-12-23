@@ -98,7 +98,7 @@ export default function ProcessingOptions({ settings, onChange }: {
           onValueChange={(value) => {
             if (value) onChange({ output_format: value });
           }}
-          value={settings.output_format || "A4 Portrait"}
+          value={settings.output_format || "Automatic"}
         >
           <SelectTrigger>
             <SelectValue placeholder={t("export.selectOutputFormat")} />
@@ -116,6 +116,7 @@ export default function ProcessingOptions({ settings, onChange }: {
             </SelectGroup>
           </SelectContent>
         </Select>
+        <FieldDescription>{t("export.outputFormatDesc")}</FieldDescription>
       </Field>
 
       <Field>

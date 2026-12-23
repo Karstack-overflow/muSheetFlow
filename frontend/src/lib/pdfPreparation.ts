@@ -91,6 +91,24 @@ export function moveFrame({ margins: { top, bottom, left, right } }: PageRule, d
 const PAPER = { a4: [210, 297], a5: [148, 210], a6: [105, 148] } as const;
 const MM = 72 / 25.4;
 
+/** The paper of a finished page. Same rule as page_format in the backend. */
+export function pageFormat(width: number, height: number) {
+  const [short, long] = [width / MM, height / MM].sort((a, b) => a - b);
+  const fits = ([w, h]: readonly [number, number], tolerance: number) => short <= w * tolerance && long <= h * tolerance;
+  const name = fits(PAPER.a6, 1.05) ? "a6" : fits(PAPER.a5, 1.05) ? "a5"
+    : !fits(PAPER.a4, 1.2) && fits([297, 420], 1.2) ? "a3" : "a4";
+  return { name, orientation: width > height ? "landscape" : "portrait" } as const;
+}
+
+/** The different papers of the pages cut from one sheet. */
+export function finishedFormats(rule: PageRule, size: [number, number]) {
+  const [width, height] = rule.rotation % 180 ? [size[1], size[0]] : size;
+  const formats = regions(ruleForSheet(rule, size)).parts.map((part) =>
+    pageFormat(width * part.width / 100, height * part.height / 100));
+  return formats.filter(({ name, orientation }, index) =>
+    formats.findIndex((other) => other.name === name && other.orientation === orientation) === index);
+}
+
 /** Margins that leave a paper format around the centre of the current frame, for formats smaller than the sheet. */
 export function paperFormats(rule: PageRule, size: [number, number]) {
   const [width, height] = rule.rotation % 180 ? [size[1], size[0]] : size;

@@ -127,7 +127,9 @@
     "wholeSheet": "Whole sheet",
     "portrait": "portrait",
     "landscape": "landscape",
-    "moveFrame": "Move the frame in the picture or use the sliders."
+    "moveFrame": "Move the frame in the picture or use the sliders.",
+    "finished": "Finished page:",
+    "finishedFixed": "set in the “ZIP” step"
   },
   "files": {
     "empty": "Drop a scanned set, single parts or a ZIP here. The originals stay unchanged.",
@@ -176,7 +178,8 @@
     "again": "Create new ZIP",
     "editFolders": "Change folders and file names",
     "openParts_one": "{{count}} part has not been checked yet. It goes into the ZIP as it is entered now.",
-    "openParts_other": "{{count}} parts have not been checked yet. They go into the ZIP as they are entered now."
+    "openParts_other": "{{count}} parts have not been checked yet. They go into the ZIP as they are entered now.",
+    "change": "Change"
   },
   "voiceSplit": {
     "saveDraft": "Save draft",
@@ -336,18 +339,20 @@
     "removeWhitePages": "Remove blank pages",
     "removeWhitePagesDesc": "Skips pages that contain (almost) no black pixels (notes).",
     "autoTightCrop": "Remove empty margins automatically",
-    "autoTightCropDesc": "Finds the music on every page and enlarges it to A4. Trim fixed margins in “Prepare”.",
+    "autoTightCropDesc": "Finds the music on every page and enlarges it to the whole page. Trim fixed margins in “Prepare”.",
     "quality": "Output quality",
-    "outputFormat": "Output format",
+    "outputFormat": "Page size",
     "selectOutputFormat": "Select format",
-    "a4Portrait": "A4 Portrait",
-    "a4Landscape": "A4 Landscape",
-    "asCropped": "As cropped",
+    "a4Portrait": "Always A4 portrait",
+    "a4Landscape": "Always A4 landscape",
+    "asCropped": "Exactly as cropped",
     "ocrLanguage": "Language of instrument names",
     "selectLanguage": "Select OCR language",
     "german": "German",
     "english": "English",
-    "error": "Processing could not be started."
+    "error": "Processing could not be started.",
+    "automatic": "Automatic (as prepared)",
+    "outputFormatDesc": "Automatic keeps the size and orientation from “Prepare”: half an A3 sheet becomes A4, half an A4 sheet becomes A5."
   },
   "jobs": {
     "title": "Finished parts",
@@ -456,7 +461,7 @@
   },
   "zip": {
     "options": "Appearance of the pages",
-    "optionsHint": "Format, contrast, quality",
+    "optionsHint": "Page size, contrast, quality",
     "settingsChanged": "The appearance was changed. Process the pages again to apply it.",
     "process": "Process the pages",
     "processAgain": "Process again",

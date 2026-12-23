@@ -16,14 +16,14 @@ PDFs oder ZIPs ins Fenster ziehen oder auf **PDF oder ZIP hinzufügen** klicken.
 - Lade nicht den ganzen Satz und zusätzlich die gleichen Einzelstimmen hoch, sonst sind sie doppelt im ZIP.
 - Aus einem ZIP werden die PDFs übernommen, andere Dateien übersprungen. Das ZIP selbst bewahrst du getrennt auf. Erlaubt sind 2 000 Einträge pro ZIP und 512 MiB entpackte PDFs pro Upload. Ist ein PDF fehlerhaft, wird nichts übernommen.
 
-Unter **Angaben zum Werk** trägst du Titel, Komponist, Arrangeur, Verlag und Archiv-ID ein. Oben steht, was noch leer ist. Das geht jederzeit, auch erst beim Erstellen des ZIP.
+Unter **Angaben zum Werk** trägst du Titel, Komponist, Arrangeur, Verlag und Archiv-ID ein. Oben steht, was noch leer ist. Beim Erstellen des ZIP siehst du die Angaben noch einmal zur Kontrolle.
 
 ## Vorbereiten: drehen, teilen, Ränder
 
 Enthält jedes Blatt genau eine aufrechte Notenseite, überspringst du diesen Schritt.
 
 1. Oben das PDF wählen. Quer liegende Noten mit **Links** oder **Rechts** aufrichten.
-2. Bei zwei Notenseiten pro Blatt **Oben / unten** oder **Links / rechts** wählen und die Linie in der Vorschau verschieben. Unter **Zuschneiden** nimmst du störende Ränder weg. Liegen kleinere Noten auf einem grossen Scan, wählst du ihr Format, zum Beispiel **A5 quer**, und schiebst den Rahmen im Bild an die richtige Stelle.
+2. Bei zwei Notenseiten pro Blatt **Oben / unten** oder **Links / rechts** wählen und die Linie in der Vorschau verschieben. Unter **Zuschneiden** nimmst du störende Ränder weg. Liegen kleinere Noten auf einem grossen Scan, wählst du ihr Format, zum Beispiel **A5 quer**, und schiebst den Rahmen im Bild an die richtige Stelle. **Fertige Seite** zeigt, welche Grösse die Noten danach haben.
 3. Die Einstellung gilt für alle Blätter. Weicht eines ab, **zuerst** dorthin blättern und **Nur Blatt … anpassen** wählen, zum Beispiel **Nur oben** für ein letztes, halb leeres Blatt.
 4. **Alle übereinander** zeigt sämtliche Blätter gleichzeitig. So siehst du, ob der Zuschnitt irgendwo Noten abschneidet.
 5. Unter **Ergebnis** Ausschnitte und Reihenfolge prüfen.
@@ -72,12 +72,14 @@ Beim Öffnen des Schritts **ZIP** werden die fertigen Stimmen berechnet. Unverä
 
 1. Offene Stimmen stehen oben. Vorschau vergleichen, korrigieren und **Als geprüft markieren**. Ein Klick auf das Bild zeigt alle Seiten.
 2. Was nicht ins ZIP soll, bei **Ins ZIP aufnehmen** abwählen.
-3. **ZIP erstellen** wählen, die Angaben zum Werk prüfen und mit **Weiter zum Inhalt** Ordner und Dateinamen ansehen. Auf Wunsch kommt das unveränderte Original mit hinein.
+3. **ZIP erstellen** wählen, die Angaben zum Werk kontrollieren (**Ändern** korrigiert sie) und mit **Weiter zum Inhalt** Ordner und Dateinamen ansehen. Auf Wunsch kommt das unveränderte Original mit hinein.
 4. **ZIP herunterladen**.
 
 Vorsortierte Stimmen aus einem ZIP bestätigt die App nur, wenn zwei Quellen übereinstimmen und eine davon aus dem PDF selbst stammt. Ordner und Dateiname allein sind nur ein Vorschlag.
 
-Unter **Darstellung der Noten** stellst du Format, Kontrast und Qualität ein. Für Marschkarten im Querformat passt **A4 Querformat**. **Wie Zuschnitt** behält die Grösse aus dem Schritt **Vorbereiten**, zum Beispiel A5. Mit **Neu verarbeiten** werden die Stimmen neu berechnet.
+Die Seitengrösse musst du nicht noch einmal einstellen. **Automatisch (wie vorbereitet)** übernimmt sie aus dem Schritt **Vorbereiten**: Ein halbes A3 wird A4, ein halbes A4 wird A5 quer. Etwas grössere Noten wie Konzertformat kommen auf A4.
+
+Unter **Darstellung der Noten** stellst du bei Bedarf Seitengrösse, Kontrast und Qualität ein. **Immer A4 hoch** oder **Immer A4 quer** vergrössert kleine Noten auf A4. **Genau wie zugeschnitten** übernimmt den Ausschnitt ohne Anpassung. Projekte aus früheren Versionen behalten ihre bisherige Einstellung. Mit **Neu verarbeiten** werden die Stimmen neu berechnet.
 
 **Fertige Noten** listet die Ergebnisse aller Projekte. Dort lädst du frühere ZIPs wieder herunter.
 

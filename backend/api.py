@@ -86,7 +86,7 @@ class ProjectSettings(WorkDetails):
     jpeg_quality: int = 75
     target_language: str = "Deutsch"
     tab: str = "upload"
-    output_format: str = "A4 Portrait"
+    output_format: str = "Automatic"
     auto_tight_crop: bool = False
 
 

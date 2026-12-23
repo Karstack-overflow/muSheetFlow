@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cutPosition, maxMargin, moveFrame, paperFormats, regions, rotateRule, ruleForSheet, setRule, sheetNumbers, wholePage } from "../src/lib/pdfPreparation.ts";
+import { cutPosition, finishedFormats, maxMargin, moveFrame, paperFormats, regions, rotateRule, ruleForSheet, setRule, sheetNumbers, wholePage } from "../src/lib/pdfPreparation.ts";
 
 const upright = (count) => Array(count).fill([300, 400]);
 const horizontal = { ...wholePage, direction: "horizontal" };
@@ -68,6 +68,17 @@ test("paper formats cut a larger sheet around the centre of the frame", () => {
   const [a4Portrait] = paperFormats({ ...wholePage, rotation: 90 }, [842, 1191]);
   assert.deepEqual([a4Portrait.name, a4Portrait.orientation, a4Portrait.margins],
     ["a4", "portrait", { left: 25, right: 25, top: 0, bottom: 0 }]);
+});
+
+test("the finished page follows the cut", () => {
+  const formats = (rule, size) => finishedFormats(rule, size).map(({ name, orientation }) => `${name} ${orientation}`);
+  assert.deepEqual(formats(wholePage, [842, 1191]), ["a3 portrait"]);
+  assert.deepEqual(formats({ ...wholePage, direction: "vertical" }, [1191, 842]), ["a4 portrait"]);
+  assert.deepEqual(formats({ ...wholePage, rotation: 90, direction: "vertical" }, [842, 1191]), ["a4 portrait"]);
+  assert.deepEqual(formats(horizontal, [595, 842]), ["a5 landscape"]);
+  assert.deepEqual(formats({ ...horizontal, landscape_only: true }, [595, 842]), ["a4 portrait"]);
+  assert.deepEqual(formats({ ...wholePage, margins: { left: 5, right: 5, top: 5, bottom: 5 } }, [595, 842]), ["a4 portrait"]);
+  assert.deepEqual(formats(wholePage, [2480, 3508]), ["a4 portrait"]); // A scan without a real size.
 });
 
 test("moving the frame keeps its size and stays on the sheet", () => {
