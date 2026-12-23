@@ -329,6 +329,11 @@ Label = namedtuple("Label", "instrument voice key nested fuzzy guessed")
 
 def find_labels(lines, target_language, mapping, ignore=frozenset()):
     """Return every Label found in the lines, skipping terms read from words in ignore."""
+    return [label for label in _find_labels(lines, target_language, mapping, ignore) if label.instrument]
+
+
+def _find_labels(lines, target_language, mapping, ignore):
+    """Like find_labels, with a Label without instrument for each name the mapping lacks."""
     terms = _Terms(mapping, target_language)
     labels = []
     for line in lines:
@@ -345,7 +350,8 @@ def find_labels(lines, target_language, mapping, ignore=frozenset()):
             level = max(0, level - (word in _CLOSE))
             depth.append(level)
         for start, end, instrument, fuzzy in _matches(tokens, terms):
-            if instrument is None or ignore & set(words[start:end]):
+            # "English" on every page of an "Oboe 2 / English Horn" part looks like a title word.
+            if instrument and ignore & set(words[start:end]):
                 continue
             parsed = _read_label(words, start, end)
             if parsed is None:
@@ -365,11 +371,15 @@ def read_label(lines, target_language, mapping, ignore=frozenset()):
     """Return ((instrument, voice, key), doubtful) for the lines, or None when absent or ambiguous.
 
     Labels in parentheses name an alternative part and count only without another label.
-    A label is doubtful when part numbers were guessed from OCR errors or when several
-    copies of the label disagree, as on two-up sheets. Words in ignore, such as the
-    work title "Trompeten-Echo", never name the instrument.
+    A label is doubtful when part numbers were guessed from OCR errors, when several
+    copies of the label disagree, as on two-up sheets, or when the part also names an
+    instrument the mapping lacks. Words in ignore, such as the work title
+    "Trompeten-Echo", never name the instrument.
     """
-    labels = find_labels(lines, target_language, mapping, ignore)
+    labels = _find_labels(lines, target_language, mapping, ignore)
+    # "Oboe 2 / English Horn" is more than an oboe part.
+    incomplete = any(label.instrument is None and not label.nested for label in labels)
+    labels = [label for label in labels if label.instrument]
     for weaker in ("nested", "fuzzy"):
         if any(not getattr(label, weaker) for label in labels):
             labels = [label for label in labels if not getattr(label, weaker)]
@@ -395,7 +405,8 @@ def read_label(lines, target_language, mapping, ignore=frozenset()):
     voices = {label.voice for label in labels if label.voice}
     keys = {label.key for label in labels if label.key}
     numbers = sorted({n for voice in voices for n in voice.split("+")}, key=int)
-    doubtful = any(label.guessed for label in labels) or len(voices) > 1 or len(keys) > 1 or bool(unread)
+    doubtful = (any(label.guessed for label in labels) or len(voices) > 1 or len(keys) > 1
+                or bool(unread) or incomplete)
     return (instruments.pop(), "+".join(numbers), keys.pop() if len(keys) == 1 else ""), doubtful
 
 

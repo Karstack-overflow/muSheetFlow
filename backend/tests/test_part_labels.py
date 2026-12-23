@@ -109,6 +109,9 @@ class PartLabelTests(unittest.TestCase):
             (["Contrabass Clarinet"], None),
             (["Bass Saxophone"], None),
         ])
+        for ignore in (frozenset(), frozenset({"english"})):
+            self.assertEqual(read_label(["Oboe 2", "English Horn"], "Deutsch", DEFAULT_MAPPING, ignore),
+                             (("Oboe", "2", ""), True))
         # Also when a saved mapping has no term for the drum.
         rows = [entry for entry in DEFAULT_MAPPING if entry["English"] != "Percussion"]
         self.assertIsNone(read_label(["Bass Drum"], "Deutsch", rows))
