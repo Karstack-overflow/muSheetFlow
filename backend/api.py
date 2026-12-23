@@ -4,6 +4,7 @@ import shutil
 import uuid
 from datetime import datetime
 from functools import lru_cache
+from io import BytesIO
 from pathlib import Path
 from typing import Any, List, Literal, Optional
 from urllib.parse import quote
@@ -25,7 +26,9 @@ from core.export_package import (
 from core.part_options import PartOptions, load_part_options, save_part_options
 from core.export_settings import ExportSettings, load_export_settings, save_export_settings
 from core.mapping import add_instrument_term, load_mapping, save_mapping, standardize_name
-from core.pdf_preparation import Preparation, ReviewSource, StaleReview, crop_page, preparation_path
+from core.pdf_preparation import (
+    Preparation, ReviewSource, StaleReview, crop_page, overlay_sheets, preparation_path,
+)
 from core.project_files import pdf_filename, project_voice_lock, split_source_marker
 from core.score_import import import_files, source_path
 from core.voice_assignments import (
@@ -213,6 +216,21 @@ def get_preparation(project_name: str, filename: str):
             "sizes": [(page.rect.width, page.rect.height) for page in doc],
             "has_draft": load_voice_draft(path, source.revision) is not None,
         }
+
+
+@app.get("/projects/{project_name}/files/{filename}/sheet-overlay")
+def sheet_overlay(
+    project_name: str, filename: str, rotation: int = Query(0, ge=0, le=270, multiple_of=90),
+    without: list[int] = Query([]),
+):
+    """All original sheets on top of each other, except those with settings of their own."""
+    with fitz.open(_project_pdf(project_name, filename)) as doc:
+        image = overlay_sheets(doc, rotation, set(without))
+    if image is None:
+        raise HTTPException(404, "No sheets left")
+    output = BytesIO()
+    image.save(output, "JPEG", quality=85)
+    return Response(output.getvalue(), media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
 
 class PreparationRequest(BaseModel):

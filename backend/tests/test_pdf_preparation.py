@@ -152,6 +152,29 @@ class PreparationFlowTests(unittest.TestCase):
         with Image.open(BytesIO(turned)) as image:
             self.assertGreater(image.width, image.height)
 
+    def test_overlay_shows_the_ink_of_all_sheets_without_exceptions(self):
+        def dark(query, x, y):
+            response = self.client.get(self.base + "/sheet-overlay" + query)
+            self.assertEqual(response.status_code, 200, response.text)
+            with Image.open(BytesIO(response.content)) as image:
+                scale = image.height / 600
+                return image.crop([round(v * scale) for v in (x, y, x + 60, y + 15)]).getextrema()[0] < 150
+
+        with fitz.open() as doc:
+            doc.new_page(width=400, height=600).insert_text((30, 30), "Horn")
+            # Larger sheets are stretched, because margins are fractions of each sheet.
+            doc.new_page(width=800, height=1200).insert_text((60, 1160), "Oboe", fontsize=22)
+            doc.save(self.source)
+        self.assertEqual([dark("", 30, 18), dark("", 30, 568), dark("", 200, 300)], [True, True, False])
+        self.assertEqual([dark("?without=1", 30, 18), dark("?without=1", 30, 568)], [True, False])
+        self.assertEqual(self.client.get(self.base + "/sheet-overlay?without=0&without=1").status_code, 404)
+
+    def test_a_small_format_may_lie_at_the_edge_of_the_sheet(self):
+        self.plan = {"standard": {"margins": {"bottom": 65, "right": 29.5}}}
+        self.assertEqual(self.client.put(self.url, json={"revision": self.initial["revision"], "plan": self.plan}).status_code, 200)
+        plan = {"standard": {"margins": {"bottom": 65, "top": 30}}}
+        self.assertEqual(self.client.put(self.url, json={"revision": self.initial["revision"], "plan": plan}).status_code, 422)
+
     def test_assign_a_single_pdf_and_keep_the_origin_of_a_part(self):
         horn = {"instrument": "Horn", "voice": "1", "key": "F", "clef": ""}
         url = self.base + "/assignment"

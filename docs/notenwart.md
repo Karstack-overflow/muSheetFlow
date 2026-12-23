@@ -23,9 +23,10 @@ Unter **Angaben zum Werk** trägst du Titel, Komponist, Arrangeur, Verlag und Ar
 Enthält jedes Blatt genau eine aufrechte Notenseite, überspringst du diesen Schritt.
 
 1. Oben das PDF wählen. Quer liegende Noten mit **Links** oder **Rechts** aufrichten.
-2. Bei zwei Notenseiten pro Blatt **Oben / unten** oder **Links / rechts** wählen und die Linie in der Vorschau verschieben. Unter **Ränder zuschneiden** nimmst du störende Ränder weg.
+2. Bei zwei Notenseiten pro Blatt **Oben / unten** oder **Links / rechts** wählen und die Linie in der Vorschau verschieben. Unter **Zuschneiden** nimmst du störende Ränder weg. Liegen kleinere Noten auf einem grossen Scan, wählst du ihr Format, zum Beispiel **A5 quer**, und schiebst den Rahmen im Bild an die richtige Stelle.
 3. Die Einstellung gilt für alle Blätter. Weicht eines ab, **zuerst** dorthin blättern und **Nur Blatt … anpassen** wählen, zum Beispiel **Nur oben** für ein letztes, halb leeres Blatt.
-4. Unter **Ergebnis** Ausschnitte und Reihenfolge prüfen.
+4. **Alle übereinander** zeigt sämtliche Blätter gleichzeitig. So siehst du, ob der Zuschnitt irgendwo Noten abschneidet.
+5. Unter **Ergebnis** Ausschnitte und Reihenfolge prüfen.
 
 **Nur Querformat-Blätter teilen** lässt A4-Seiten in gemischten Sätzen ganz. **Auch für die … anderen PDFs übernehmen** überträgt die Einstellung. Bereits getrennte Stimmen ändern sich erst, wenn du den Satz erneut trennst.
 
@@ -37,7 +38,7 @@ Beim Satz **Nach Stimmen trennen** wählen. Während der Erkennung kannst du in 
 
 Sicher erkannte Stimmen sind zugeklappt, offene sind aufgeklappt und nennen den Grund. **Nächste offene Stimme** springt weiter.
 
-1. Seitenbilder und Angaben vergleichen. Ein Klick auf ein Bild zeigt die Kopfzeile gross, **Ganze Seite** den Rest.
+1. Seitenbilder und Angaben vergleichen. Ein Klick auf ein Bild zeigt die ganze Seite gross. Mit den Pfeilen blätterst du weiter.
 2. **Instrument**, **Stimme**, **Stimmung** und **Notenschlüssel** korrigieren. Du kannst aus der Liste wählen oder eigene Werte tippen. Was nicht auf den Noten steht, bleibt leer.
 3. **Als geprüft markieren**. Die Stimme klappt zu.
 4. **… Stimmen erstellen**. Damit gelten auch die noch offenen Stimmen als geprüft.
@@ -76,7 +77,7 @@ Beim Öffnen des Schritts **ZIP** werden die fertigen Stimmen berechnet. Unverä
 
 Vorsortierte Stimmen aus einem ZIP bestätigt die App nur, wenn zwei Quellen übereinstimmen und eine davon aus dem PDF selbst stammt. Ordner und Dateiname allein sind nur ein Vorschlag.
 
-Unter **Darstellung der Noten** stellst du Format, Kontrast und Qualität ein. Für Marschkarten im Querformat passt **A4 Querformat**. Mit **Neu verarbeiten** werden die Stimmen neu berechnet.
+Unter **Darstellung der Noten** stellst du Format, Kontrast und Qualität ein. Für Marschkarten im Querformat passt **A4 Querformat**. **Wie Zuschnitt** behält die Grösse aus dem Schritt **Vorbereiten**, zum Beispiel A5. Mit **Neu verarbeiten** werden die Stimmen neu berechnet.
 
 **Fertige Noten** listet die Ergebnisse aller Projekte. Dort lädst du frühere ZIPs wieder herunter.
 

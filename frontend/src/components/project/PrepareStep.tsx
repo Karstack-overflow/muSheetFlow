@@ -10,7 +10,7 @@ import { api, API_BASE_URL, serverMessage } from "@/lib/api";
 import { groupFilesBySource, preparedTogether } from "@/lib/projectFiles";
 import { forgetVoiceAnalyses, voiceFilePath } from "@/lib/queries";
 import {
-  rotateRule, ruleForSheet, setRule, sheetNumbers, wholePage, type PageRule, type Preparation, type PreparationInfo,
+  maxMargin, paperFormats, rotateRule, ruleForSheet, setRule, sheetNumbers, wholePage, type PageRule, type Preparation, type PreparationInfo,
 } from "@/lib/pdfPreparation";
 import type { FileInfo, ProjectSettings } from "@/lib/types";
 import { Button } from "../ui/button";
@@ -19,10 +19,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import SheetPreview from "./SheetPreview";
 
 const directions = { none: File, horizontal: Rows2, vertical: Columns2 } as const;
+const views = ["cut", "together", "result"] as const;
 const sides = ["top", "bottom", "left", "right"] as const;
 
-function RuleEditor({ rule, change }: { rule: PageRule; change: (next: PageRule) => void }) {
+function RuleEditor({ rule, size, change }: { rule: PageRule; size: [number, number]; change: (next: PageRule) => void }) {
   const { t } = useTranslation();
+  const formats = paperFormats(rule, size);
+  const trimmed = Object.values(rule.margins).some(Boolean);
   return (
     <>
       <fieldset className="space-y-2">
@@ -81,22 +84,30 @@ function RuleEditor({ rule, change }: { rule: PageRule; change: (next: PageRule)
         </fieldset>
       </>}
 
-      <details className="border-t pt-3">
-        <summary className="cursor-pointer font-medium">{t("preparation.trim")}</summary>
+      <fieldset className="space-y-2 border-t pt-3">
+        <legend className="float-left mb-2 w-full font-medium">{t("preparation.trim")}</legend>
+        <div className="clear-both flex flex-wrap gap-1">
+          <Button size="sm" variant={trimmed ? "outline" : "default"} aria-pressed={!trimmed}
+            onClick={() => change({ ...rule, margins: wholePage.margins })}>{t("preparation.wholeSheet")}</Button>
+          {formats.map(({ name, orientation, margins, active }) => (
+            <Button key={name + orientation} size="sm" variant={active ? "default" : "outline"} aria-pressed={active}
+              onClick={() => change({ ...rule, margins })}>
+              {name.toUpperCase()} {t(`preparation.${orientation}`)}
+            </Button>
+          ))}
+        </div>
+        {trimmed && <p className="text-xs text-muted-foreground">{t("preparation.moveFrame")}</p>}
         {sides.map((side) => (
           <label key={side} className="mt-3 grid grid-cols-[4rem_1fr_3rem] items-center gap-1 text-xs">
             {t(`preparation.${side}`)}
-            <input type="range" className="w-full min-w-0 accent-teal-600" min={0} max={45} step={0.5}
+            <input type="range" className="w-full min-w-0 accent-teal-600" min={0} max={maxMargin(rule, side)} step={0.5}
               value={rule.margins[side]} onChange={(e) => change({
                 ...rule, margins: { ...rule.margins, [side]: e.target.valueAsNumber },
               })} />
             <span className="text-right tabular-nums">{rule.margins[side]} %</span>
           </label>
         ))}
-        <Button variant="link" size="sm" onClick={() => change({ ...rule, margins: wholePage.margins })}>
-          {t("preparation.resetMargins")}
-        </Button>
-      </details>
+      </fieldset>
     </>
   );
 }
@@ -109,7 +120,7 @@ function Editor({ project, file, others }: { project: string; file: FileInfo; ot
   const queryKey = ["pdf-preparation", project, file.filename];
   const [page, setPage] = useState(0);
   const [edited, setEdited] = useState<Preparation>();
-  const [result, setResult] = useState(false);
+  const [view, setView] = useState<(typeof views)[number]>("cut");
   const [discard, setDiscard] = useState(false);
   const { data, error, refetch } = useQuery({
     queryKey,
@@ -193,9 +204,16 @@ function Editor({ project, file, others }: { project: string; file: FileInfo; ot
     label: t("preparation.index", { n: index + 1, total: count }) + (plan.exceptions[index] ? " •" : ""),
   }));
   const { first, total } = sheetNumbers(plan, data.sizes, page);
-  const exception = plan.exceptions[page];
+  // Sheets with settings of their own are not part of the common view.
+  const separate = Object.keys(plan.exceptions);
+  const common = data.sizes.findIndex((_, index) => !plan.exceptions[index]);
+  const together = view === "together" && common >= 0;
+  const shown = together ? common : page;
+  const exception = plan.exceptions[shown];
   const rule = exception ?? plan.standard;
-  const url = `${API_BASE_URL}${path}/voice-preview/${page}?region=original&rotation=${rule.rotation}`;
+  const url = together
+    ? `${API_BASE_URL}${path}/sheet-overlay?rotation=${rule.rotation}${separate.map((index) => `&without=${index}`).join("")}`
+    : `${API_BASE_URL}${path}/voice-preview/${page}?region=original&rotation=${rule.rotation}`;
 
   return (
     <div className="space-y-3">
@@ -209,34 +227,39 @@ function Editor({ project, file, others }: { project: string; file: FileInfo; ot
       <div className="grid gap-4 max-md:auto-rows-max md:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="flex min-h-0 flex-col overflow-hidden rounded-lg border bg-muted/50">
           <div className="flex flex-wrap items-center justify-between gap-1 border-b bg-background p-2">
-            <div className="flex items-center">
-              <Button variant="ghost" size="icon-sm" aria-label={t("preparation.start")}
-                disabled={!page} onClick={() => setPage(0)}><ChevronFirst /></Button>
-              <Button variant="ghost" size="icon-sm" aria-label={t("preparation.previous")}
-                disabled={!page} onClick={() => setPage(page - 1)}><ChevronLeft /></Button>
-              <Select value={page} items={sheets} onValueChange={(index) => setPage(index ?? 0)}>
-                <SelectTrigger size="sm" aria-label={t("preparation.sheet")}><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {sheets.map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <Button variant="ghost" size="icon-sm" aria-label={t("preparation.next")}
-                disabled={page === count - 1} onClick={() => setPage(page + 1)}><ChevronRight /></Button>
-              <Button variant="ghost" size="icon-sm" aria-label={t("preparation.end")}
-                disabled={page === count - 1} onClick={() => setPage(count - 1)}><ChevronLast /></Button>
-            </div>
+            {together ? (
+              <span className="px-2 text-sm">{t("preparation.sheets", { count: count - separate.length })}</span>
+            ) : (
+              <div className="flex items-center">
+                <Button variant="ghost" size="icon-sm" aria-label={t("preparation.start")}
+                  disabled={!page} onClick={() => setPage(0)}><ChevronFirst /></Button>
+                <Button variant="ghost" size="icon-sm" aria-label={t("preparation.previous")}
+                  disabled={!page} onClick={() => setPage(page - 1)}><ChevronLeft /></Button>
+                <Select value={page} items={sheets} onValueChange={(index) => setPage(index ?? 0)}>
+                  <SelectTrigger size="sm" aria-label={t("preparation.sheet")}><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {sheets.map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <Button variant="ghost" size="icon-sm" aria-label={t("preparation.next")}
+                  disabled={page === count - 1} onClick={() => setPage(page + 1)}><ChevronRight /></Button>
+                <Button variant="ghost" size="icon-sm" aria-label={t("preparation.end")}
+                  disabled={page === count - 1} onClick={() => setPage(count - 1)}><ChevronLast /></Button>
+              </div>
+            )}
             <div className="flex rounded-lg bg-muted p-0.5">
-              {[false, true].map((show) => (
-                <Button key={String(show)} variant={result === show ? "outline" : "ghost"} size="sm"
-                  aria-pressed={result === show} onClick={() => setResult(show)}>
-                  {t(show ? "preparation.result" : "preparation.cut")}
+              {views.filter((name) => name !== "together" || (count - separate.length > 1)).map((name) => (
+                <Button key={name} variant={view === name ? "outline" : "ghost"} size="sm"
+                  aria-pressed={view === name} onClick={() => setView(name)}>
+                  {t(`preparation.${name}`)}
                 </Button>
               ))}
             </div>
           </div>
-          <div key={`${page}-${rule.rotation}`} className="flex min-h-0 flex-1 items-center-safe justify-center overflow-auto p-3">
-            <SheetPreview url={url} rule={ruleForSheet(rule, data.sizes[page])} result={result} first={first}
-              onPosition={(position) => update(setRule(plan, page, { ...rule, position }))} />
+          <div key={url} className="flex min-h-0 flex-1 items-center-safe justify-center overflow-auto p-3">
+            <SheetPreview url={url} rule={ruleForSheet(rule, data.sizes[shown])} result={view === "result"}
+              first={together ? undefined : first} onPosition={(position) => update(setRule(plan, shown, { ...rule, position }))}
+              onMove={(margins) => update(setRule(plan, shown, { ...rule, margins }))} />
           </div>
         </div>
 
@@ -244,25 +267,25 @@ function Editor({ project, file, others }: { project: string; file: FileInfo; ot
           <div className="rounded-lg border bg-muted/30 p-3">
             <p className="mb-2 font-medium">{exception
               ? t("preparation.local", { n: page + 1 }) : t(Object.keys(plan.exceptions).length ? "preparation.global" : "preparation.all")}</p>
-            <Button variant="outline" size="sm" className="w-full" onClick={() => {
+            {!together && <Button variant="outline" size="sm" className="w-full" onClick={() => {
               const exceptions = { ...plan.exceptions };
               if (exception) delete exceptions[page];
               else exceptions[page] = rule;
               update({ ...plan, exceptions });
             }}>
               {exception ? t("preparation.revert") : t("preparation.custom", { n: page + 1 })}
-            </Button>
+            </Button>}
             {!!Object.keys(plan.exceptions).length && (
               <div className="mt-2 flex flex-wrap items-center gap-1 text-xs">
                 {t("preparation.exceptions")}
                 {Object.keys(plan.exceptions).map(Number).map((i) => (
-                  <Button key={i} size="xs" variant={page === i ? "default" : "outline"}
-                    onClick={() => setPage(i)}>{i + 1}</Button>
+                  <Button key={i} size="xs" variant={!together && page === i ? "default" : "outline"}
+                    onClick={() => { setPage(i); if (together) setView("cut"); }}>{i + 1}</Button>
                 ))}
               </div>
             )}
           </div>
-          <RuleEditor rule={rule} change={(next) => update(setRule(plan, page, next))} />
+          <RuleEditor rule={rule} size={data.sizes[shown]} change={(next) => update(setRule(plan, shown, next))} />
           <Button variant="ghost" size="sm" onClick={() => update({ standard: wholePage, exceptions: {} })}>
             <Undo2 />{t("preparation.reset")}
           </Button>
@@ -308,12 +331,12 @@ export default function PrepareStep({ project, files, selected, onSelect, settin
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Select value={file.filename} items={items} onValueChange={(name) => { if (name) onSelect(name); }}>
+        {items.length === 1 ? <p className="font-medium wrap-anywhere">{file.filename}</p> : <Select value={file.filename} items={items} onValueChange={(name) => { if (name) onSelect(name); }}>
           <SelectTrigger className="max-w-full min-w-0" aria-label={t("preparation.file")}><SelectValue /></SelectTrigger>
           <SelectContent>
             {items.map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
           </SelectContent>
-        </Select>
+        </Select>}
         <Button className="ml-auto" onClick={onContinue}>{t("preparation.continue")}<ArrowRight /></Button>
       </div>
       <p className="text-sm text-muted-foreground">{t("preparation.optional")}</p>

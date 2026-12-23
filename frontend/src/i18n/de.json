@@ -78,12 +78,11 @@
     "horizontal_second": "Nur unten",
     "vertical_first": "Nur links",
     "vertical_second": "Nur rechts",
-    "trim": "Ränder zuschneiden",
+    "trim": "Zuschneiden",
     "top": "Oben",
     "bottom": "Unten",
     "left": "Links",
     "right": "Rechts",
-    "resetMargins": "Ränder zurücksetzen",
     "start": "Erstes Blatt",
     "end": "Letztes Blatt",
     "previous": "Vorheriges Blatt",
@@ -123,7 +122,12 @@
     "formerSplit": "A3-Teilung",
     "formerCrop": "Zuschnitt",
     "removeFormer": "Entfernen",
-    "continue": "Weiter zu den Stimmen"
+    "continue": "Weiter zu den Stimmen",
+    "together": "Alle übereinander",
+    "wholeSheet": "Ganzes Blatt",
+    "portrait": "hoch",
+    "landscape": "quer",
+    "moveFrame": "Verschiebe den Rahmen im Bild oder nutze die Regler."
   },
   "files": {
     "empty": "Ziehe einen gescannten Satz, einzelne Stimmen oder ein ZIP hierher. Die Originale bleiben unverändert.",
@@ -225,8 +229,6 @@
     "noGroups": "Keine Stimmen erkannt.",
     "selectValue": "{{field}} auswählen",
     "enlargePage": "Seite {{n}} vergrössern",
-    "previewHeader": "Kopfzeile",
-    "previewFullPage": "Ganze Seite",
     "previewError": "Die Vorschau konnte nicht geladen werden.",
     "groupNamePlaceholder": "Stimmname",
     "page": "Seite {{n}}",
@@ -448,7 +450,9 @@
     "apply": "Übernehmen",
     "header": "Kopf der ersten Seite",
     "remove": "Stimme löschen",
-    "saveError": "Stimme nicht gespeichert"
+    "saveError": "Stimme nicht gespeichert",
+    "wholePages_one": "Ganze Seite ansehen",
+    "wholePages_other": "Alle {{count}} Seiten ansehen"
   },
   "zip": {
     "options": "Darstellung der Noten",

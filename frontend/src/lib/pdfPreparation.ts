@@ -73,3 +73,39 @@ export function regions({ margins, direction, position, keep }: PageRule) {
     : [{ ...area, width }, { ...area, left: left + width, width: area.width - width }];
   return { area, parts: keep === "both" ? parts : [parts[keep === "first" ? 0 : 1]] };
 }
+
+type Side = keyof PageRule["margins"];
+const OPPOSITE: Record<Side, Side> = { top: "bottom", bottom: "top", left: "right", right: "left" };
+const half = (value: number) => Math.round(value * 2) / 2;
+
+/** At least a tenth of the sheet remains. */
+export const maxMargin = ({ margins }: PageRule, side: Side) => 90 - margins[OPPOSITE[side]];
+
+/** Move the trimmed frame without changing its size. */
+export function moveFrame({ margins: { top, bottom, left, right } }: PageRule, dx: number, dy: number): PageRule["margins"] {
+  const x = Math.max(0, Math.min(left + right, half(left + dx)));
+  const y = Math.max(0, Math.min(top + bottom, half(top + dy)));
+  return { left: x, right: left + right - x, top: y, bottom: top + bottom - y };
+}
+
+const PAPER = { a4: [210, 297], a5: [148, 210], a6: [105, 148] } as const;
+const MM = 72 / 25.4;
+
+/** Margins that leave a paper format around the centre of the current frame, for formats smaller than the sheet. */
+export function paperFormats(rule: PageRule, size: [number, number]) {
+  const [width, height] = rule.rotation % 180 ? [size[1], size[0]] : size;
+  const { area } = regions({ ...rule, direction: "none", keep: "both" });
+  return Object.entries(PAPER).flatMap(([name, [short, long]]) =>
+    ([["portrait", short, long], ["landscape", long, short]] as const).flatMap(([orientation, w, h]) => {
+      const across = half(100 - 100 * w * MM / width);
+      const down = half(100 - 100 * h * MM / height);
+      // A scan of the format itself needs no cut, and scans are rarely exact.
+      if (across < 0 || down < 0 || Math.max(across, down) < 3 || Math.max(across, down) > 90) return [];
+      const left = Math.max(0, Math.min(across, half(area.left + area.width / 2 - (100 - across) / 2)));
+      const top = Math.max(0, Math.min(down, half(area.top + area.height / 2 - (100 - down) / 2)));
+      return [{
+        name, orientation, margins: { left, right: across - left, top, bottom: down - top },
+        active: rule.margins.left + rule.margins.right === across && rule.margins.top + rule.margins.bottom === down,
+      }];
+    }));
+}

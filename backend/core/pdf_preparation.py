@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Literal
 
 import pymupdf as fitz
+from PIL import Image, ImageChops
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from core.voice_assignments import file_digest
@@ -13,10 +14,16 @@ from core.voice_assignments import file_digest
 
 class Margins(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    top: float = Field(default=0.0, ge=0, le=45)
-    bottom: float = Field(default=0.0, ge=0, le=45)
-    left: float = Field(default=0.0, ge=0, le=45)
-    right: float = Field(default=0.0, ge=0, le=45)
+    top: float = Field(default=0.0, ge=0, le=90)
+    bottom: float = Field(default=0.0, ge=0, le=90)
+    left: float = Field(default=0.0, ge=0, le=90)
+    right: float = Field(default=0.0, ge=0, le=90)
+
+    @model_validator(mode="after")
+    def check_rest(self):
+        if self.top + self.bottom > 90 or self.left + self.right > 90:
+            raise ValueError("At least a tenth of the sheet must remain")
+        return self
 
 
 class PageRule(BaseModel):
@@ -100,6 +107,22 @@ def crop_page(page, box):
     clip = fitz.Rect(x0 * w, y0 * h, x1 * w, y1 * h) * page.derotation_matrix
     origin = page.cropbox_position
     page.set_cropbox(clip + (origin.x, origin.y, origin.x, origin.y))
+
+
+def overlay_sheets(doc, rotation=0, without=()):
+    """Lay all sheets on top of each other, to see where notes come close to the margins.
+
+    Margins are fractions of each sheet, so sheets of other sizes are stretched to the first one."""
+    overlay = None
+    for page in doc:
+        if page.number in without:
+            continue
+        page.set_rotation((page.rotation + rotation) % 360)
+        scale = 1100 / max(page.rect.width, page.rect.height)
+        pixmap = page.get_pixmap(matrix=fitz.Matrix(scale, scale), colorspace=fitz.csGRAY, alpha=False, annots=False)
+        sheet = Image.frombytes("L", (pixmap.width, pixmap.height), pixmap.samples)
+        overlay = sheet if overlay is None else ImageChops.darker(overlay, sheet.resize(overlay.size))
+    return overlay
 
 
 def preparation_path(pdf_path: Path):
