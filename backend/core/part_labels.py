@@ -9,7 +9,20 @@ import re
 import unicodedata
 from collections import namedtuple
 
+from core.clefs import UNPITCHED
+
 SCORE_NAMES = {"Full Score", "Partitur"}
+# Parts of flexible editions, "1. Stimme in B", played by whichever instruments fit.
+OPEN_NAMES = {"Stimme", "Part", "Begleitung", "Accompaniment"}
+# General names under which a part lists its drums: "Schlagzeug: kleine Trommel, Becken".
+_DRUM_PARTS = {"Schlagzeug", "Drum Set", "Percussion"}
+# Instruments whose last or first word names another one. Unless a mapping has a term for
+# them they stay unread, so that nobody files an English horn as a horn unnoticed.
+_OTHER_INSTRUMENTS = (
+    "bass drum", "tenor drum", "bass guitar", "string bass", "bass saxophone", "bass flute", "alto flute",
+    "contrabass clarinet", "contra alto clarinet", "contralto clarinet", "tenor tuba",
+    "english horn", "cor anglais", "tenor horn", "basset horn", "post horn",
+)
 
 _PITCHES = {"c": "C", "ut": "C", "do": "C", "b": "Bb", "bb": "Bb", "sib": "Bb", "8b": "Bb",
             "eb": "Eb", "es": "Eb", "mib": "Eb", "f": "F", "fa": "F"}
@@ -25,10 +38,13 @@ _PLURALS = ("s", "es", "n", "en")
 _OPEN, _CLOSE = set("([{"), set(")]}")
 _TOKEN = re.compile(r"[()\[\]{}&+/|]|[^\s()\[\]{}&+/,;:|\"“”„«»]+")
 _GLUED_KEY = re.compile(r"(?:in|en)?(8b|bb|b|8|c|es|eb|f)")
+_GLUED_DIGIT = re.compile(r"([1-8])(u|in)?")
 # A superscript flat after the key letter is often read as >, e or a quote: "in E>", "in Be".
 _FLAT_KEY = re.compile(r"([b8e])[>»°º'’e]")
 # Publisher names in copyright lines resemble instruments: "Edition Hohner" and Hörner.
 _COPYRIGHT = re.compile(r"©|\(c\)|copyright|verlag|edition|gmbh|rights|rechte")
+# The clef printed with a part, as in "Baritone B.C.", is neither a key nor a bass.
+_CLEF_NOTE = re.compile(r"(?<!in )\b[bt]\.\s?c\b\.?|\b(?:bass|treble|violin)[ -]?(?:clef|schlussel)\b")
 # Letters that OCR swaps in short words such as Flöte read as "Fiöte".
 _CONFUSABLE = {frozenset("il"), frozenset("l1"), frozenset("lt"), frozenset("o0")}
 
@@ -41,10 +57,15 @@ def fold(text):
 
 def _normalize(line):
     line = fold(line)
+    line = _CLEF_NOTE.sub(" ", line)
+    line = re.sub(r"\b([1-8])\.\s?([1-8])\.(?!\d)", r"\1/\2. ", line)  # 3.4. Horn
+    line = re.sub(r"\bsolo-", "solo ", line)
     line = re.sub(r"\.(?=[^\W\d_])", ". ", line)  # 1.Trompete, I u.II
     line = re.sub(r"(?<=[^\W\d_]):(?=[^\W\d_])", "-", line)  # Alt:Saxophon read for Alt-Saxophon
     line = re.sub(r"(?<![^\W\d_])(b|bb|es|eb|f|c)-(?=[^\W\d_]{4})", r"\1 ", line)  # B-Klarinette
     line = re.sub(r"\b(\d)(b|es) ", r"\1 \2 ", line)  # "1B-Klarinette"
+    line = re.sub(r"(?:(?<=\d)|\b)u\.(?=\d)", " u ", line)  # 1u.2
+    line = re.sub(r"\b([2-8])(in|u)\b", r"\1 \2", line)  # "3in B"
     line = re.sub(r"\bbab\b", "bass", line)  # OCR reads ß as B: "BaB"
     return re.sub(r"(?<=[^\W\d_])hom(?=in|\b)", "horn", line)  # OCR reads "rn" as "m": Flügelhom
 
@@ -81,11 +102,13 @@ class _Terms:
                 if not term:
                     continue
                 abbreviation = term.endswith(".")
-                words = tuple(term.rstrip(".").split())
+                words = tuple(word.rstrip(".") for word in term.split())
                 if words:
                     self.exact.append((words, abbreviation, instrument))
                     if len(words) == 1 and not abbreviation:
                         self.single.setdefault(words[0], instrument)
+        # The sort is stable, so terms of the mapping come before these.
+        self.exact += [(tuple(term.split()), False, None) for term in _OTHER_INSTRUMENTS]
         self.exact.sort(key=lambda item: -len(item[0]))
 
 
@@ -101,10 +124,17 @@ def _tokens(line, terms):
         if text[:1] in ("i", "1") and len(text) >= 7 and text[1:] in terms.single:
             tokens += [("1", False), (text[1:], dotted)]
             continue
-        # OCR glues the key to the instrument: Posaunein8b, Tubainc.
+        # OCR glues the key or number to the instrument: Posaunein8b, Tubainc, Flote2, Tuba1u.
         for word in sorted(terms.single, key=len, reverse=True):
             rest = text[len(word):]
-            if len(word) >= 4 and text.startswith(word) and rest and _GLUED_KEY.fullmatch(rest):
+            if len(word) < 4 or not rest or not text.startswith(word):
+                continue
+            number = _GLUED_DIGIT.fullmatch(rest)
+            if number:
+                tokens += [(part, False) for part in (word, *number.groups()) if part]
+                break
+            # "Basses" is a plural, not a bass in Es.
+            if _GLUED_KEY.fullmatch(rest) and not (rest == "es" and word.endswith("s")):
                 key = _GLUED_KEY.fullmatch(rest).group(1)
                 tokens += [(word, False), ("in", False), ("b" if key == "8" else key, False)]
                 break
@@ -258,9 +288,19 @@ def _read_label(words, start, end):
             # After the key it is the clef; next to part numbers one of them was misread.
             guessed = guessed or not key or tokens[index - 1][0] in _CONNECTORS
             index += 1
+        elif (word in _OPEN and not key and following in _PITCHES
+              and index + 2 < len(tokens) and tokens[index + 2][0] in _CLOSE):
+            key = _PITCHES[following]  # "1. Stimme (B)"
+            index += 3
+        elif word in ("melody", "solo") and _number(following):
+            index += 1  # "F Horn Melody 1"
         elif number:
+            before = tokens[index - 1][0] if index else ""
+            if numbers and before in _PITCHES and before not in _ROMAN:
+                break  # A page number or tempo behind the finished label: "Trompete 1 in B 2".
+            # "2. Horn 1": one of the numbers is not the part number.
+            guessed = guessed or glued or not _number(word) or bool(index == 0 and numbers and number not in numbers)
             numbers.append(number)
-            guessed = guessed or glued or not _number(word)
             index += 1
         elif (word in _CONNECTORS and numbers
               and (_number(following) or following in _OCR_NUMBERS or following == _BASS_CLEF)):
@@ -299,11 +339,13 @@ def find_labels(lines, target_language, mapping, ignore=frozenset()):
         depth = []
         level = 0
         for word in words:
+            if word in _CLOSE and not level and depth:
+                depth[-1] = 1  # OCR lost the opening parenthesis: "Direktion)".
             level += word in _OPEN
             level = max(0, level - (word in _CLOSE))
             depth.append(level)
         for start, end, instrument, fuzzy in _matches(tokens, terms):
-            if ignore & set(words[start:end]):
+            if instrument is None or ignore & set(words[start:end]):
                 continue
             parsed = _read_label(words, start, end)
             if parsed is None:
@@ -311,6 +353,9 @@ def find_labels(lines, target_language, mapping, ignore=frozenset()):
             voice, key, guessed = parsed
             # Terms such as "cor" also turn up in OCR noise: count them only with a number or key.
             if len("".join(words[start:end])) <= 3 and not (voice or key):
+                continue
+            # "Stimme" is an everyday word, and "2. Stimme" may follow an instrument.
+            if instrument in OPEN_NAMES and not (voice and key):
                 continue
             labels.append(Label(instrument, voice, key, depth[start] > 0, fuzzy, guessed))
     return labels
@@ -332,12 +377,25 @@ def read_label(lines, target_language, mapping, ignore=frozenset()):
         if label.instrument in SCORE_NAMES:
             return (label.instrument, "", ""), False
     instruments = {label.instrument for label in labels}
+    other = instruments - OPEN_NAMES
+    unread = set()
+    if other and other != instruments:
+        # A part of a flexible edition lists the instruments it suits; next to a single one
+        # it only repeats the number.
+        named = [label for label in labels if (label.instrument in OPEN_NAMES) == (len(other) > 1)]
+        unread = {label.voice for label in labels} - {label.voice for label in named} - {""}
+        unread = unread if len(other) == 1 else set()
+        labels = named
+    elif instruments & _DRUM_PARTS and instruments <= UNPITCHED:
+        main = next(label.instrument for label in labels if label.instrument in _DRUM_PARTS)
+        labels = [label for label in labels if label.instrument == main]
+    instruments = {label.instrument for label in labels}
     if len(instruments) != 1:
         return None
     voices = {label.voice for label in labels if label.voice}
     keys = {label.key for label in labels if label.key}
     numbers = sorted({n for voice in voices for n in voice.split("+")}, key=int)
-    doubtful = any(label.guessed for label in labels) or len(voices) > 1 or len(keys) > 1
+    doubtful = any(label.guessed for label in labels) or len(voices) > 1 or len(keys) > 1 or bool(unread)
     return (instruments.pop(), "+".join(numbers), keys.pop() if len(keys) == 1 else ""), doubtful
 
 

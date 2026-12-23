@@ -41,6 +41,7 @@ const WIND_BAND: { de: string; en: string; instruments: string[] }[] = [
     instruments: [
       "Kontrabass", "Double Bass", "E-Bass", "Electric Bass", "Gitarre", "Guitar", "Klavier", "Piano",
       "Keyboard", "Gesang", "Vocals", "Lead Sheet",
+      "Stimme", "Part", "Begleitung", "Accompaniment",
     ],
   },
 ];

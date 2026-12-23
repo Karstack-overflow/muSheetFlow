@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from core.part_labels import fold, read_label
+from core.part_labels import OPEN_NAMES, fold, read_label
 
 DATA_DIR = os.getenv("DATA_DIR", "../data")
 MAPPING_FILE = os.path.join(DATA_DIR, "instrument_mapping.json")
@@ -16,18 +16,18 @@ DEFAULT_MAPPING = [
         "Deutsch": "Altklarinette",
     },
     {
-        "Term": "altsaxophon, sax alto, alto sax, alto saxophone,alt-saxophon, altsax",
+        "Term": "altsaxophon, sax alto, alto sax, alto saxophone,alt-saxophon, altsax, alt sax",
         "English": "Alto Saxophone",
         "Deutsch": "Altsaxophon",
     },
-    {"Term": "bariton, baritone", "English": "Baritone", "Deutsch": "Bariton"},
+    {"Term": "bariton, baritone, baritone horn", "English": "Baritone", "Deutsch": "Bariton"},
     {
-        "Term": "sopransaxophon, soprano sax, soprano saxophone, sopran-saxophon, sopransax",
+        "Term": "sopransaxophon, soprano sax, soprano saxophone, sopran-saxophon, sopransax, sopran sax",
         "English": "Soprano Saxophone",
         "Deutsch": "Sopransaxophon",
     },
     {
-        "Term": "baritonsaxophon, baritone sax, bariton saxophon, baritone saxophone, baritone saxophon, bariton-saxophon, baritonsax",
+        "Term": "baritonsaxophon, baritone sax, bariton saxophon, baritone saxophone, baritone saxophon, bariton-saxophon, baritonsax, bariton sax",
         "English": "Baritone Saxophone",
         "Deutsch": "Baritonsaxophon",
     },
@@ -36,6 +36,7 @@ DEFAULT_MAPPING = [
         "English": "Bass Clarinet",
         "Deutsch": "Bassklarinette",
     },
+    {"Term": "begleitung", "English": "Accompaniment", "Deutsch": "Begleitung"},
     {"Term": "bassoon, fagott, basson, fagotto", "English": "Bassoon", "Deutsch": "Fagott"},
     {"Term": "cymbals, becken", "English": "Cymbals", "Deutsch": "Becken"},
     {
@@ -44,13 +45,13 @@ DEFAULT_MAPPING = [
         "Deutsch": "Partitur",
     },
     {
-        "Term": "double Bass, kontrabass",
+        "Term": "double Bass, kontrabass, contrabass, string bass, streichbass",
         "English": "Double Bass",
         "Deutsch": "Kontrabass",
     },
-    {"Term": "e-bass, electric bass", "English": "Electric Bass", "Deutsch": "E-Bass"},
+    {"Term": "e-bass, electric bass, bass guitar, bassgitarre", "English": "Electric Bass", "Deutsch": "E-Bass"},
     {"Term": "euphonium", "English": "Euphonium", "Deutsch": "Euphonium"},
-    {"Term": "flöte, flö., flauto, flute, fl., flûte", "English": "Flute", "Deutsch": "Flöte"},
+    {"Term": "flöte, flö., flauto, flute, fl., flûte, querflöte", "English": "Flute", "Deutsch": "Flöte"},
     {
         "Term": "flügelhorn, flicorno, flugelhorn, fluegelhorn, fluegel horn, flügel horn, flugel horn",
         "English": "Flugelhorn",
@@ -58,7 +59,7 @@ DEFAULT_MAPPING = [
     },
     {"Term": "glockenspiel, chimes", "English": "Chimes", "Deutsch": "Glockenspiel"},
     {"Term": "guitar, guitarre, gitarre", "English": "Guitar", "Deutsch": "Gitarre"},
-    {"Term": "horn, hn., corno, cor, hörner, horns", "English": "Horn", "Deutsch": "Horn"},
+    {"Term": "horn, hn., corno, cor, hörner, horns, waldhorn", "English": "Horn", "Deutsch": "Horn"},
     {"Term": "keyboard, keyboards", "English": "Keyboard", "Deutsch": "Keyboard"},
     {
         "Term": "klarinette, klar., clarinetto, clarinet, clarinette, cl.",
@@ -67,16 +68,16 @@ DEFAULT_MAPPING = [
     },
     {"Term": "kornett, cornet", "English": "Cornet", "Deutsch": "Kornett"},
     {"Term": "lead sheet, leadsheet", "English": "Lead Sheet", "Deutsch": "Lead Sheet"},
-    {"Term": "mallets, stabspiele", "English": "Mallets", "Deutsch": "Mallets"},
+    {"Term": "mallets, stabspiele, mallet percussion, marimba, marimbaphon, vibraphon, vibraphone", "English": "Mallets", "Deutsch": "Mallets"},
     {"Term": "oboe", "English": "Oboe", "Deutsch": "Oboe"},
     {"Term": "pauken, timpani", "English": "Timpani", "Deutsch": "Pauken"},
     {
-        "Term": "percussion, perkussion",
+        "Term": "percussion, perkussion, bass drum, snare drum, side drum, grosse trommel, kleine trommel, gr. trommel, kl. trommel, triangel, triangle",
         "English": "Percussion",
         "Deutsch": "Percussion",
     },
     {"Term": "piano, klavier", "English": "Piano", "Deutsch": "Klavier"},
-    {"Term": "piccolo, pikkolo, ottavino, petite flûte", "English": "Piccolo", "Deutsch": "Piccolo"},
+    {"Term": "piccolo, pikkolo, ottavino, petite flûte, piccolo flute, piccoloflöte, piccolo-flöte", "English": "Piccolo", "Deutsch": "Piccolo"},
     {
         "Term": "bassposaune, bass posaune, bass-posaune, bass trombone, bass-trombone, trombone basse",
         "English": "Bass Trombone",
@@ -84,19 +85,20 @@ DEFAULT_MAPPING = [
     },
     {"Term": "posaune, pos., trombone, trb.", "English": "Trombone", "Deutsch": "Posaune"},
     {
-        "Term": "schlagzeug, drum set, drums",
+        "Term": "schlagzeug, drum set, drums, drumset, drum kit",
         "English": "Drum Set",
         "Deutsch": "Schlagzeug",
     },
+    {"Term": "stimme", "English": "Part", "Deutsch": "Stimme"},
     {"Term": "tamburin, tambourine", "English": "Tambourine", "Deutsch": "Tamburin"},
-    {"Term": "tenorhorn, flicorno tenore", "English": "Tenorhorn", "Deutsch": "Tenorhorn"},
+    {"Term": "tenorhorn, flicorno tenore, tenor horn", "English": "Tenorhorn", "Deutsch": "Tenorhorn"},
     {
         "Term": "tenorsaxophon, tenor sax, tenor saxophon, tenor saxophone,tenor-saxophon, tenorsax",
         "English": "Tenor Saxophone",
         "Deutsch": "Tenorsaxophon",
     },
     {"Term": "trompete, trp., tromp., tromba, trumpet, tpt., trompette", "English": "Trumpet", "Deutsch": "Trompete"},
-    {"Term": "tuba, bass, bässe, basse", "English": "Tuba", "Deutsch": "Tuba"},
+    {"Term": "tuba, bass, bässe, basse, basses, basstuba", "English": "Tuba", "Deutsch": "Tuba"},
     {"Term": "vocals, vocal, gesang", "English": "Vocals", "Deutsch": "Gesang"},
     {"Term": "xylophon, xylophone", "English": "Xylophone", "Deutsch": "Xylophon"},
 ]
@@ -178,7 +180,7 @@ def add_instrument_term(term, instrument, language):
                 return
             raise ValueError("Term already assigned to another instrument")
     target["Term"] = ", ".join(filter(None, [target["Term"], term]))
-    if read_label([term + " 2"], language, rows) != ((target[language], "2", ""), False):
+    if read_label([term + " 2 in C"], language, rows) != ((target[language], "2", "C"), False):
         raise ValueError("This term cannot be read unambiguously")
     save_mapping(rows)
 
@@ -224,16 +226,17 @@ def standardize_name(filename, target_language="English"):
 
     # Sammle alle Matches und wähle den, der im Text am frühesten beginnt.
     # Bei gleicher Startposition gewinnt der längere Term (z.B. "bass clarinet" vor "bass").
-    best = None  # (start_pos, -term_length, targets, span, term)
+    best = None  # (open_part, start_pos, -term_length, targets, span, term)
     for term, targets in search_terms:
         match = re.search(r"(?i)\b" + re.escape(term) + r"\b", lower_name)
         if match:
-            candidate = (match.start(), -len(term), targets, match.span(), term)
-            if best is None or candidate < best:
+            # "2. Stimme" is no instrument as long as the text names one.
+            candidate = (targets["English"] in OPEN_NAMES, match.start(), -len(term), targets, match.span(), term)
+            if best is None or candidate[:3] < best[:3]:
                 best = candidate
 
     if best is not None:
-        _, _, targets, span, term = best
+        *_, targets, span, term = best
         instrument_match_span = span
         recognized_instrument = targets.get(
             target_language, targets.get("English", term)

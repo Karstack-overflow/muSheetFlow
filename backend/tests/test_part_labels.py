@@ -95,6 +95,73 @@ class PartLabelTests(unittest.TestCase):
             (["Piano", "Keyboard Arr.: A. Muster"], ("Klavier", "", "")),
         ])
 
+    # Several headings below follow the test cases of https://github.com/DominikBritz/Notenwart.
+    def test_does_not_mistake_a_word_of_another_instrument(self):
+        self.assertLabels([
+            (["Bass Drum"], ("Percussion", "", "")),
+            (["Tenor Horn 1"], ("Tenorhorn", "1", "")),
+            (["String Bass"], ("Kontrabass", "", "")),
+            (["Bass Guitar"], ("E-Bass", "", "")),
+            (["Basses"], ("Tuba", "", "")),
+            (["Bass in Es"], ("Tuba", "", "Eb")),
+            (["English Horn"], None),
+            (["Alto Flute"], None),
+            (["Contrabass Clarinet"], None),
+            (["Bass Saxophone"], None),
+        ])
+        # Also when a saved mapping has no term for the drum.
+        rows = [entry for entry in DEFAULT_MAPPING if entry["English"] != "Percussion"]
+        self.assertIsNone(read_label(["Bass Drum"], "Deutsch", rows))
+        rows = DEFAULT_MAPPING + [{"Term": "english horn", "English": "English Horn", "Deutsch": "Englischhorn"}]
+        self.assertEqual(part_label(["English Horn 1"], "Deutsch", rows), ("Englischhorn", "1", ""))
+
+    def test_reads_numbers_keys_and_clefs_glued_to_the_label(self):
+        for lines, label in (
+            (["3.4. Horn in F Polka"], ("Horn", "3+4", "F")),
+            (["Musik: A. Muster Klarinette 3in.B Arrang"], ("Klarinette", "3", "Bb")),
+            (["Flote2"], ("Flöte", "2", "")),
+            (["Musik: A. Muster Tuba1u.2 Arrang"], ("Tuba", "1+2", "")),
+            (["Solo-Tromp. (B)"], ("Trompete", "", "Bb")),
+            (["Baritone B.C."], ("Bariton", "", "")),
+            (["Baritone T.C."], ("Bariton", "", "")),
+            (["Klarinette 1 in B. C. Muster"], ("Klarinette", "1", "Bb")),
+            (["2. Posaune in C Bass Clef"], ("Posaune", "2", "C")),
+            (["Trompete 1 in B 2 Märsche"], ("Trompete", "1", "Bb")),
+            (["F Horn Melody 1"], ("Horn", "1", "F")),
+        ):
+            with self.subTest(lines=lines):
+                self.assertEqual(read_label(lines, "Deutsch", DEFAULT_MAPPING), (label, False))
+
+    def test_flags_a_second_part_number_and_a_score_note_without_parenthesis(self):
+        for lines, label, doubtful in (
+            (["2. Horn 1"], ("Horn", "1+2", ""), True),
+            (["2. Horn 2"], ("Horn", "2", ""), False),
+            (["Flügelhorn 1 in B Direktion)"], ("Flügelhorn", "1", "Bb"), False),
+        ):
+            with self.subTest(lines=lines):
+                self.assertEqual(read_label(lines, "Deutsch", DEFAULT_MAPPING), (label, doubtful))
+
+    def test_reads_parts_of_flexible_editions(self):
+        for lines, label, doubtful in (
+            (["1. Stimme (B)", "Lied am Bach"], ("Stimme", "1", "Bb"), False),
+            (["Quintett + 3. Stimme in Bb", "Tenorhorn, Tenorsaxophon 1,", "Posaune 1"],
+             ("Stimme", "3", "Bb"), False),
+            (["Begleitung 1, 2 in C", "Bariton, Posaune"], ("Begleitung", "1+2", "C"), False),
+            # Next to one instrument the word only repeats the number.
+            (["Flügelhorn 2. Stimme in B"], ("Flügelhorn", "2", ""), False),
+            (["Flügelhorn", "2. Stimme in B"], ("Flügelhorn", "", ""), True),
+        ):
+            with self.subTest(lines=lines):
+                self.assertEqual(read_label(lines, "Deutsch", DEFAULT_MAPPING), (label, doubtful))
+        self.assertLabels([(["Stimmen der Heimat"], None), (["2. Stimme"], None)])
+
+    def test_a_drum_part_may_list_its_instruments(self):
+        self.assertLabels([
+            (["Schlagzeug", "Kleine Trommel", "Becken"], ("Schlagzeug", "", "")),
+            (["2. Gr. Trommel"], ("Percussion", "2", "")),
+            (["Snare Drum", "Bass Drum"], ("Percussion", "", "")),
+        ])
+
     def test_marks_guessed_or_contradicting_part_numbers_as_doubtful(self):
         for lines, label, doubtful in (
             (["Trompete Lin 8"], ("Trompete", "1", "Bb"), True),
