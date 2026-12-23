@@ -34,6 +34,7 @@ const WIND_BAND: { de: string; en: string; instruments: string[] }[] = [
     instruments: [
       "Schlagzeug", "Drum Set", "Percussion", "Pauken", "Timpani", "Mallets", "Glockenspiel", "Chimes",
       "Xylophon", "Xylophone", "Becken", "Cymbals", "Tamburin", "Tambourine",
+      "Kleine Trommel", "Snare Drum", "Grosse Trommel", "Bass Drum",
     ],
   },
   {
@@ -41,6 +42,7 @@ const WIND_BAND: { de: string; en: string; instruments: string[] }[] = [
     instruments: [
       "Kontrabass", "Double Bass", "E-Bass", "Electric Bass", "Gitarre", "Guitar", "Klavier", "Piano",
       "Keyboard", "Gesang", "Vocals", "Lead Sheet",
+      "Stimme", "Part", "Begleitung", "Accompaniment",
     ],
   },
 ];

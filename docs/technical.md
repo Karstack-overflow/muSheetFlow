@@ -26,11 +26,17 @@ Combined parts such as *Horn F I & III*, a key before or after the instrument an
 typical OCR errors such as *Flügelhom*, *Posaunein8b*, *ITROMPETE* or a flat read
 as *Be* are recognized, as are ordinals (*1st Bb Clarinets*), plurals (*Flutes*,
 *Klarinetten*) and joined numbers (*1/2. Horn*); a label in parentheses only names
-an alternative part. Words of the work title never name the instrument, so
-*Trompeten-Echo* is no trumpet part, and copyright lines such as *Edition Hohner*
-are skipped. A page whose header names several instruments on lines of their own
-is taken as a conductor score and flagged. Pages are read in parallel, by up to
-eight Tesseract processes with one thread each.
+an alternative part. A number behind a finished label, as in *Trompete 1 in B 2*, is
+not read as a part number. Compound names are not cut down to a word they contain: *Bass
+Drum* is no tuba, and an *English Horn* stays unread until the mapping has a term for it.
+Flexible editions name *1. Stimme in B* or *Begleitung 1, 2 in C* above the instruments
+that may play it; these are read as the parts *Stimme* and *Begleitung* when number and
+key are given. Some of the test headings follow the test cases of
+[DominikBritz/Notenwart](https://github.com/DominikBritz/Notenwart). Words of the work
+title never name the instrument, so *Trompeten-Echo* is no trumpet part, and copyright
+lines such as *Edition Hohner* are skipped. A page whose header names several
+instruments on lines of their own is taken as a conductor score and flagged. Pages are
+read in parallel, by up to eight Tesseract processes with one thread each.
 
 Scanned march cards often lie sideways in the PDF. When the staff lines of a
 scanned page run vertically, its header is read in both turns and the turn with

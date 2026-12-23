@@ -87,6 +87,11 @@ class MappingTests(unittest.TestCase):
         with patch.object(mapping, "DEFAULT_MAPPING", defaults):
             self.assertIn("sousaphon", by_name(load_mapping())["Tuba"]["Term"])
 
+    def test_a_file_name_prefers_an_instrument_to_the_word_stimme(self):
+        with patch.object(mapping, "load_mapping", lambda: DEFAULT_MAPPING):
+            for name, instrument in (("2. Stimme Trompete in B", "Trompete"), ("2. Stimme in B", "Stimme")):
+                self.assertEqual(mapping.standardize_name(name, "Deutsch")["instrument"], instrument)
+
 
 if __name__ == "__main__":
     unittest.main()
