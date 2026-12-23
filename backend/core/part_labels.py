@@ -396,7 +396,7 @@ def read_label(lines, target_language, mapping, ignore=frozenset()):
         unread = {label.voice for label in labels} - {label.voice for label in named} - {""}
         unread = unread if len(other) == 1 else set()
         labels = named
-    elif instruments & _DRUM_PARTS and instruments <= UNPITCHED:
+    elif instruments & _DRUM_PARTS and instruments <= UNPITCHED | {"Mallets"}:
         main = next(label.instrument for label in labels if label.instrument in _DRUM_PARTS)
         labels = [label for label in labels if label.instrument == main]
     instruments = {label.instrument for label in labels}

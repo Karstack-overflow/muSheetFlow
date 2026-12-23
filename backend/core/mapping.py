@@ -98,7 +98,7 @@ DEFAULT_MAPPING = [
         "Deutsch": "Tenorsaxophon",
     },
     {"Term": "trompete, trp., tromp., tromba, trumpet, tpt., trompette", "English": "Trumpet", "Deutsch": "Trompete"},
-    {"Term": "tuba, bass, bässe, basse, basses, basstuba", "English": "Tuba", "Deutsch": "Tuba"},
+    {"Term": "tuba, bass, bässe, basse, basstuba", "English": "Tuba", "Deutsch": "Tuba"},
     {"Term": "vocals, vocal, gesang", "English": "Vocals", "Deutsch": "Gesang"},
     {"Term": "xylophon, xylophone", "English": "Xylophone", "Deutsch": "Xylophon"},
 ]

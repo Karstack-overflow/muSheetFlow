@@ -161,6 +161,8 @@ class PartLabelTests(unittest.TestCase):
     def test_a_drum_part_may_list_its_instruments(self):
         self.assertLabels([
             (["Schlagzeug", "Kleine Trommel", "Becken"], ("Schlagzeug", "", "")),
+            (["Mallet Percussion 1", "Percussion 1"], ("Percussion", "1", "")),
+            (["Mallet Percussion 1"], ("Mallets", "1", "")),
             (["2. Gr. Trommel"], ("Percussion", "2", "")),
             (["Snare Drum", "Bass Drum"], ("Percussion", "", "")),
         ])
