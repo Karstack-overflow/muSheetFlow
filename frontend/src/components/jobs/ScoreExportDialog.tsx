@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, Folder, ListTree, Loader2, Package } from "lucide-react";
+import { ExternalLink, Folder, ListTree, Loader2, Package, Pencil } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "@tanstack/react-router";
 import { api, serverMessage } from "@/lib/api";
@@ -68,6 +68,7 @@ export default function ScoreExportDialog({
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
   const [metadata, setMetadata] = useState<Partial<Metadata>>({});
+  const [editing, setEditing] = useState(false);
   const [editedArchiveId, setArchiveId] = useState<string | null>(null);
   const [original, setOriginal] = useState("");
   const [preview, setPreview] = useState<{ data: Preview; payload: Payload } | null>(null);
@@ -131,6 +132,8 @@ export default function ScoreExportDialog({
   const busy = previewMutation.isPending || exportMutation.isPending;
   const metadataConflicts = preview?.data.metadata_conflicts ??
     defaults.data?.metadata_conflicts.filter((field) => metadata[field] === undefined) ?? [];
+  // Entered once with the notes; here they are only checked, unless the PDFs disagree.
+  const showFields = editing || metadataConflicts.length > 0;
   const included = results.filter((result) => !result.excluded);
   const originalChoices = [
     { value: "", label: t("scoreExport.noOriginal") },
@@ -156,6 +159,7 @@ export default function ScoreExportDialog({
     <Dialog open={open} onOpenChange={(next) => {
       if (busy) return;
       clearPreview();
+      setEditing(false);
       setOpen(next);
     }}>
       <DialogTrigger render={
@@ -182,7 +186,26 @@ export default function ScoreExportDialog({
           <p role="status" className="rounded-lg bg-amber-500/10 p-3 text-sm">{t("scoreExport.openParts", { count: openCount })}</p>
         )}
         <fieldset disabled={busy} className="grid gap-4">
-          <div className="grid gap-3 sm:grid-cols-2">
+          {!showFields && defaults.data && (
+            <section aria-labelledby="export-details" className="rounded-xl border px-4 py-3 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <h3 id="export-details" className="font-medium">{t("workDetails.heading")}</h3>
+                <Button variant="ghost" size="sm" onClick={() => setEditing(true)}><Pencil />{t("scoreExport.change")}</Button>
+              </div>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+                {[
+                  ...fields.map((field) => ({ field, value: metadata[field] ?? defaults.data.metadata[field] })),
+                  { field: "archiveId", value: archiveId } as const,
+                ].map(({ field, value }) => (
+                  <Fragment key={field}>
+                    <dt className="text-muted-foreground">{t(`scoreExport.${field}`)}</dt>
+                    <dd className="wrap-anywhere">{value || "–"}</dd>
+                  </Fragment>
+                ))}
+              </dl>
+            </section>
+          )}
+          {showFields && <div className="grid gap-3 sm:grid-cols-2">
             {fields.map((field) => (
               <Label key={field} className="grid gap-1">
                 {t(`scoreExport.${field}`)}
@@ -190,6 +213,7 @@ export default function ScoreExportDialog({
                   maxLength={500}
                   value={metadata[field] ?? defaults.data?.metadata[field] ?? ""}
                   onChange={(event) => {
+                    setEditing(true); // Stay open once a conflict is resolved.
                     setMetadata({ ...metadata, [field]: event.target.value });
                     clearPreview();
                   }}
@@ -203,7 +227,7 @@ export default function ScoreExportDialog({
                 clearPreview();
               }} />
             </Label>
-          </div>
+          </div>}
           {metadataConflicts.length > 0 && (
             <p role="status" className="rounded-lg bg-amber-500/10 p-3 text-sm">
               {t("scoreExport.metadataConflict", {

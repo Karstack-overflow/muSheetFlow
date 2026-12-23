@@ -127,7 +127,9 @@
     "wholeSheet": "Ganzes Blatt",
     "portrait": "hoch",
     "landscape": "quer",
-    "moveFrame": "Verschiebe den Rahmen im Bild oder nutze die Regler."
+    "moveFrame": "Verschiebe den Rahmen im Bild oder nutze die Regler.",
+    "finished": "Fertige Seite:",
+    "finishedFixed": "so im Schritt „ZIP“ festgelegt"
   },
   "files": {
     "empty": "Ziehe einen gescannten Satz, einzelne Stimmen oder ein ZIP hierher. Die Originale bleiben unverändert.",
@@ -176,7 +178,8 @@
     "again": "Neues ZIP erstellen",
     "editFolders": "Ordner und Dateinamen ändern",
     "openParts_one": "{{count}} Stimme ist noch nicht geprüft. Sie kommt so ins ZIP, wie sie jetzt eingetragen ist.",
-    "openParts_other": "{{count}} Stimmen sind noch nicht geprüft. Sie kommen so ins ZIP, wie sie jetzt eingetragen sind."
+    "openParts_other": "{{count}} Stimmen sind noch nicht geprüft. Sie kommen so ins ZIP, wie sie jetzt eingetragen sind.",
+    "change": "Ändern"
   },
   "voiceSplit": {
     "saveDraft": "Entwurf speichern",
@@ -336,18 +339,20 @@
     "removeWhitePages": "Leere Seiten überspringen",
     "removeWhitePagesDesc": "Verwirft Seiten, die (fast) keine schwarzen Pixel (Noten) enthalten.",
     "autoTightCrop": "Leere Ränder automatisch entfernen",
-    "autoTightCropDesc": "Sucht auf jeder Seite den Bereich der Noten und vergrössert ihn auf A4. Feste Ränder schneidest du unter „Vorbereiten“ weg.",
+    "autoTightCropDesc": "Sucht auf jeder Seite den Bereich der Noten und vergrössert ihn auf die ganze Seite. Feste Ränder schneidest du unter „Vorbereiten“ weg.",
     "quality": "Ausgabequalität",
-    "outputFormat": "Ausgabeformat",
+    "outputFormat": "Seitengrösse",
     "selectOutputFormat": "Format wählen",
-    "a4Portrait": "A4 Hochformat",
-    "a4Landscape": "A4 Querformat",
-    "asCropped": "Wie Zuschnitt",
+    "a4Portrait": "Immer A4 hoch",
+    "a4Landscape": "Immer A4 quer",
+    "asCropped": "Genau wie zugeschnitten",
     "ocrLanguage": "Sprache der Instrumentennamen",
     "selectLanguage": "OCR Sprache wählen",
     "german": "Deutsch",
     "english": "English",
-    "error": "Die Verarbeitung konnte nicht gestartet werden."
+    "error": "Die Verarbeitung konnte nicht gestartet werden.",
+    "automatic": "Automatisch (wie vorbereitet)",
+    "outputFormatDesc": "Automatisch übernimmt Grösse und Ausrichtung aus „Vorbereiten“: Ein halbes A3 wird A4, ein halbes A4 wird A5."
   },
   "jobs": {
     "title": "Fertige Noten",
@@ -456,7 +461,7 @@
   },
   "zip": {
     "options": "Darstellung der Noten",
-    "optionsHint": "Format, Kontrast, Qualität",
+    "optionsHint": "Seitengrösse, Kontrast, Qualität",
     "settingsChanged": "Die Darstellung wurde geändert. Verarbeite die Noten neu, damit sie gilt.",
     "process": "Noten verarbeiten",
     "processAgain": "Neu verarbeiten",

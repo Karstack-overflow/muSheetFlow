@@ -7,7 +7,7 @@ The guide for librarians is [notenwart.md](notenwart.md) (German).
 
 1. Render each visible page at 300 DPI. Pages of a split PDF use the layout of the **Prepare** step.
 2. Turn and straighten the page.
-3. Fit it to A4 portrait, A4 landscape or keep its own size (*As cropped*).
+3. Fit it to the paper of the prepared page (*Automatic*: A3 to A6 in its own orientation), always to A4 portrait or landscape, or keep its own size (*As cropped*).
 4. Raise the contrast.
 5. Read the instrument from the header of parts nobody has confirmed. The text of the header
    also becomes the searchable text layer.

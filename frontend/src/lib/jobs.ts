@@ -24,7 +24,7 @@ export function processingRequest(settings: ProjectSettings) {
     do_split: settings.do_split,
     crop: { x: settings.crop_x, y: settings.crop_y, width: settings.crop_w, height: settings.crop_h },
     target_language: settings.target_language,
-    output_format: settings.output_format || "A4 Portrait",
+    output_format: settings.output_format || "Automatic",
     auto_deskew: settings.auto_deskew ?? true,
     auto_enhance: settings.auto_enhance ?? true,
     remove_white_pages: settings.remove_white_pages ?? false,
