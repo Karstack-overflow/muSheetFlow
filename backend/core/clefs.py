@@ -15,7 +15,8 @@ CLEF_NAMES = {
 }
 
 # Unpitched percussion uses a neutral clef, which is neither of the two.
-UNPITCHED = {"Schlagzeug", "Drum Set", "Percussion", "Becken", "Cymbals", "Tamburin", "Tambourine"}
+UNPITCHED = {"Schlagzeug", "Drum Set", "Percussion", "Becken", "Cymbals", "Tamburin", "Tambourine",
+             "Kleine Trommel", "Snare Drum", "Grosse Trommel", "Bass Drum"}
 
 _DPI = 150
 _DARK = 160

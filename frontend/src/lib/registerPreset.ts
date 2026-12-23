@@ -34,6 +34,7 @@ const WIND_BAND: { de: string; en: string; instruments: string[] }[] = [
     instruments: [
       "Schlagzeug", "Drum Set", "Percussion", "Pauken", "Timpani", "Mallets", "Glockenspiel", "Chimes",
       "Xylophon", "Xylophone", "Becken", "Cymbals", "Tamburin", "Tambourine",
+      "Kleine Trommel", "Snare Drum", "Grosse Trommel", "Bass Drum",
     ],
   },
   {

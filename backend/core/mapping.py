@@ -58,6 +58,9 @@ DEFAULT_MAPPING = [
         "Deutsch": "Flügelhorn",
     },
     {"Term": "glockenspiel, chimes", "English": "Chimes", "Deutsch": "Glockenspiel"},
+    # Not terms of Percussion: with one name, two drum parts of the same rhythm look like copies.
+    {"Term": "grosse trommel, gr. trommel, bass drum", "English": "Bass Drum", "Deutsch": "Grosse Trommel"},
+    {"Term": "kleine trommel, kl. trommel, snare drum, side drum", "English": "Snare Drum", "Deutsch": "Kleine Trommel"},
     {"Term": "guitar, guitarre, gitarre", "English": "Guitar", "Deutsch": "Gitarre"},
     {"Term": "horn, hn., corno, cor, hörner, horns, waldhorn", "English": "Horn", "Deutsch": "Horn"},
     {"Term": "keyboard, keyboards", "English": "Keyboard", "Deutsch": "Keyboard"},
@@ -72,7 +75,7 @@ DEFAULT_MAPPING = [
     {"Term": "oboe", "English": "Oboe", "Deutsch": "Oboe"},
     {"Term": "pauken, timpani", "English": "Timpani", "Deutsch": "Pauken"},
     {
-        "Term": "percussion, perkussion, bass drum, snare drum, side drum, grosse trommel, kleine trommel, gr. trommel, kl. trommel",
+        "Term": "percussion, perkussion",
         "English": "Percussion",
         "Deutsch": "Percussion",
     },

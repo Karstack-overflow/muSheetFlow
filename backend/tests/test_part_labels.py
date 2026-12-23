@@ -98,7 +98,7 @@ class PartLabelTests(unittest.TestCase):
     # Several headings below follow the test cases of https://github.com/DominikBritz/Notenwart.
     def test_does_not_mistake_a_word_of_another_instrument(self):
         self.assertLabels([
-            (["Bass Drum"], ("Percussion", "", "")),
+            (["Bass Drum"], ("Grosse Trommel", "", "")),
             (["Tenor Horn 1"], ("Tenorhorn", "1", "")),
             (["String Bass"], ("Kontrabass", "", "")),
             (["Bass Guitar"], ("E-Bass", "", "")),
@@ -113,7 +113,7 @@ class PartLabelTests(unittest.TestCase):
             self.assertEqual(read_label(["Oboe 2", "English Horn"], "Deutsch", DEFAULT_MAPPING, ignore),
                              (("Oboe", "2", ""), True))
         # Also when a saved mapping has no term for the drum.
-        rows = [entry for entry in DEFAULT_MAPPING if entry["English"] != "Percussion"]
+        rows = [entry for entry in DEFAULT_MAPPING if entry["English"] != "Bass Drum"]
         self.assertIsNone(read_label(["Bass Drum"], "Deutsch", rows))
         rows = DEFAULT_MAPPING + [{"Term": "english horn", "English": "English Horn", "Deutsch": "Englischhorn"}]
         self.assertEqual(part_label(["English Horn 1"], "Deutsch", rows), ("Englischhorn", "1", ""))
@@ -163,8 +163,11 @@ class PartLabelTests(unittest.TestCase):
             (["Schlagzeug", "Kleine Trommel", "Becken"], ("Schlagzeug", "", "")),
             (["Mallet Percussion 1", "Percussion 1"], ("Percussion", "1", "")),
             (["Mallet Percussion 1"], ("Mallets", "1", "")),
-            (["2. Gr. Trommel"], ("Percussion", "2", "")),
-            (["Snare Drum", "Bass Drum"], ("Percussion", "", "")),
+            (["2. Gr. Trommel"], ("Grosse Trommel", "2", "")),
+            (["Percussion 2", "Snare Drum", "Bass Drum"], ("Percussion", "2", "")),
+            # Two drum parts of the same rhythm must not pass for copies of one print.
+            (["Kleine Trommel"], ("Kleine Trommel", "", "")),
+            (["Große Trommel"], ("Grosse Trommel", "", "")),
         ])
 
     def test_marks_guessed_or_contradicting_part_numbers_as_doubtful(self):
