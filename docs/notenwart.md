@@ -16,7 +16,7 @@ PDFs oder ZIPs ins Fenster ziehen oder auf **PDF oder ZIP hinzufügen** klicken.
 - Lade nicht den ganzen Satz und zusätzlich die gleichen Einzelstimmen hoch, sonst sind sie doppelt im ZIP.
 - Aus einem ZIP werden die PDFs übernommen, andere Dateien übersprungen. Das ZIP selbst bewahrst du getrennt auf. Erlaubt sind 2 000 Einträge pro ZIP und 512 MiB entpackte PDFs pro Upload. Ist ein PDF fehlerhaft, wird nichts übernommen.
 
-Unter **Angaben zum Werk** trägst du Titel, Komponist, Arrangeur, Verlag und Archiv-ID ein. Das geht jederzeit, auch erst beim Erstellen des ZIP.
+Unter **Angaben zum Werk** trägst du Titel, Komponist, Arrangeur, Verlag und Archiv-ID ein. Oben steht, was noch leer ist. Das geht jederzeit, auch erst beim Erstellen des ZIP.
 
 ## Vorbereiten: drehen, teilen, Ränder
 

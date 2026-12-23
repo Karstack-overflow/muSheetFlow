@@ -435,8 +435,9 @@
   },
   "workDetails": {
     "heading": "Details of the work",
-    "empty": "Title, composer, arranger and publisher for the ZIP",
-    "hint": "Saved automatically and used when the ZIP is created."
+    "hint": "Saved automatically and used for the ZIP. Leave empty what this work does not have.",
+    "missing": "Still empty: {{fields}}",
+    "complete": "All filled in"
   },
   "parts": {
     "description": "Split a full set by voices here. If a PDF holds a single part, open its row and enter it.",
