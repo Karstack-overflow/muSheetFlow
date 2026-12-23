@@ -68,11 +68,11 @@ DEFAULT_MAPPING = [
     },
     {"Term": "kornett, cornet", "English": "Cornet", "Deutsch": "Kornett"},
     {"Term": "lead sheet, leadsheet", "English": "Lead Sheet", "Deutsch": "Lead Sheet"},
-    {"Term": "mallets, stabspiele, mallet percussion, marimba, marimbaphon, vibraphon, vibraphone", "English": "Mallets", "Deutsch": "Mallets"},
+    {"Term": "mallets, stabspiele, mallet percussion", "English": "Mallets", "Deutsch": "Mallets"},
     {"Term": "oboe", "English": "Oboe", "Deutsch": "Oboe"},
     {"Term": "pauken, timpani", "English": "Timpani", "Deutsch": "Pauken"},
     {
-        "Term": "percussion, perkussion, bass drum, snare drum, side drum, grosse trommel, kleine trommel, gr. trommel, kl. trommel, triangel, triangle",
+        "Term": "percussion, perkussion, bass drum, snare drum, side drum, grosse trommel, kleine trommel, gr. trommel, kl. trommel",
         "English": "Percussion",
         "Deutsch": "Percussion",
     },
