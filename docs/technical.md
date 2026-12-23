@@ -21,10 +21,12 @@ removed in the **Prepare** step.
 Voice analysis reads the part label from the header and, when the header has
 none, from the footer. It uses the PDF text layer when it is readable and local
 Tesseract otherwise, also for PDFs whose embedded fonts yield only control codes.
+The heading is the top 15 % of the page. Where the print starts lower, as on the lower
+half of a cut sheet, it reaches down to 6 % of the page height below the first printed line.
 The label may share its line with the work title, a tempo marking or the composer.
 Combined parts such as *Horn F I & III*, a key before or after the instrument and
-typical OCR errors such as *Flügelhom*, *Posaunein8b*, *ITROMPETE* or a flat read
-as *Be* are recognized, as are ordinals (*1st Bb Clarinets*), plurals (*Flutes*,
+typical OCR errors such as *Flügelhom*, *Posaunein8b*, *ITROMPETE*, *IB* for *I B* or a
+flat read as *Be* are recognized, as are ordinals (*1st Bb Clarinets*), plurals (*Flutes*,
 *Klarinetten*) and joined numbers (*1/2. Horn*); a label in parentheses only names
 an alternative part. A number behind a finished label, as in *Trompete 1 in B 2*, is
 not read as a part number. Compound names are not cut down to a word they contain: *Bass
@@ -69,7 +71,9 @@ of the previous page within 6 % (phone scans of one set differ slightly in size)
 and must not follow a part whose numbering is already complete. The review
 marks pages that joined a part without a label of their own. Labels whose part
 numbers were guessed from OCR errors, labels that contradict each other on one
-page, and labels that occur on more than one print are flagged for review.
+page, and labels that occur on more than one print are flagged for review. So is a part
+without a number when other parts of the instrument in the same key have one, because OCR
+loses a small roman numeral more easily than the instrument. Percussion is exempt.
 
 Sets often contain several printed copies of a part. Groups with the same label
 and page count are compared page by page: after aligning the scans, the ink of
