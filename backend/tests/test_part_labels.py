@@ -135,6 +135,34 @@ class PartLabelTests(unittest.TestCase):
             with self.subTest(lines=lines):
                 self.assertEqual(read_label(lines, "Deutsch", DEFAULT_MAPPING), (label, False))
 
+    def test_reads_roman_numerals_glued_to_the_key(self):
+        for lines, label, doubtful in (
+            (["Trompete IB"], ("Trompete", "1", "Bb"), False),
+            (["Horn IVF"], ("Horn", "4", "F"), False),
+            (["Klarinette II B"], ("Klarinette", "2", "Bb"), False),
+            (["Klarinette HB"], ("Klarinette", "2", "Bb"), True),
+            (["Klarinette DI B"], ("Klarinette", "3", "Bb"), True),
+            (["Horn IMI F"], ("Horn", "3", "F"), True),
+            (["Corno IH Es"], ("Horn", "3", "Eb"), True),
+            (["Posaune HI C2:"], ("Posaune", "3", "C"), True),
+            (["Posaune II C 9:"], ("Posaune", "2", "C"), False),
+            (["Posaune Ill"], ("Posaune", "3", ""), True),
+            (["Horn l'in Es"], ("Horn", "1", "Eb"), True),
+            (["Tenorhom 1B"], ("Tenorhorn", "1", "Bb"), False),
+            (["ist Alto Saxophone in Eb"], ("Altsaxophon", "1", "Eb"), False),
+            # Neither a dynamic mark nor a composer is a number and a key.
+            (["Horn mf"], ("Horn", "", ""), False),
+            (["Clarinetto di Sib"], ("Klarinette", "", "Bb"), False),
+            (["Flute 1 C. Composer"], ("Flöte", "1", ""), False),
+        ):
+            with self.subTest(lines=lines):
+                self.assertEqual(read_label(lines, "Deutsch", DEFAULT_MAPPING), (label, doubtful))
+        self.assertLabels([
+            (["Saxophon Baryton Es"], ("Baritonsaxophon", "", "Eb")),
+            (["Saxophon Tenor B"], ("Tenorsaxophon", "", "Bb")),
+            (["Piston in Es"], ("Kornett", "", "Eb")),
+        ])
+
     def test_flags_a_second_part_number_and_a_score_note_without_parenthesis(self):
         for lines, label, doubtful in (
             (["2. Horn 1"], ("Horn", "1+2", ""), True),

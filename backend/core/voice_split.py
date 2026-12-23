@@ -18,7 +18,7 @@ from core.clefs import CLEF_NAMES, UNPITCHED, detect_clef
 from core.mapping import load_mapping
 from core.part_labels import SCORE_NAMES, edit_distance, find_labels, fold, read_label, vocabulary
 from core.pdf_preparation import Preparation
-from core.processor import pdf_page_to_image
+from core.processor import first_print, header_share, pdf_page_to_image
 from core.score_metadata import read_score_metadata, write_score_metadata
 from core.voice_assignments import file_digest, save_confirmed_assignment
 
@@ -76,8 +76,7 @@ _DIRECTIONS = set("""
 """.split())
 _PAGE_WORDS = {"page", "seite", "pagina", "seiten", "pages"}
 # Margins searched for the part label: the heading, and the footer that some publishers
-# repeat on every page of a part.
-_HEADER_SHARE = 0.15
+# repeat on every page of a part. header_share gives the height of the heading.
 _FOOTER_SHARE = 0.08
 _OCR_DPI = 300
 # Tesseract also "reads" notes and staff lines in a margin, with low confidence. Printed
@@ -156,6 +155,14 @@ def _margin_text(page, top, bottom):
         * page.derotation_matrix,
         sort=True,
     )
+
+
+def _first_word(page):
+    """Where the text layer starts, as a share of the visible height, or None."""
+    words = page.get_text("words", clip=page.rect * page.derotation_matrix)
+    tops = [(fitz.Rect(word[:4]) * page.rotation_matrix).y0 / page.rect.height for word in words]
+    # A line cut in two at the top edge belongs to the sheet above.
+    return min((top for top in tops if top > 0.005), default=None)
 
 
 def _ocr_upright(image):
@@ -250,7 +257,7 @@ def _render_scan(page):
     margins = []
     for turn in turns:
         upright = np.rot90(image, turn)
-        header = np.ascontiguousarray(upright[: int(upright.shape[0] * _HEADER_SHARE)])
+        header = np.ascontiguousarray(upright[: int(upright.shape[0] * header_share(first_print(upright)))])
         footer = np.ascontiguousarray(upright[int(upright.shape[0] * (1 - _FOOTER_SHARE)):])
         margins.append((header, None if blank else footer))
     return margins, blank, Image.fromarray(image)
@@ -271,7 +278,7 @@ def _page_evidence(doc, target_language, mapping, want_thumbnail, report):
     with ThreadPoolExecutor(max_workers=_OCR_WORKERS) as pool:
         headers = {}
         for page in doc:
-            header = _margin_text(page, 0, _HEADER_SHARE)
+            header = _margin_text(page, 0, header_share(_first_word(page)))
             footer = _margin_text(page, 1 - _FOOTER_SHARE, 1)
             if not _readable(header + footer):
                 header = footer = ""
@@ -640,7 +647,17 @@ def analyze_pdf_voices(
                 first = groups[copy["of"]]
                 group["needs_review"] = first["needs_review"]
                 group["review_reasons"] = list(first["review_reasons"])
+        numbered = defaultdict(set)
+        for group in groups:
+            if group["kind"] == "part" and group["voice"]:
+                numbered[group["instrument"]].add(group["key"])
         for index, group in enumerate(groups):
+            keys = numbered.get(group["instrument"])
+            if (group["kind"] == "part" and not group["voice"] and group["instrument"] not in UNPITCHED
+                    and keys and (not group["key"] or group["key"] in keys)):
+                # OCR loses a small roman numeral more easily than the instrument.
+                group["needs_review"] = True
+                group["review_reasons"].append("number_missing")
             clefs = prints[_label(group)] if group["kind"] == "part" else []
             if len(clefs) > 1 and not (all(clefs) and len(set(clefs)) == len(clefs)):
                 group["needs_review"] = True

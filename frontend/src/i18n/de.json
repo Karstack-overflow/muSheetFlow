@@ -193,6 +193,7 @@
       "unknown_part": "Keine eindeutige Stimmbezeichnung erkannt.",
       "uncertain_label": "Die OCR hat die Stimmbezeichnung nicht eindeutig erkannt.",
       "conflicting_footer": "Die Angabe in der Fusszeile widerspricht der Stimmgruppe.",
+      "number_missing": "Andere Stimmen dieses Instruments haben eine Nummer, diese nicht.",
       "repeated_label": "Die Stimmbezeichnung folgt direkt auf eine Gruppe mit demselben Namen.",
       "starts_after_page_one": "Die Gruppe beginnt nach Seite 1.",
       "same_label_different_prints": "Mehrere unterschiedliche Drucke tragen dieselbe Stimmbezeichnung.",
