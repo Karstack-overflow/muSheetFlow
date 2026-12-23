@@ -241,10 +241,27 @@ def auto_deskew_cropped(image_pil, max_angle=3.0):
     )
 
 
+def header_share(first_print=None):
+    """Share of the page height that holds the heading: 15 %, or more when the print starts lower.
+
+    The second sheet on a cut page often has a wide empty margin above its heading.
+    """
+    return 0.15 if first_print is None or first_print > 0.4 else max(0.15, first_print + 0.06)
+
+
+def first_print(gray):
+    """Where the print starts, as a share of the height, or None. Specks and the rest of a cut line do not count."""
+    band, edge = max(1, gray.shape[0] // 100), gray.shape[1] // 25
+    ink = gray[: 40 * band, edge: gray.shape[1] - edge] < 160
+    printed = [ink[top: top + band].any(axis=0).mean() > 0.03 for top in range(0, ink.shape[0], band)]
+    below_edge = printed.index(False) if False in printed else len(printed)
+    return next((index * band / gray.shape[0] for index in range(below_edge, len(printed)) if printed[index]), None)
+
+
 def read_header_ocr(image_pil):
-    """Crops the top 15% of the first page to OCR the instrument name."""
+    """OCR the heading of a page for its instrument name."""
     w, h = image_pil.size
-    top_region = image_pil.crop((0, 0, w, int(h * 0.15)))
+    top_region = image_pil.crop((0, 0, w, int(h * header_share(first_print(np.array(image_pil.convert("L")))))))
 
     # Skalierung für schnellere OCR: Überschriften brauchen meist keine volle 300DPI Auflösung
     if top_region.width > 1200:

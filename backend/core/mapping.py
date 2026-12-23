@@ -16,18 +16,18 @@ DEFAULT_MAPPING = [
         "Deutsch": "Altklarinette",
     },
     {
-        "Term": "altsaxophon, sax alto, alto sax, alto saxophone,alt-saxophon, altsax, alt sax",
+        "Term": "altsaxophon, sax alto, alto sax, alto saxophone,alt-saxophon, altsax, alt sax, saxophon alt",
         "English": "Alto Saxophone",
         "Deutsch": "Altsaxophon",
     },
     {"Term": "bariton, baritone, baritone horn", "English": "Baritone", "Deutsch": "Bariton"},
     {
-        "Term": "sopransaxophon, soprano sax, soprano saxophone, sopran-saxophon, sopransax, sopran sax",
+        "Term": "sopransaxophon, soprano sax, soprano saxophone, sopran-saxophon, sopransax, sopran sax, saxophon sopran",
         "English": "Soprano Saxophone",
         "Deutsch": "Sopransaxophon",
     },
     {
-        "Term": "baritonsaxophon, baritone sax, bariton saxophon, baritone saxophone, baritone saxophon, bariton-saxophon, baritonsax, bariton sax",
+        "Term": "baritonsaxophon, baritone sax, bariton saxophon, baritone saxophone, baritone saxophon, bariton-saxophon, baritonsax, bariton sax, saxophon bariton, saxophon baryton",
         "English": "Baritone Saxophone",
         "Deutsch": "Baritonsaxophon",
     },
@@ -50,7 +50,7 @@ DEFAULT_MAPPING = [
         "Deutsch": "Kontrabass",
     },
     {"Term": "e-bass, electric bass, bass guitar, bassgitarre", "English": "Electric Bass", "Deutsch": "E-Bass"},
-    {"Term": "euphonium", "English": "Euphonium", "Deutsch": "Euphonium"},
+    {"Term": "euphonium, eufonium", "English": "Euphonium", "Deutsch": "Euphonium"},
     {"Term": "flöte, flö., flauto, flute, fl., flûte, querflöte", "English": "Flute", "Deutsch": "Flöte"},
     {
         "Term": "flügelhorn, flicorno, flugelhorn, fluegelhorn, fluegel horn, flügel horn, flugel horn",
@@ -69,7 +69,7 @@ DEFAULT_MAPPING = [
         "English": "Clarinet",
         "Deutsch": "Klarinette",
     },
-    {"Term": "kornett, cornet", "English": "Cornet", "Deutsch": "Kornett"},
+    {"Term": "kornett, cornet, piston", "English": "Cornet", "Deutsch": "Kornett"},
     {"Term": "lead sheet, leadsheet", "English": "Lead Sheet", "Deutsch": "Lead Sheet"},
     {"Term": "mallets, stabspiele, mallet percussion", "English": "Mallets", "Deutsch": "Mallets"},
     {"Term": "oboe", "English": "Oboe", "Deutsch": "Oboe"},
@@ -96,7 +96,7 @@ DEFAULT_MAPPING = [
     {"Term": "tamburin, tambourine", "English": "Tambourine", "Deutsch": "Tamburin"},
     {"Term": "tenorhorn, flicorno tenore, tenor horn", "English": "Tenorhorn", "Deutsch": "Tenorhorn"},
     {
-        "Term": "tenorsaxophon, tenor sax, tenor saxophon, tenor saxophone,tenor-saxophon, tenorsax",
+        "Term": "tenorsaxophon, tenor sax, tenor saxophon, tenor saxophone,tenor-saxophon, tenorsax, saxophon tenor",
         "English": "Tenor Saxophone",
         "Deutsch": "Tenorsaxophon",
     },

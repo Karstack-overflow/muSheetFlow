@@ -193,6 +193,7 @@
       "unknown_part": "No clear part label was found.",
       "uncertain_label": "OCR was uncertain about the part label.",
       "conflicting_footer": "The footer label conflicts with the rest of the group.",
+      "number_missing": "Other parts of this instrument have a number, this one has none.",
       "repeated_label": "This group immediately follows another group with the same label.",
       "starts_after_page_one": "The group starts after page 1.",
       "same_label_different_prints": "Different prints carry the same part label.",

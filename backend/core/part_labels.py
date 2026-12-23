@@ -64,6 +64,8 @@ def _normalize(line):
     line = re.sub(r"(?<=[^\W\d_]):(?=[^\W\d_])", "-", line)  # Alt:Saxophon read for Alt-Saxophon
     line = re.sub(r"(?<![^\W\d_])(b|bb|es|eb|f|c)-(?=[^\W\d_]{4})", r"\1 ", line)  # B-Klarinette
     line = re.sub(r"\b(\d)(b|es) ", r"\1 \2 ", line)  # "1B-Klarinette"
+    line = re.sub(r"\b([1-4])b$", r"\1 b", line)  # "Tenorhorn 1B"
+    line = re.sub(r"\b(b|c|es|f)[29]:", r"\1", line)  # A bass clef glued to the key: "C2:"
     line = re.sub(r"(?:(?<=\d)|\b)u\.(?=\d)", " u ", line)  # 1u.2
     line = re.sub(r"\b([2-8])(in|u)\b", r"\1 \2", line)  # "3in B"
     line = re.sub(r"\bbab\b", "bass", line)  # OCR reads ß as B: "BaB"
@@ -178,16 +180,27 @@ def _number(token):
 
 # OCR reads the roman I as l, t or |, and II as il, ll or it.
 _OCR_NUMBERS = {"l": "1", "t": "1", "|": "1", "il": "2", "li": "2", "ll": "2", "it": "2",
-                "lt": "2", "iil": "3", "ili": "3", "lll": "3", "iy": "4", "ly": "4", "lv": "4"}
+                "lt": "2", "iil": "3", "ili": "3", "lll": "3", "ill": "3", "iy": "4", "ly": "4", "lv": "4"}
 # Numerals glued to the next word: "Iu." for "I u.", "Lin" for "I in".
-_GLUED_NUMBER = re.compile(r"(iv|iy|ly|lv|[ilt|1]{1,3})(u|in)")
+_GLUED_NUMBER = re.compile(r"(iv|iy|ly|lv|[ilt|1]{1,3})['’]?(u|in)")
 # A key glued to a numeral: "FI" for "F I".
 _GLUED_PITCH = re.compile(r"(bb|b|c|es|eb|f)(iv|i{1,3})")
+# A roman numeral right behind the instrument, often glued to the key: "IB" for "I B". OCR joins
+# its strokes: "HB" for "II B", "DI B", "HI C" and "IMI F" for III.
+_ROMAN_AND_KEY = re.compile(r"(?!m)(iv|[ihdml]{1,4})(bb|b|c|es|eb|f)?")
+_STROKES = str.maketrans({"h": "ii", "d": "ii", "m": "i", "l": "i"})
+_ITALIAN_PITCHES = {"do", "fa", "sib", "mib"}
 
 
 def _suffix(words):
     """Split numerals and keys that OCR glued together; mark numerals that were guessed."""
     tokens = []
+    if words and words[0] not in _PITCHES and not (words[0] == "di" and set(words[1:2]) & _ITALIAN_PITCHES):
+        numeral = _ROMAN_AND_KEY.fullmatch(words[0])
+        number = numeral and numeral.group(1).translate(_STROKES)
+        if number in _ROMAN and (numeral.group(2) or (words[1:] and words[1] in _PITCHES)):
+            tokens = [(number, number != numeral.group(1))] + [(numeral.group(2), False)] * bool(numeral.group(2))
+            words = words[1:]
     for word in words:
         glued = _GLUED_NUMBER.fullmatch(word)
         pitch = _GLUED_PITCH.fullmatch(word)
@@ -268,7 +281,9 @@ def _read_label(words, start, end):
         else:
             break
     guessed = _BASS_CLEF in words[max(0, start - 3):start]
-    if not numbers and start == 1 and words[0] in _OCR_NUMBERS:
+    if not numbers and start == 1 and words[0] == "ist":
+        numbers.append("1")  # "1st Trombone"
+    elif not numbers and start == 1 and words[0] in _OCR_NUMBERS:
         # A roman numeral at the start of the line, read as l or |: "L FLUGELHORN".
         numbers.append(_OCR_NUMBERS[words[0]])
         guessed = True
@@ -281,7 +296,8 @@ def _read_label(words, start, end):
         if word in _KEY_PREFIX and not key and _key_after_prefix(following):
             key = _key_after_prefix(following)
             index += 2
-        elif word in _PITCHES and not key and (word not in _SHORT_PITCHES or index == 0):
+        elif word in _PITCHES and not key and (
+                word not in _SHORT_PITCHES or index == 0 or _number(tokens[index - 1][0])):
             key = _PITCHES[word]
             index += 1
         elif word == _BASS_CLEF:
@@ -341,6 +357,10 @@ def _find_labels(lines, target_language, mapping, ignore):
             continue
         tokens = _tokens(line, terms)
         words = [text for text, _ in tokens]
+        for index in range(1, len(tokens)):
+            # "Flöte 1 C. Muster" names a composer, not a key.
+            if tokens[index][1] and words[index] in _SHORT_PITCHES and _number(words[index - 1]):
+                words[index] += "."
         depth = []
         level = 0
         for word in words:
