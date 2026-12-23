@@ -78,12 +78,11 @@
     "horizontal_second": "Bottom only",
     "vertical_first": "Left only",
     "vertical_second": "Right only",
-    "trim": "Trim margins",
+    "trim": "Crop",
     "top": "Top",
     "bottom": "Bottom",
     "left": "Left",
     "right": "Right",
-    "resetMargins": "Reset margins",
     "start": "First sheet",
     "end": "Last sheet",
     "previous": "Previous sheet",
@@ -123,7 +122,12 @@
     "formerSplit": "A3 split",
     "formerCrop": "crop",
     "removeFormer": "Remove",
-    "continue": "Continue to the parts"
+    "continue": "Continue to the parts",
+    "together": "All together",
+    "wholeSheet": "Whole sheet",
+    "portrait": "portrait",
+    "landscape": "landscape",
+    "moveFrame": "Move the frame in the picture or use the sliders."
   },
   "files": {
     "empty": "Drop a scanned set, single parts or a ZIP here. The originals stay unchanged.",
@@ -225,8 +229,6 @@
     "noGroups": "No voices detected.",
     "selectValue": "Select {{field}}",
     "enlargePage": "Enlarge page {{n}}",
-    "previewHeader": "Header",
-    "previewFullPage": "Full page",
     "previewError": "The preview could not be loaded.",
     "groupNamePlaceholder": "Voice name",
     "page": "Page {{n}}",
@@ -435,8 +437,9 @@
   },
   "workDetails": {
     "heading": "Details of the work",
-    "empty": "Title, composer, arranger and publisher for the ZIP",
-    "hint": "Saved automatically and used when the ZIP is created."
+    "hint": "Saved automatically and used for the ZIP. Leave empty what this work does not have.",
+    "missing": "Still empty: {{fields}}",
+    "complete": "All filled in"
   },
   "parts": {
     "description": "Split a full set by voices here. If a PDF holds a single part, open its row and enter it.",
@@ -447,7 +450,9 @@
     "apply": "Apply",
     "header": "Top of the first page",
     "remove": "Delete part",
-    "saveError": "Part not saved"
+    "saveError": "Part not saved",
+    "wholePages_one": "View the whole page",
+    "wholePages_other": "View all {{count}} pages"
   },
   "zip": {
     "options": "Appearance of the pages",

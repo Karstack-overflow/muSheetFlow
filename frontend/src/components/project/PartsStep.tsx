@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ArrowRight, Check, ChevronDown, FileStack, Scissors, Trash2 } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, FileStack, Scissors, Trash2, ZoomIn } from "lucide-react";
 import { toast } from "sonner";
 
 import { api, API_BASE_URL, serverMessage } from "@/lib/api";
@@ -12,6 +12,7 @@ import type { FileInfo, VoiceAssignment } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { assignmentName } from "@/lib/voiceReview";
 import { queryClient } from "@/main";
+import PagePreview from "../PagePreview";
 import PartAssignmentFields from "../PartAssignmentFields";
 import { NeutralBadge, WarningBadge } from "../StatusBadges";
 import { Badge } from "../ui/badge";
@@ -29,6 +30,7 @@ function PartEditor({ project, file, options, onDone, children }: {
 }) {
   const { t } = useTranslation();
   const [value, setValue] = useState<VoiceAssignment>({ ...EMPTY, ...file.assignment });
+  const [preview, setPreview] = useState(false);
   const path = voiceFilePath(project, file.filename);
   const save = useMutation({
     mutationFn: () => api.put(path + "/assignment", value),
@@ -41,8 +43,18 @@ function PartEditor({ project, file, options, onDone, children }: {
   const changed = PART_ASSIGNMENT_FIELDS.some((field) => value[field].trim() !== (file.assignment?.[field] ?? ""));
   return (
     <form className="max-w-3xl space-y-3 py-2" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
-      <img src={`${API_BASE_URL}${path}/voice-preview/0?region=header`} alt={t("parts.header")}
-        className="w-full rounded-md border bg-white" />
+      <button type="button" onClick={() => setPreview(true)}
+        className="relative block w-full overflow-hidden rounded-md border bg-white outline-none hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50">
+        <img src={`${API_BASE_URL}${path}/voice-preview/0?region=header`} alt={t("parts.header")} className="w-full" />
+        <span className="absolute right-2 bottom-2 flex items-center gap-1 rounded-md bg-primary px-2 py-1 text-xs font-medium text-primary-foreground">
+          <ZoomIn className="size-4" aria-hidden="true" />{t("parts.wholePages", { count: file.page_count ?? 1 })}
+        </span>
+      </button>
+      {preview && (
+        <PagePreview title={file.assignment ? assignmentName(file.assignment) : file.filename} description={file.assignment ? file.filename : undefined}
+          urls={Array.from({ length: file.page_count ?? 1 }, (_, page) => `${API_BASE_URL}${path}/voice-preview/${page}?region=page`)}
+          onClose={() => setPreview(false)} />
+      )}
       <PartAssignmentFields value={value} options={options} className="grid-cols-2 sm:grid-cols-[2fr_1fr_1fr_1.5fr]"
         onChange={(field, next) => setValue((now) => ({ ...now, [field]: next }))} />
       <div className="flex flex-wrap items-center gap-2">

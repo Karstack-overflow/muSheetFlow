@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cutPosition, regions, rotateRule, ruleForSheet, setRule, sheetNumbers, wholePage } from "../src/lib/pdfPreparation.ts";
+import { cutPosition, maxMargin, moveFrame, paperFormats, regions, rotateRule, ruleForSheet, setRule, sheetNumbers, wholePage } from "../src/lib/pdfPreparation.ts";
 
 const upright = (count) => Array(count).fill([300, 400]);
 const horizontal = { ...wholePage, direction: "horizontal" };
@@ -54,4 +54,25 @@ test("a cut for landscape sheets leaves upright sheets whole", () => {
   assert.equal(ruleForSheet({ ...rule, rotation: 90 }, [300, 400]).direction, "vertical");
   const plan = { standard: { ...rule, keep: "both" }, exceptions: {} };
   assert.deepEqual(sheetNumbers(plan, [[400, 300], [300, 400]], 1), { first: 3, total: 3 });
+});
+
+test("paper formats cut a larger sheet around the centre of the frame", () => {
+  const a4 = [595, 842];
+  assert.deepEqual(paperFormats(wholePage, a4).map(({ name, orientation }) => `${name} ${orientation}`),
+    ["a5 portrait", "a5 landscape", "a6 portrait", "a6 landscape"]);
+  const [a5] = paperFormats(wholePage, a4);
+  assert.deepEqual([a5.margins, a5.active], [{ left: 15, right: 14.5, top: 15, bottom: 14.5 }, false]);
+  const moved = { ...wholePage, margins: { left: 0, right: 29.5, top: 0, bottom: 29.5 } };
+  assert.deepEqual([paperFormats(moved, a4)[0].margins, paperFormats(moved, a4)[0].active], [moved.margins, true]);
+  // The formats refer to the sheet as it is turned: half of a landscape A3 sheet is A4 portrait.
+  const [a4Portrait] = paperFormats({ ...wholePage, rotation: 90 }, [842, 1191]);
+  assert.deepEqual([a4Portrait.name, a4Portrait.orientation, a4Portrait.margins],
+    ["a4", "portrait", { left: 25, right: 25, top: 0, bottom: 0 }]);
+});
+
+test("moving the frame keeps its size and stays on the sheet", () => {
+  const rule = { ...wholePage, margins: { left: 10, right: 20, top: 0, bottom: 40 } };
+  assert.deepEqual(moveFrame(rule, 5.2, 10), { left: 15, right: 15, top: 10, bottom: 30 });
+  assert.deepEqual(moveFrame(rule, -50, 90), { left: 0, right: 30, top: 40, bottom: 0 });
+  assert.equal(maxMargin(rule, "top"), 50);
 });

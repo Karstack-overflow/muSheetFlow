@@ -1,14 +1,17 @@
-import { useState, type PointerEvent } from "react";
+import { useRef, useState, type PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { GripHorizontal, GripVertical, Loader2 } from "lucide-react";
-import { cutPosition, regions, type PageRule } from "@/lib/pdfPreparation";
+import { cutPosition, moveFrame, regions, type PageRule } from "@/lib/pdfPreparation";
+import { cn } from "@/lib/utils";
 
-export default function SheetPreview({ url, rule, first, result, onPosition }: {
+export default function SheetPreview({ url, rule, first, result, onPosition, onMove }: {
   url: string;
   rule: PageRule;
-  first: number;
+  /** Number of the first page on the sheet, or nothing while all sheets are shown at once. */
+  first?: number;
   result: boolean;
   onPosition: (position: number) => void;
+  onMove: (margins: PageRule["margins"]) => void;
 }) {
   const { t } = useTranslation();
   const [ratio, setRatio] = useState(0);
@@ -26,6 +29,14 @@ export default function SheetPreview({ url, rule, first, result, onPosition }: {
       ? (event.clientY - bounds.top) / bounds.height
       : (event.clientX - bounds.left) / bounds.width));
   };
+  const trimmed = Object.values(rule.margins).some(Boolean);
+  const start = useRef<{ x: number; y: number; rule: PageRule }>(undefined);
+  const move = (event: PointerEvent<HTMLDivElement>) => {
+    if (!start.current || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const bounds = event.currentTarget.parentElement!.getBoundingClientRect();
+    onMove(moveFrame(start.current.rule, (event.clientX - start.current.x) * 100 / bounds.width,
+      (event.clientY - start.current.y) * 100 / bounds.height));
+  };
   if (failed) return <p role="alert">{t("voiceSplit.previewError")}</p>;
 
   return (
@@ -35,7 +46,7 @@ export default function SheetPreview({ url, rule, first, result, onPosition }: {
         <img src={url} draggable={false} alt={t("preparation.original")} onLoad={({ currentTarget }) => setRatio(currentTarget.naturalWidth / currentTarget.naturalHeight)}
           onError={() => setFailed(true)} className="block max-h-[45vh] md:max-h-[68vh] max-w-full bg-white" />
         {loaded && <>
-          {parts.map(({ left, top, width, height }, i) => (
+          {first !== undefined && parts.map(({ left, top, width, height }, i) => (
             <div key={i} className="pointer-events-none absolute overflow-hidden"
               style={{ left: left + "%", top: top + "%", width: width + "%", height: height + "%" }}>
               <span className="absolute top-1 left-1 rounded bg-teal-800 px-1.5 py-0.5 text-xs font-medium text-white">
@@ -43,7 +54,13 @@ export default function SheetPreview({ url, rule, first, result, onPosition }: {
               </span>
             </div>
           ))}
-          <div className="absolute shadow-[0_0_0_2000px_rgba(15,23,42,0.6)]"
+          <div className={cn("absolute shadow-[0_0_0_2000px_rgba(15,23,42,0.6)]",
+            trimmed && "cursor-move touch-none outline-2 outline-teal-600")}
+            onPointerDown={(event) => {
+              if (!trimmed) return;
+              start.current = { x: event.clientX, y: event.clientY, rule };
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }} onPointerMove={move}
             style={{ top: area.top + "%", left: area.left + "%", width: area.width + "%", height: area.height + "%" }}>
             {rule.keep !== "both" && (
               <div className="absolute inset-0 bg-slate-900/60" style={{
@@ -52,7 +69,10 @@ export default function SheetPreview({ url, rule, first, result, onPosition }: {
               }} />
             )}
             {rule.direction !== "none" && (
-              <div aria-hidden="true" onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+              <div aria-hidden="true" onPointerDown={(e) => {
+                e.stopPropagation();
+                e.currentTarget.setPointerCapture(e.pointerId);
+              }}
                 onPointerMove={drag} className={"absolute flex touch-none items-center justify-center " + (horizontal
                   ? "h-8 w-full -translate-y-1/2 cursor-row-resize"
                   : "h-full w-8 -translate-x-1/2 cursor-col-resize")}
@@ -70,10 +90,10 @@ export default function SheetPreview({ url, rule, first, result, onPosition }: {
         <div className="flex w-full flex-col gap-4 self-start">
           {parts.map(({ left, top, width, height }, i) => (
             <figure key={i} className="space-y-1">
-              <figcaption className="text-center text-xs font-medium">{t("voiceSplit.page", { n: first + i })}</figcaption>
+              <figcaption className="text-center text-xs font-medium">{t("voiceSplit.page", { n: (first ?? 1) + i })}</figcaption>
               <div className="relative mx-auto overflow-hidden rounded-sm bg-white shadow-md"
                 style={{ aspectRatio: ratio * width / height, maxWidth: 55 * ratio * width / height + "vh" }}>
-                <img alt={t("voiceSplit.page", { n: first + i })} src={url} className="absolute max-w-none"
+                <img alt={t("voiceSplit.page", { n: (first ?? 1) + i })} src={url} className="absolute max-w-none"
                   style={{ width: 10000 / width + "%", left: -100 * left / width + "%", top: -100 * top / height + "%" }} />
               </div>
             </figure>

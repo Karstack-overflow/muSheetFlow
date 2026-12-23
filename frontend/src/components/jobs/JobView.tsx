@@ -8,7 +8,8 @@ import { LoadingActivity } from "@/components/LoadingActivity";
 import { ReviewSummary, SuccessBadge, WarningBadge } from "@/components/StatusBadges";
 import CheckedPart from "@/components/jobs/CheckedPart";
 import PartCard from "@/components/jobs/PartCard";
-import PartPreview from "@/components/jobs/PartPreview";
+import { API_BASE_URL } from "@/lib/api";
+import PagePreview from "@/components/PagePreview";
 import ScoreExportDialog from "@/components/jobs/ScoreExportDialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -255,7 +256,12 @@ function JobEditor({ job, embedded }: { job: Job; embedded: boolean }) {
         </section>
       )}
 
-      {enlarged && <PartPreview jobId={job.id} part={enlarged} onClose={() => setEnlarged(null)} />}
+      {enlarged && (
+        <PagePreview title={enlarged.original_filename} onClose={() => setEnlarged(null)}
+          description={enlarged.raw_ocr && t("jobDetail.ocrText", { text: enlarged.raw_ocr })}
+          urls={Array.from({ length: enlarged.page_count ?? 1 }, (_, page) =>
+            `${API_BASE_URL}/jobs/${job.id}/files/${encodeURIComponent(enlarged.temp_file)}/pages/${page}`)} />
+      )}
     </div>
   );
 }
