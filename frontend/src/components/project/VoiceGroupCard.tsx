@@ -36,7 +36,7 @@ function PageTile({ page, onPreview, onSkip, onSplit, onMove, canMoveBack, canMo
   return (
     <div className="w-36">
       <button type="button" onClick={onPreview} aria-label={t("voiceSplit.enlargePage", { n: number })}
-        className="group/page relative block h-48 w-full overflow-hidden rounded-md border bg-white outline-none hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50">
+        className="relative block h-48 w-full overflow-hidden rounded-md border bg-white outline-none hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50">
         {page.thumbnail
           ? <img src={page.thumbnail} alt="" className={cn("size-full object-contain", page.skipped && "opacity-25")} />
           : <span className="flex size-full items-center justify-center text-2xl text-neutral-400">{number}</span>}
@@ -45,7 +45,7 @@ function PageTile({ page, onPreview, onSkip, onSplit, onMove, canMoveBack, canMo
             {t("voiceSplit.skipped")}
           </span>
         )}
-        <span className="absolute right-1 bottom-1 rounded-md bg-primary p-1 text-primary-foreground opacity-0 transition-opacity group-hover/page:opacity-100 group-focus-visible/page:opacity-100">
+        <span className="absolute right-1 bottom-1 rounded-md bg-primary p-1 text-primary-foreground">
           <ZoomIn className="size-4" aria-hidden="true" />
         </span>
       </button>
@@ -95,7 +95,7 @@ export default function VoiceGroupCard({
   onAssign: (field: keyof VoiceAssignment, value: string) => void;
   onUpdate: (changes: Partial<ReviewGroup>) => void;
   onRemove: () => void;
-  onPreview: (page: Page) => void;
+  onPreview: (pageIndex: number) => void;
   onSkipPage: (pageIndex: number) => void;
   onSplit?: (pageIndex: number) => void;
   onMovePage: (pageIndex: number, direction: -1 | 1) => void;
@@ -187,7 +187,7 @@ export default function VoiceGroupCard({
 
       <div className="flex flex-wrap gap-3">
         {group.pages.map((page, index) => (
-          <PageTile key={page.page} page={page} onPreview={() => onPreview(page)}
+          <PageTile key={page.page} page={page} onPreview={() => onPreview(index)}
             onSkip={() => onSkipPage(index)}
             onSplit={onSplit && index > 0 ? () => onSplit(index) : undefined}
             canMoveBack={canMoveBack} canMoveOn={canMoveOn}

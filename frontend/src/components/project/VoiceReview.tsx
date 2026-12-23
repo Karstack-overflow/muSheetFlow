@@ -5,9 +5,9 @@ import { toast } from "sonner";
 import { ArrowDown, ArrowLeft, Copy, Loader2, Scissors } from "lucide-react";
 
 import VoiceGroupCard from "./VoiceGroupCard";
-import VoicePagePreview from "./VoicePagePreview";
 import { useAssignmentOptions } from "./useAssignmentOptions";
 import { PART_ASSIGNMENT_FIELDS } from "@/lib/constants";
+import PagePreview from "../PagePreview";
 import { ReviewSummary, SuccessBadge, WarningBadge } from "../StatusBadges";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -18,7 +18,7 @@ import {
   voiceAnalysisQueryOptions, voiceFilePath,
 } from "@/lib/queries";
 import { queryClient } from "@/main";
-import { api, serverMessage } from "@/lib/api";
+import { api, API_BASE_URL, serverMessage } from "@/lib/api";
 import {
   assignmentName, copyTargets, isExported, isFurtherCopy, isOpenForReview, joinAsCopy, keptPages, pageRange, removeVoiceGroup,
   splitVoiceGroup, toggleSkipped, toReviewGroups, type ReviewGroup,
@@ -42,7 +42,7 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
     : { groups: toReviewGroups(analysis.groups), separateSets: new Set<number>() });
   const { page_count: pageCount, source_revision: sourceRevision } = "draft" in analysis ? analysis.draft : analysis;
   const [groups, setGroups] = useState(initial.groups);
-  const [previewPage, setPreviewPage] = useState<ReviewGroup["pages"][number] | null>(null);
+  const [preview, setPreview] = useState<{ group: ReviewGroup; start: number } | null>(null);
   const [showAll, setShowAll] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const [saved, setSaved] = useState(initial);
@@ -298,7 +298,7 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
                     onAssign={(field, value) => assignField(gIdx, field, value)}
                     onUpdate={(changes) => updateGroup(gIdx, changes)}
                     onRemove={() => removeGroup(gIdx)}
-                    onPreview={setPreviewPage}
+                    onPreview={(start) => setPreview({ group, start })}
                     onMovePage={(pageIdx, direction) => movePage(gIdx, pageIdx, direction)}
                     onSkipPage={(pageIdx) =>
                       setGroups((prev) => toggleSkipped(prev, gIdx, pageIdx, withHiddenCopies(gIdx, prev)))}
@@ -341,10 +341,10 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
           <p className="text-xs text-destructive">{validation.message}</p>
         )}
 
-        {previewPage !== null && (
-          <VoicePagePreview key={previewPage.page} project={project} filename={filename}
-            page={previewPage.page} turn={previewPage.turn ?? 0} revision={sourceRevision}
-            onClose={() => setPreviewPage(null)} />
+        {preview && (
+          <PagePreview title={preview.group.name || filename} start={preview.start} onClose={() => setPreview(null)}
+            description={t("voiceSplit.pages", { count: preview.group.pages.length, range: pageRange(preview.group) })}
+            urls={preview.group.pages.map(({ page, turn }) => `${API_BASE_URL}${voiceFilePath(project, filename)}/voice-preview/${page}?region=page&revision=${sourceRevision}&turn=${turn ?? 0}`)} />
         )}
 
         <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t bg-background py-3">
