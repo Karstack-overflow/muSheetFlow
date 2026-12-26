@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from core import processor
 from core.project_files import pdf_filename, project_voice_lock, split_source_marker
 from core.pdf_preparation import ReviewSource
+from core.piece_export import plan_state, prepared_pdf, write_pieces_zip
 from core.voice_assignments import (
     load_confirmed_assignment, load_voice_record, normalize_assignment, update_confirmed_assignment,
 )
@@ -36,6 +37,11 @@ class ExportJobRequest(BaseModel):
     def page_settings(self):
         """Everything that decides how the finished pages look."""
         return self.model_dump(exclude={"automatic", "target_language"}) | {"rendering": _RENDERING}
+
+
+class PiecesExportRequest(ExportJobRequest):
+    # Draw the pages again as the settings say. Otherwise they stay as uploaded and prepared.
+    process_pages: bool = False
 
 # Raise when the processing draws pages differently, so that older pages are not reused.
 _RENDERING = 2
@@ -153,6 +159,25 @@ def _reuse_finished_part(previous_dir, previous, confirmed, job_dir):
     return {**kept, **confirmed, "temp_file": f"{uid}.pdf", "assignment_source": "confirmed"}
 
 
+def _finished_pages(source_path, req, preparation, do_split):
+    return processor.process_pdf_document_pct(
+        source_path,
+        base_rotation=req.rotation,
+        do_split=do_split,
+        crop_x=req.crop["x"],
+        crop_y=req.crop["y"],
+        crop_w=req.crop["width"],
+        crop_h=req.crop["height"],
+        auto_deskew_after=req.auto_deskew,
+        auto_contrast=req.auto_enhance,
+        remove_white_pages=req.remove_white_pages,
+        auto_tight_crop=req.auto_tight_crop,
+        jpeg_quality=req.jpeg_quality,
+        output_format=req.output_format,
+        preparation=preparation,
+    )
+
+
 def _process_single_file(filename, project_path, job_dir, req, previous=None):
     """Process a single PDF file: render, crop, enhance, OCR, save.
 
@@ -168,22 +193,8 @@ def _process_single_file(filename, project_path, job_dir, req, previous=None):
         if reused:
             return reused
     preparation = ReviewSource.load(Path(source_path)).plan
-    out_bytes, first_page_cropped = processor.process_pdf_document_pct(
-        source_path,
-        base_rotation=req.rotation,
-        do_split=req.do_split and not record.get("source_regions") and not preparation.cuts(),  # Already cut.
-        crop_x=req.crop["x"],
-        crop_y=req.crop["y"],
-        crop_w=req.crop["width"],
-        crop_h=req.crop["height"],
-        auto_deskew_after=req.auto_deskew,
-        auto_contrast=req.auto_enhance,
-        remove_white_pages=req.remove_white_pages,
-        auto_tight_crop=req.auto_tight_crop,
-        jpeg_quality=req.jpeg_quality,
-        output_format=req.output_format,
-        preparation=preparation,
-    )
+    already_cut = record.get("source_regions") or preparation.cuts()
+    out_bytes, first_page_cropped = _finished_pages(source_path, req, preparation, req.do_split and not already_cut)
 
     uid = uuid.uuid4().hex
     temp_filename = f"{uid}.pdf"
@@ -328,3 +339,37 @@ def background_export_task(job_id: str, project_name: str, req: ExportJobRequest
     finally:
         if job_id in jobs_db:
             save_job_meta(job_id)
+
+
+def pieces_export_task(job_id, project_path, req, entries):
+    """Make the ZIP of a project where every PDF is a piece of its own. entries come from plan_pieces."""
+    job = jobs_db[job_id]
+
+    def content(entry):
+        path = Path(project_path) / entry["source"]
+        source = ReviewSource.load(path)
+        if source.revision != entry["revision"]:
+            raise ValueError(f"{entry['source']} changed. Start the export again.")
+        if req.process_pages:
+            return _finished_pages(str(path), req, source.plan, req.do_split and not source.plan.cuts())[0]
+        return prepared_pdf(path, source.plan)
+
+    def counted(contents):
+        for pdf in contents:
+            job["progress"] += 1
+            yield pdf
+
+    try:
+        job.update(status="processing", total=len(entries), state=plan_state(entries))
+        zip_name = f"export-{job_id}.zip"
+        with project_voice_lock(project_path), ThreadPoolExecutor(max_workers=_MAX_WORKERS) as pool:
+            try:
+                write_pieces_zip(Path(OUTPUT_DIR) / zip_name, entries, counted(pool.map(content, entries)))
+            except Exception:
+                pool.shutdown(cancel_futures=True)
+                raise
+        job.update(status="completed", result_file=zip_name)
+    except Exception as exc:
+        job.update(status="failed", error=str(exc))
+    finally:
+        save_job_meta(job_id)

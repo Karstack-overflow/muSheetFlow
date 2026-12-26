@@ -1,0 +1,108 @@
+"""Title, composer and arranger of every PDF in a project where each PDF is a piece of its own.
+
+One sidecar per PDF in ``.piece-details/`` keeps what was recognized apart from what the user
+entered, so a new recognition never replaces an entry. It carries the SHA-256 of its PDF: a later
+file of the same name starts afresh. The PDFs themselves are never changed.
+"""
+from contextlib import contextmanager
+from functools import lru_cache
+import json
+import os
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+import threading
+from typing import Annotated
+
+from pydantic import BaseModel, Field, StringConstraints
+
+from core.pdf_preparation import ReviewSource, preparation_path
+from core.title_recognition import FIELDS, PieceSuggestion, Suggestion
+
+Entry = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
+
+_writing = threading.Lock()
+
+
+class PieceEntry(BaseModel):
+    """Fields that are left out stay as they are. None returns to the suggestion."""
+    title: Entry | None = None
+    composer: Entry | None = None
+    arranger: Entry | None = None
+
+
+class PieceDetails(BaseModel):
+    digest: str
+    revision: str = ""  # Content and preparation the suggestion was read from.
+    suggestion: PieceSuggestion = Field(default_factory=PieceSuggestion)
+    entered: PieceEntry = Field(default_factory=PieceEntry)
+
+    def value(self, name):
+        entered = getattr(self.entered, name)
+        return getattr(self.suggestion, name).value if entered is None else entered
+
+    def fields(self):
+        """Each field as the review list shows it. What the user entered or confirmed counts as such."""
+        result = {}
+        for name in FIELDS:
+            suggestion = getattr(self.suggestion, name)
+            confirmed = getattr(self.entered, name) is not None
+            result[name] = {
+                "value": self.value(name), "status": "confirmed" if confirmed else suggestion.status,
+                "reasons": suggestion.reasons, "alternative": suggestion.alternative, "suggested": suggestion.value,
+            }
+        return result
+
+
+def piece_details_path(pdf_path):
+    return Path(pdf_path).parent / ".piece-details" / f"{Path(pdf_path).name}.json"
+
+
+@lru_cache(maxsize=4096)
+def _source(path, modified, preparation_modified):
+    return ReviewSource.load(path)
+
+
+def piece_source(path):
+    """Content and preparation of a PDF. The review list asks often, so unchanged PDFs are not read again."""
+    try:
+        prepared = preparation_path(path).stat().st_mtime_ns
+    except FileNotFoundError:
+        prepared = None
+    return _source(path, path.stat().st_mtime_ns, prepared)
+
+
+def load_piece_details(path):
+    digest = piece_source(path).digest
+    try:
+        details = PieceDetails.model_validate_json(piece_details_path(path).read_bytes())
+    except (OSError, ValueError):
+        return PieceDetails(digest=digest)
+    return details if details.digest == digest else PieceDetails(digest=digest)
+
+
+@contextmanager
+def _changing(path):
+    """Recognition and entries change the same file, so one waits for the other."""
+    with _writing:
+        details = load_piece_details(path)
+        yield details
+        target = piece_details_path(path)
+        target.parent.mkdir(exist_ok=True)
+        with NamedTemporaryFile("w", dir=target.parent, delete=False, encoding="utf-8") as staged:
+            json.dump(details.model_dump(), staged, ensure_ascii=False, indent=2)
+        os.replace(staged.name, target)
+
+
+def save_piece_entry(path, entry):
+    with _changing(path) as details:
+        details.entered = details.entered.model_copy(update=entry.model_dump(exclude_unset=True))
+    return details
+
+
+def save_piece_suggestion(path, revision, suggestion):
+    with _changing(path) as details:
+        details.revision, details.suggestion = revision, suggestion
+    return details
+
+
+UNREADABLE = PieceSuggestion(**{name: Suggestion(reasons=["unreadable"]) for name in FIELDS})
