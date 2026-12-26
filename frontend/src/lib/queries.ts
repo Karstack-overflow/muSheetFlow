@@ -167,7 +167,7 @@ export const piecesQueryOptions = (project: string) =>
   queryOptions({
     queryKey: ["pieces", project],
     queryFn: async () =>
-      (await api.get<{ running: boolean; state: string; pieces: Piece[] }>(
+      (await api.get<{ running: boolean; state: string; names: string[]; pieces: Piece[] }>(
         `/projects/${encodeURIComponent(project)}/pieces`)).data,
   });
 

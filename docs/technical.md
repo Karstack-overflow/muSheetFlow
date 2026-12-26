@@ -253,6 +253,14 @@ never replaces it. `POST /projects/{p}/pieces/recognition` reads new or changed 
 background, `GET /projects/{p}/pieces` returns the review list, and `PUT
 /projects/{p}/files/{f}/piece` saves entries.
 
+**Checks** (`core/piece_checks.py`) run whenever the details are read, so they also apply to pieces
+recognized earlier and nothing about them is stored. A title that nearly matches words of the file
+name, for example without its umlauts, becomes `unsure` and offers the other spelling. The same
+happens to a composer or arranger that nearly matches a name already entered or confirmed in any
+`pieces` project. The names are collected from `.piece-details/`; there is no separate list. A check
+never fills, replaces or confirms a field. `GET /projects/{p}/pieces` returns the names as `names`,
+and the review offers them while typing.
+
 **Export** (`core/piece_export.py`): `POST /projects/{p}/pieces/export` makes a flat ZIP with
 one PDF per piece. By default the pages are only cut and turned as prepared; with
 `process_pages` they go through the page processing described above. File names are

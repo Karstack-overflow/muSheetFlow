@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { Autocomplete } from "@base-ui/react/autocomplete";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ArrowRight, Check, Loader2, Pencil, ZoomIn } from "lucide-react";
@@ -10,22 +11,27 @@ import { isOpen, PIECE_FIELDS, pieceRank, sortPieces } from "@/lib/pieces";
 import { pieceSaveMutationOptions, piecesQueryOptions, voiceFilePath } from "@/lib/queries";
 import type { Piece, PieceDetail, PieceField, ProjectSettings, VoiceAssignment } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { assignmentName } from "@/lib/voiceReview";
+import { assignmentName, matchingOptions } from "@/lib/voiceReview";
 import { queryClient } from "@/main";
 import PagePreview from "../PagePreview";
 import PartAssignmentFields from "../PartAssignmentFields";
+import SuggestionList from "../SuggestionList";
 import { NeutralBadge, SuccessBadge, WarningBadge } from "../StatusBadges";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Progress, ProgressLabel } from "../ui/progress";
 import { useAssignmentOptions } from "./useAssignmentOptions";
 
+const NO_NAMES: string[] = [];
+
 type Options = ReturnType<typeof useAssignmentOptions>;
 
-/** One field: saved when it is left or with Enter. Below it, why it needs a look and what else it could be. */
-function DetailInput({ field, detail, onSave }: {
+/** One field: saved when it is left or with Enter. Below it, why it needs a look and what else it could be.
+ *  Typing a name offers those already confirmed. */
+function DetailInput({ field, detail, names, onSave }: {
   field: PieceField;
   detail: PieceDetail;
+  names: string[];
   onSave: (value: string) => void;
 }) {
   const { t } = useTranslation();
@@ -44,10 +50,23 @@ function DetailInput({ field, detail, onSave }: {
         {t(`scoreExport.${field}`)}
         {status === "confirmed" && <Check className="size-3.5 text-green-700 dark:text-green-400" aria-label={t("pieces.confirmed")} />}
       </label>
-      <Input id={id} value={typed ?? value} maxLength={500} aria-describedby={open ? `${id}-hint` : undefined}
-        className={cn(status === "unsure" && "border-amber-500", status === "empty" && "border-dashed border-amber-500")}
-        onChange={(event) => setTyped(event.target.value)} onBlur={save}
-        onKeyDown={(event) => { if (event.key === "Enter") save(); if (event.key === "Escape") setTyped(null); }} />
+      <Autocomplete.Root items={typed?.trim() ? matchingOptions(names, typed) : []} value={typed ?? value} mode="none"
+        onValueChange={(next, { reason }) => {
+          if (reason === "input-change") setTyped(next);
+          if (reason === "item-press") {
+            if (next !== value) onSave(next);
+            setTyped(null);
+          }
+        }}>
+        <Autocomplete.Input id={id} maxLength={500} aria-describedby={open ? `${id}-hint` : undefined} onBlur={save}
+          render={<Input className={cn(status === "unsure" && "border-amber-500", status === "empty" && "border-dashed border-amber-500")} />}
+          onKeyDown={(event) => {
+            // With a name chosen in the list, Enter takes that name.
+            if (event.key === "Enter" && !event.currentTarget.getAttribute("aria-activedescendant")) save();
+            if (event.key === "Escape") setTyped(null);
+          }} />
+        <SuggestionList value={value} />
+      </Autocomplete.Root>
       {open && (
         <p id={`${id}-hint`} className="text-xs text-muted-foreground">
           {reasons.map((reason) => t(`pieces.reasons.${reason}`)).join(" ")}
@@ -103,8 +122,8 @@ function PieceStatus({ piece }: { piece: Piece }) {
   return <SuccessBadge>{t(rank === 5 ? "pieces.confirmed" : "pieces.recognized")}</SuccessBadge>;
 }
 
-function PieceRow({ project, piece, common, options }: {
-  project: string; piece: Piece; common: VoiceAssignment; options: Options;
+function PieceRow({ project, piece, names, common, options }: {
+  project: string; piece: Piece; names: string[]; common: VoiceAssignment; options: Options;
 }) {
   const { t } = useTranslation();
   const [preview, setPreview] = useState(false);
@@ -134,7 +153,8 @@ function PieceRow({ project, piece, common, options }: {
         </button>
         <div className="space-y-2">
           {PIECE_FIELDS.map((field) => (
-            <DetailInput key={field} field={field} detail={piece[field]} onSave={(value) => save({ [field]: value })} />
+            <DetailInput key={field} field={field} detail={piece[field]} names={field === "title" ? NO_NAMES : names}
+              onSave={(value) => save({ [field]: value })} />
           ))}
           {pieceRank(piece) !== 5 && (
             <Button type="button" variant="outline" size="sm" disabled={!piece.recognized} onClick={() => save("confirm")}>
@@ -222,7 +242,7 @@ export default function PieceReview({ project, settings, onContinue }: {
       </div>
       {shown.length === 0 ? <p className="text-muted-foreground">{t("pieces.nothingOpen")}</p> : (
         <ul className="divide-y rounded-xl border bg-card">
-          {shown.map((piece) => <PieceRow key={piece.filename} project={project} piece={piece} common={common} options={options} />)}
+          {shown.map((piece) => <PieceRow key={piece.filename} project={project} piece={piece} names={data.names} common={common} options={options} />)}
         </ul>
       )}
     </div>

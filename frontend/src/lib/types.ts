@@ -64,7 +64,7 @@ export type PieceDetail = {
   status: "confirmed" | "sure" | "unsure" | "empty"
   /** Codes, translated under pieces.reasons. */
   reasons: string[]
-  /** What another reading or the PDF metadata says. */
+  /** What another reading, the PDF metadata, the file name or a confirmed name says. */
   alternative: string
   suggested: string
 }

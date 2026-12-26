@@ -140,6 +140,34 @@ class PieceProjectTests(unittest.TestCase):
         self.assertEqual([(found[name]["value"], found[name]["status"]) for name in ("title", "composer", "arranger")],
                          [("Winternacht", "confirmed"), ("Otto Schnee", "confirmed"), ("", "confirmed")])
 
+    def test_confirmed_names_of_all_projects_are_offered_and_compared(self):
+        self.create()
+        self.upload(a=piece(PART, title("Winterabend"), right("Musik: Karl Muller")),
+                    b=piece(PART, title("Herbstlied"), right("Musik: Karl Muller")))
+        self.assertEqual(self.recognize()["a.pdf"]["composer"]["status"], "sure")
+        self.assertEqual(self.client.get("/projects/Trompete/pieces").json()["names"], [])
+
+        self.client.post("/projects/", json={"name": "Horn", "workflow": "pieces"})
+        self.client.post("/projects/Horn/upload",
+                         files=[("files", ("c.pdf", piece(PART).tobytes(), "application/pdf"))])
+        self.client.put("/projects/Horn/files/c.pdf/piece", json={"composer": "Karl Müller", "arranger": "Änne Probst"})
+        self.assertEqual(self.client.get("/projects/Trompete/pieces").json()["names"], ["Änne Probst", "Karl Müller"])
+        found = self.pieces()["a.pdf"]["composer"]
+        self.assertEqual((found["value"], found["status"], found["reasons"], found["alternative"]),
+                         ("Karl Muller", "unsure", ["similar_name"], "Karl Müller"))
+        # Confirmed as it is, the name counts, also for the other pieces.
+        self.assertEqual(self.client.post("/projects/Trompete/files/a.pdf/piece/confirmation").json()["composer"]["status"],
+                         "confirmed")
+        self.assertEqual(self.pieces()["b.pdf"]["composer"]["status"], "sure")
+
+    def test_the_file_name_questions_the_title_without_a_new_recognition(self):
+        self.create()
+        self.upload(**{"Schöne Zeit Trompete 1": piece(PART, title("Schone Zeit"))})
+        found = self.recognize()["Schöne Zeit Trompete 1.pdf"]
+        self.assertEqual((found["title"]["value"], found["title"]["status"], found["title"]["alternative"]),
+                         ("Schone Zeit", "unsure", "Schöne Zeit"))
+        self.assertEqual(found["export_name"], "Schone Zeit.pdf")
+
     def test_an_unreadable_page_does_not_stop_the_others(self):
         self.create()
         self.upload(a=piece(PART), b=piece(PART))

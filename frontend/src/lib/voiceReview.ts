@@ -23,9 +23,11 @@ export function assignmentName(a: Partial<VoiceAssignment>) {
 
 /** Options containing the typed text; those starting with it come first. */
 export function matchingOptions(options: string[], typed: string) {
-  const query = typed.trim().toLowerCase();
-  const matches = options.filter((option) => option.toLowerCase().includes(query));
-  const starts = (option: string) => option.toLowerCase().startsWith(query);
+  // "fucik" finds "Fučík" as well.
+  const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const query = plain(typed.trim());
+  const matches = options.filter((option) => plain(option).includes(query));
+  const starts = (option: string) => plain(option).startsWith(query);
   return [...matches.filter(starts), ...matches.filter((option) => !starts(option))];
 }
 

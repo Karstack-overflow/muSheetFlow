@@ -70,6 +70,7 @@ test("typing part of a name offers the closest instrument first", () => {
   assert.deepEqual(matchingOptions(options, "posau"), ["Posaune", "Bassposaune"]);
   assert.deepEqual(matchingOptions(options, " "), options);
   assert.deepEqual(matchingOptions(options, "Alphorn"), []);
+  assert.deepEqual(matchingOptions(["Jiří Vzorek"], "jiri"), ["Jiří Vzorek"]);
 });
 
 const clarinet = (pages, more = {}) => ({

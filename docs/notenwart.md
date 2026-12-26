@@ -119,6 +119,9 @@ Enthält ein PDF mehrere Stücke, wird es nicht getrennt.
 
 Zuerst kommen Stücke ohne Titel, dann solche mit unsicheren Angaben, dann solche mit leeren Feldern. Unter einem unsicheren Feld steht der Grund. Manchmal steht dort auch eine zweite Möglichkeit, die du mit einem Klick übernimmst.
 
+- Der **Dateiname** hilft, Lesefehler im Titel zu finden: Liest die App „SCHONE ZEIT“ und die Datei heisst „Schöne Zeit.pdf“, fragt sie nach. Von selbst trägt sie den Dateinamen nie als Titel ein.
+- **Komponisten und Arrangeure**, die du schon bestätigt hast, schlägt die App beim Tippen wieder vor, auch aus anderen Projekten. Ist ein gelesener Name fast gleich, fragt sie nach. Löschst du das Stück oder das Projekt, ist auch sein Name nicht mehr in der Liste.
+
 - Ein Feld speichert, sobald du es verlässt oder die Eingabetaste drückst.
 - **Stimmt so** bestätigt alle drei Felder. Auch ein leeres Feld gilt dann als geprüft.
 - **Offen** zeigt nur, was noch zu prüfen ist.
