@@ -130,6 +130,16 @@ class PieceProjectTests(unittest.TestCase):
         self.assertEqual(self.pieces()["b.pdf"]["title"]["status"], "empty")
         self.assertEqual(self.pieces()["b.pdf"]["composer"]["status"], "confirmed")
 
+    def test_confirming_accepts_all_fields_as_they_are(self):
+        self.create()
+        self.upload(a=piece(PART, title("Winterabend"), right("Otto Schnee")))
+        self.recognize()
+        self.enter("a.pdf", title="Winternacht")
+        self.client.post("/projects/Trompete/files/a.pdf/piece/confirmation")
+        found = self.pieces()["a.pdf"]
+        self.assertEqual([(found[name]["value"], found[name]["status"]) for name in ("title", "composer", "arranger")],
+                         [("Winternacht", "confirmed"), ("Otto Schnee", "confirmed"), ("", "confirmed")])
+
     def test_an_unreadable_page_does_not_stop_the_others(self):
         self.create()
         self.upload(a=piece(PART), b=piece(PART))

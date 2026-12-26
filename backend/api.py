@@ -30,7 +30,9 @@ from core.mapping import add_instrument_term, load_mapping, save_mapping, standa
 from core.pdf_preparation import (
     Preparation, ReviewSource, StaleReview, crop_page, overlay_sheets, preparation_path,
 )
-from core.piece_details import PieceEntry, load_piece_details, piece_details_path, piece_source, save_piece_entry
+from core.piece_details import (
+    PieceEntry, confirm_piece, load_piece_details, piece_details_path, piece_source, save_piece_entry,
+)
 from core.piece_export import plan_pieces, plan_state
 from core.piece_recognition import (
     claim_recognition, is_recognized, piece_pdfs, recognition_running, recognize_pieces,
@@ -544,6 +546,14 @@ def save_piece(project_name: str, filename: str, entry: PieceEntry):
     path = _project_pdf(project_name, filename)
     with project_voice_lock(path.parent):
         return save_piece_entry(path, entry).fields()
+
+
+@app.post("/projects/{project_name}/files/{filename}/piece/confirmation")
+def confirm_piece_details(project_name: str, filename: str):
+    _pieces_project(project_name)
+    path = _project_pdf(project_name, filename)
+    with project_voice_lock(path.parent):
+        return confirm_piece(path).fields()
 
 
 @app.post("/projects/{project_name}/pieces/export")

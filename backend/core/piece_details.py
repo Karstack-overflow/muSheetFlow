@@ -99,6 +99,13 @@ def save_piece_entry(path, entry):
     return details
 
 
+def confirm_piece(path):
+    """Accept every field as it is shown, also an empty one."""
+    with _changing(path) as details:
+        details.entered = PieceEntry(**{name: details.value(name) for name in FIELDS})
+    return details
+
+
 def save_piece_suggestion(path, revision, suggestion):
     with _changing(path) as details:
         details.revision, details.suggestion = revision, suggestion
