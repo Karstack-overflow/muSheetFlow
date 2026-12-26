@@ -8,6 +8,7 @@ from collections import defaultdict
 from difflib import SequenceMatcher
 import re
 from typing import Literal
+import unicodedata
 
 import pymupdf as fitz
 from pydantic import BaseModel, Field
@@ -80,6 +81,8 @@ _REMARK = re.compile(
     r"gewidmet|widmet\b|^widmung|dedicated|^performed|^repertoire|^aus dem repertoire|^(?:für|fur|for|pour)\b|"
     r"^\d{4,5} [A-ZÄÖÜ]|^original(?:noten|ausgabe)|^commissioned|^komponiert für|^duration|^dauer\b|"
     r"^(?:grade|grad|stufe)\b", re.IGNORECASE)
+# "5ind" for "Sind", but not "80er" or "2nd".
+_DIGIT_IN_WORD = re.compile(r"[^\W\d_]\d|\d(?!(?:er|st|nd|rd|th|te|ter)\b)[^\W\d_]", re.IGNORECASE)
 _METRONOME = re.compile(r"[♩♪=]\s*(?:ca\.?\s*)?\d{2,3}")
 
 
@@ -158,7 +161,7 @@ def _same(a, b):
 
 
 def _accents(text):
-    return [c for c in text.casefold() if c.isalpha() and not c.isascii()]
+    return [c for c in text.casefold() if c.isalpha() and unicodedata.decomposition(c)]
 
 
 def _similarity(a, b):
@@ -177,8 +180,9 @@ def _agree(a, b):
         return Suggestion(value=only.value, status="unsure", reasons=["one_reading"])
     if _same(a.value, b.value):
         better = max((a, b), key=lambda s: word_quality(s.value) - s.value.count(" ") / 100)
-        if _accents(a.value) != _accents(b.value):
-            return None  # "Muller" and "Müller"
+        if _accents(a.value) != _accents(b.value):  # OCR rather loses the dots of "Müller" than it invents them.
+            plain, accented = sorted((a, b), key=lambda s: len(_accents(s.value)))
+            return Suggestion(value=accented.value, status="unsure", reasons=["readings_differ"], alternative=plain.value)
         surer = a if a.status == "sure" else b
         return Suggestion(value=better.value, status=surer.status, reasons=surer.reasons)
     return None
@@ -301,7 +305,8 @@ class _Reader:
         text = re.sub(r"\s+", " ", " ".join(texts))
         second = next((c for c in ranked[1:] if c[0] not in used), None)
         doubts = [reason for reason, applies in (
-            ("hard_to_read", min(line.confidence for line in used) < 85 or word_quality(text) < 0.85),
+            ("hard_to_read", min(line.confidence for line in used) < 85 or word_quality(text) < 0.85
+             or _DIGIT_IN_WORD.search(text)),
             ("other_line", second and self._score(*second) > 0.75 * self._score(best, first)),
             ("off_center", len(used) == 1 and abs(best.center - 0.5) > 0.22),
             ("several_lines", len(used) > 1),

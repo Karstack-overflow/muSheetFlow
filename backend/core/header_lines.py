@@ -254,7 +254,7 @@ def _ocr_lines(header, page_height, layout, is_part):
                                      output_type=pytesseract.Output.DICT)
     rows = {}
     for i, text in enumerate(data["text"]):
-        text = text.strip()
+        text = text.strip().replace("ı", "i")  # An "i" whose dot is lost, in none of the languages.
         confidence = float(data["conf"][i])
         x, y, width, height = (data[name][i] for name in ("left", "top", "width", "height"))
         if (confidence < 0 or height > page_height * 0.09

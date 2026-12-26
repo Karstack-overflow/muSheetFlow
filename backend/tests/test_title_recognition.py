@@ -146,7 +146,10 @@ class TitleRecognitionTests(unittest.TestCase):
         sure = Suggestion(value="Müller", status="sure", reasons=["largest_line"])
         self.assertEqual(_agree(sure, sure), sure)
         self.assertEqual(_agree(sure, Suggestion()).status, "unsure")
-        self.assertIsNone(_agree(sure, Suggestion(value="Muller", status="sure")))
+        plain = Suggestion(value="Muller", status="sure")
+        for pair in ((sure, plain), (plain, sure)):
+            merged = _agree(*pair)
+            self.assertEqual((merged.value, merged.status, merged.alternative), ("Müller", "unsure", "Muller"))
         self.assertIsNone(_agree(sure, Suggestion(value="Meier", status="sure")))
 
     def test_badly_read_lines_are_unsure_or_left_out(self):
@@ -155,6 +158,12 @@ class TitleRecognitionTests(unittest.TestCase):
             with self.subTest(confidence):
                 found, _ = reader.title([Line("Winterabend", 0.3, 0.05, 0.7, 0.08, 0.03, confidence)])
                 self.assertEqual((found.value, found.status), (value, status))
+
+    def test_a_digit_inside_a_word_is_a_misreading(self):
+        reader = _Reader(DEFAULT_MAPPING)
+        for text, status in (("Wo 5ind die Sterne", "unsure"), ("Die grosse 80er Nacht", "sure"), ("Sommer 2000", "sure")):
+            with self.subTest(text):
+                self.assertEqual(reader.title([Line(text, 0.3, 0.05, 0.7, 0.08, 0.03)])[0].status, status)
 
     def test_recognizes_roles_parts_and_tempo(self):
         reader = _Reader(DEFAULT_MAPPING)
