@@ -8,6 +8,7 @@ from the words directly next to it.
 import re
 import unicodedata
 from collections import namedtuple
+from functools import lru_cache
 
 from core.clefs import UNPITCHED
 
@@ -92,14 +93,11 @@ def vocabulary(mapping):
 
 
 class _Terms:
-    def __init__(self, mapping, target_language):
+    def __init__(self, entries):
         self.exact = []
         self.single = {}
-        for entry in mapping:
-            instrument = entry.get(target_language) or entry.get("English")
-            if not instrument:
-                continue
-            for term in entry.get("Term", "").split(","):
+        for instrument, names in entries:
+            for term in names.split(","):
                 term = fold(term.strip())
                 if not term:
                     continue
@@ -112,6 +110,19 @@ class _Terms:
         # The sort is stable, so terms of the mapping come before these.
         self.exact += [(tuple(term.split()), False, None) for term in _OTHER_INSTRUMENTS]
         self.exact.sort(key=lambda item: -len(item[0]))
+        # OCR glues only longer words to a key or number; the longest one that fits counts.
+        self.gluing = sorted((word for word in self.single if len(word) >= 4), key=len, reverse=True)
+
+
+@lru_cache(maxsize=8)
+def _prepared_terms(entries):
+    return _Terms(entries)
+
+
+def _terms(mapping, target_language):
+    """The search terms of a mapping. Preparing them takes longer than reading a label."""
+    named = ((entry.get(target_language) or entry.get("English"), entry.get("Term", "")) for entry in mapping)
+    return _prepared_terms(tuple((instrument, names) for instrument, names in named if instrument))
 
 
 def _tokens(line, terms):
@@ -127,9 +138,9 @@ def _tokens(line, terms):
             tokens += [("1", False), (text[1:], dotted)]
             continue
         # OCR glues the key or number to the instrument: Posaunein8b, Tubainc, Flote2, Tuba1u.
-        for word in sorted(terms.single, key=len, reverse=True):
+        for word in terms.gluing:
             rest = text[len(word):]
-            if len(word) < 4 or not rest or not text.startswith(word):
+            if not rest or not text.startswith(word):
                 continue
             number = _GLUED_DIGIT.fullmatch(rest)
             if number:
@@ -350,7 +361,7 @@ def find_labels(lines, target_language, mapping, ignore=frozenset()):
 
 def _find_labels(lines, target_language, mapping, ignore):
     """Like find_labels, with a Label without instrument for each name the mapping lacks."""
-    terms = _Terms(mapping, target_language)
+    terms = _terms(mapping, target_language)
     labels = []
     for line in lines:
         if _COPYRIGHT.search(fold(line)):

@@ -18,7 +18,7 @@ from core.clefs import CLEF_NAMES, UNPITCHED, detect_clef
 from core.mapping import load_mapping
 from core.part_labels import SCORE_NAMES, edit_distance, find_labels, fold, read_label, vocabulary
 from core.pdf_preparation import Preparation
-from core.processor import first_print, header_share, pdf_page_to_image
+from core.processor import first_print, header_share, ocr_input, pdf_page_to_image
 from core.score_metadata import read_score_metadata, write_score_metadata
 from core.voice_assignments import file_digest, save_confirmed_assignment
 
@@ -257,9 +257,9 @@ def _render_scan(page):
     margins = []
     for turn in turns:
         upright = np.rot90(image, turn)
-        header = np.ascontiguousarray(upright[: int(upright.shape[0] * header_share(first_print(upright)))])
-        footer = np.ascontiguousarray(upright[int(upright.shape[0] * (1 - _FOOTER_SHARE)):])
-        margins.append((header, None if blank else footer))
+        header = upright[: int(upright.shape[0] * header_share(first_print(upright)))]
+        footer = upright[int(upright.shape[0] * (1 - _FOOTER_SHARE)):]
+        margins.append((ocr_input(header), None if blank else ocr_input(footer)))
     return margins, blank, Image.fromarray(image)
 
 
@@ -463,10 +463,14 @@ def _copies(doc, groups, report=_ignore_progress):
     def same(first, second):
         for a, b in zip(groups[first]["pages"], groups[second]["pages"]):
             for page in (a, b):
-                if page not in inks:
+                if page not in fingerprints:
                     fingerprints[page] = _page_fingerprint(doc[page])
+            if fingerprints[a] == fingerprints[b]:
+                continue
+            for page in (a, b):
+                if page not in inks:
                     inks[page] = _page_ink(doc[page])
-            if fingerprints[a] != fingerprints[b] and not _same_print(inks[a], inks[b]):
+            if not _same_print(inks[a], inks[b]):
                 return False
         return True
 
