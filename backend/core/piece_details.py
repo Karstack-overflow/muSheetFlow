@@ -16,6 +16,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field, StringConstraints
 
 from core.pdf_preparation import ReviewSource, preparation_path
+from core.piece_checks import check_field
 from core.title_recognition import FIELDS, PieceSuggestion, Suggestion
 
 Entry = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
@@ -40,12 +41,16 @@ class PieceDetails(BaseModel):
         entered = getattr(self.entered, name)
         return getattr(self.suggestion, name).value if entered is None else entered
 
-    def fields(self):
-        """Each field as the review list shows it. What the user entered or confirmed counts as such."""
+    def fields(self, filename, names):
+        """Each field as the review list shows it. What the user entered or confirmed counts as such.
+
+        Suggestions are checked against the file name and the names confirmed so far."""
         result = {}
         for name in FIELDS:
             suggestion = getattr(self.suggestion, name)
             confirmed = getattr(self.entered, name) is not None
+            if not confirmed:
+                suggestion = check_field(name, suggestion, Path(filename).stem, names)
             result[name] = {
                 "value": self.value(name), "status": "confirmed" if confirmed else suggestion.status,
                 "reasons": suggestion.reasons, "alternative": suggestion.alternative, "suggested": suggestion.value,

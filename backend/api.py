@@ -30,6 +30,7 @@ from core.mapping import add_instrument_term, load_mapping, save_mapping, standa
 from core.pdf_preparation import (
     Preparation, ReviewSource, StaleReview, crop_page, overlay_sheets, preparation_path,
 )
+from core.piece_checks import confirmed_names
 from core.piece_details import (
     PieceEntry, confirm_piece, load_piece_details, piece_details_path, piece_source, save_piece_entry,
 )
@@ -520,15 +521,16 @@ def list_pieces(project_name: str):
     project = _pieces_project(project_name)
     running = recognition_running(project)  # Before the pieces, so that the last result is not missed.
     entries = _plan_project_pieces(project)
+    names = confirmed_names(UPLOAD_DIR)
     pieces = []
     for entry in entries:
         path = project / entry["source"]
         pieces.append({
             "filename": path.name, "recognized": is_recognized(path), "export_name": entry["path"],
             "revision": entry["revision"], "page_count": _page_count(path, path.stat().st_mtime_ns),
-            "assignment": load_confirmed_assignment(project, path.name), **load_piece_details(path).fields(),
+            "assignment": load_confirmed_assignment(project, path.name), **load_piece_details(path).fields(path.name, names),
         })
-    return {"running": running, "state": plan_state(entries), "pieces": pieces}
+    return {"running": running, "state": plan_state(entries), "names": names, "pieces": pieces}
 
 
 @app.post("/projects/{project_name}/pieces/recognition")
@@ -545,7 +547,7 @@ def save_piece(project_name: str, filename: str, entry: PieceEntry):
     _pieces_project(project_name)
     path = _project_pdf(project_name, filename)
     with project_voice_lock(path.parent):
-        return save_piece_entry(path, entry).fields()
+        return save_piece_entry(path, entry).fields(filename, confirmed_names(UPLOAD_DIR))
 
 
 @app.post("/projects/{project_name}/files/{filename}/piece/confirmation")
@@ -553,7 +555,7 @@ def confirm_piece_details(project_name: str, filename: str):
     _pieces_project(project_name)
     path = _project_pdf(project_name, filename)
     with project_voice_lock(path.parent):
-        return confirm_piece(path).fields()
+        return confirm_piece(path).fields(filename, confirmed_names(UPLOAD_DIR))
 
 
 @app.post("/projects/{project_name}/pieces/export")
