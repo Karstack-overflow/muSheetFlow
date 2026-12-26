@@ -25,11 +25,9 @@ _PALE = (190, 210, 230)
 _MEND = 15
 
 
-def _staves(ink, share=0.25):
+def _staves(lines, share):
     """Return the five line rows and the line spacing of each staff, top to bottom."""
-    width = ink.shape[1]
-    lines = cv2.morphologyEx(ink, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (width // 6, 1)))
-    rows = np.where(lines.sum(axis=1) > share * width * 255)[0]
+    rows = np.where(lines.sum(axis=1) > share * lines.shape[1] * 255)[0]
     # A slightly skewed scan spreads one staff line over a few rows.
     centers = []
     for row in rows:
@@ -43,12 +41,12 @@ def _staves(ink, share=0.25):
     while index + 4 < len(ys):
         gaps = np.diff(ys[index:index + 5])
         # Far apart rows are lines of different staves, not one staff.
-        if gaps.min() > 3 and gaps.max() < 1.35 * gaps.min() and gaps.max() < ink.shape[0] / 40:
+        if gaps.min() > 3 and gaps.max() < 1.35 * gaps.min() and gaps.max() < lines.shape[0] / 40:
             staves.append((ys[index:index + 5], float(gaps.mean())))
             index += 5
         else:
             index += 1
-    return staves, lines
+    return staves
 
 
 def _classify(ink, lines, ys, spacing):
@@ -58,17 +56,20 @@ def _classify(ink, lines, ys, spacing):
     # around each line allows for a skewed scan, whose lines lie a few pixels off their
     # position across the page at the left edge.
     run = int(2 * spacing)
-    closed = cv2.morphologyEx(ink, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3)))
-    strokes = cv2.morphologyEx(closed, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (run, 1)))
     half = max(2, int(0.5 * spacing))
     bands = [(max(0, int(y) - half), int(y) + half + 1) for y in ys]
-    count = sum((strokes[a:b].max(axis=0) > 0).astype(int) for a, b in bands)
+    # Only the rows of this staff matter, and the two around it that closing looks at.
+    first = max(0, bands[0][0] - 2)
+    closed = cv2.morphologyEx(ink[first:bands[-1][1] + 2], cv2.MORPH_CLOSE,
+                              cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3)))
+    strokes = cv2.morphologyEx(closed, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (run, 1)))
+    count = sum((strokes[a - first:b - first].max(axis=0) > 0).astype(int) for a, b in bands)
     full = np.convolve((count >= 4).astype(int), np.ones(run, int), "valid") == run
     if not full.any():
         return None
     start = int(np.argmax(full))
     # Where the lines lie at the start of the staff: the row of each band with most ink.
-    local = [a + int(np.argmax((strokes[a:b, start:start + run] > 0).sum(axis=1))) for a, b in bands]
+    local = [a + int(np.argmax((strokes[a - first:b - first, start:start + run] > 0).sum(axis=1))) for a, b in bands]
     top, bottom = local[0], local[-1]
     clean = ink.copy()
     clean[lines > 0] = 0
@@ -111,10 +112,10 @@ def _first_clef(image, threshold, mend=0):
     _, ink = cv2.threshold(image, threshold, 255, cv2.THRESH_BINARY_INV)
     # Only the search for staves sees the mended lines; the clef keeps its own shape.
     mended = cv2.morphologyEx(ink, cv2.MORPH_CLOSE, np.ones((1, mend), np.uint8)) if mend else ink
-    staves, lines = _staves(mended)
-    if not staves:
-        # The thin lines of a light scan break up into pieces.
-        staves, lines = _staves(mended, 0.15)
+    lines = cv2.morphologyEx(mended, cv2.MORPH_OPEN,
+                             cv2.getStructuringElement(cv2.MORPH_RECT, (mended.shape[1] // 6, 1)))
+    # The thin lines of a light scan break up into pieces.
+    staves = _staves(lines, 0.25) or _staves(lines, 0.15)
     return _classify(ink, lines, *staves[0]) if staves else None
 
 
