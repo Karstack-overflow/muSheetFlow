@@ -563,7 +563,9 @@
       "metadata_on_page": "Aus den PDF-Angaben, steht auch auf der Seite.",
       "metadata_similar": "Aus den PDF-Angaben, auf der Seite ähnlich gelesen.",
       "metadata_only": "Nur aus den PDF-Angaben, nicht auf der Seite gefunden.",
-      "metadata_differs": "Die PDF-Angaben nennen etwas anderes."
+      "metadata_differs": "Die PDF-Angaben nennen etwas anderes.",
+      "filename_differs": "Der Dateiname schreibt es anders.",
+      "similar_name": "Ein bereits bestätigter Name ist fast gleich."
     }
   }
 }

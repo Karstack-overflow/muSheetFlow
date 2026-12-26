@@ -563,7 +563,9 @@
       "metadata_on_page": "From the PDF properties, also printed on the page.",
       "metadata_similar": "From the PDF properties, read similarly on the page.",
       "metadata_only": "Only from the PDF properties, not found on the page.",
-      "metadata_differs": "The PDF properties say something else."
+      "metadata_differs": "The PDF properties say something else.",
+      "filename_differs": "The file name spells it differently.",
+      "similar_name": "A name you have already confirmed is almost the same."
     }
   }
 }
