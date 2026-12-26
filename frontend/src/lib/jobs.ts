@@ -42,3 +42,10 @@ export function settingsChanged(job: Job, settings: ProjectSettings) {
   const now = { ...request, ...(request.crop as Record<string, unknown>) };
   return Object.entries(now).some(([name, value]) => name in before && before[name as keyof typeof before] !== value);
 }
+
+/** Whether the ZIP of a project with many pieces would look different if it were made now. */
+export function zipOutdated(job: Job, settings: ProjectSettings, state: string) {
+  const processed = job.page_settings?.process_pages === true;
+  if (job.state !== state || processed !== !!settings.process_pages) return true;
+  return processed && settingsChanged(job, settings);
+}

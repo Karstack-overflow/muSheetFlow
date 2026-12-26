@@ -48,7 +48,27 @@ export default function JobView({ jobId, embedded = false }: { jobId: string; em
       </Alert>
     );
   }
+  if (job.workflow === "pieces") return <PiecesResult job={job} embedded={embedded} />;
   return <JobEditor job={job} embedded={embedded} />;
+}
+
+/** The ZIP of a project with one part and many pieces. Its details are edited in the project. */
+function PiecesResult({ job, embedded }: { job: Job; embedded: boolean }) {
+  const { t, i18n } = useTranslation();
+  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
+  return (
+    <div className="space-y-4">
+      {!embedded && <h1 className="text-2xl font-semibold">{job.project}</h1>}
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-4">
+        <CircleCheck className="size-5 text-green-700 dark:text-green-400" aria-hidden="true" />
+        <div className="grow">
+          <p className="font-medium">{t("pieces.zipReady", { count: job.total })}</p>
+          {job.created_at && <p className="text-sm text-muted-foreground">{date.format(new Date(job.created_at))}</p>}
+        </div>
+        <Button nativeButton={false} render={<a href={zipUrl(job)} download />}><Download />{t("pieces.download")}</Button>
+      </div>
+    </div>
+  );
 }
 
 function JobProgress({ job, embedded }: { job: Job; embedded: boolean }) {

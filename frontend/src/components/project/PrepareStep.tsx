@@ -327,13 +327,14 @@ function Editor({ project, file, others, outputFormat }: {
 }
 
 /** Rotation, cut and margins of every PDF, before its voices are recognized and processed. */
-export default function PrepareStep({ project, files, selected, onSelect, settings, onSettingsChange, onContinue }: {
+export default function PrepareStep({ project, files, selected, onSelect, settings, onSettingsChange, continueLabel, onContinue }: {
   project: string;
   files: FileInfo[];
   selected: string | null;
   onSelect: (filename: string) => void;
   settings: ProjectSettings;
   onSettingsChange: (updates: Partial<ProjectSettings>) => void;
+  continueLabel?: string;
   onContinue: () => void;
 }) {
   const { t } = useTranslation();
@@ -358,7 +359,7 @@ export default function PrepareStep({ project, files, selected, onSelect, settin
             {items.map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
           </SelectContent>
         </Select>}
-        <Button className="ml-auto" onClick={onContinue}>{t("preparation.continue")}<ArrowRight /></Button>
+        <Button className="ml-auto" onClick={onContinue}>{continueLabel ?? t("preparation.continue")}<ArrowRight /></Button>
       </div>
       <p className="text-sm text-muted-foreground">{t("preparation.optional")}</p>
       {former.length > 0 && (

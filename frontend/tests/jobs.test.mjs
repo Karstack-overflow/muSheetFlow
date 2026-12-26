@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { newestByProject, newestFirst, processingRequest, settingsChanged } from "../src/lib/jobs.ts";
+import { newestByProject, newestFirst, processingRequest, settingsChanged, zipOutdated } from "../src/lib/jobs.ts";
 
 const old = { id: "old" };
 const first = { id: "first", created_at: "2026-12-22T10:00:00+01:00" };
@@ -28,4 +28,18 @@ test("pages are outdated only after a setting that changes them", () => {
   assert.equal(settingsChanged(job, { ...settings, target_language: "English" }), true);
   // Jobs of older versions did not record how they drew their pages.
   assert.equal(settingsChanged({ target_language }, { ...settings, jpeg_quality: 80 }), false);
+});
+
+test("a ZIP is outdated when details or the look of its pages changed", () => {
+  const settings = { rotation: 0, do_split: false, crop_x: 0, crop_y: 0, crop_w: 100, crop_h: 100, target_language: "Deutsch",
+    auto_deskew: true, auto_enhance: true, remove_white_pages: false, auto_tight_crop: false, jpeg_quality: 75,
+    output_format: "Automatic", process_pages: false };
+  const page_settings = { crop: { x: 0, y: 0, width: 100, height: 100 }, jpeg_quality: 75, process_pages: false };
+  const job = { target_language: "Deutsch", state: "a", page_settings };
+  assert.equal(zipOutdated(job, settings, "a"), false);
+  assert.equal(zipOutdated(job, settings, "b"), true);
+  assert.equal(zipOutdated(job, { ...settings, jpeg_quality: 50 }, "a"), false);
+  assert.equal(zipOutdated(job, { ...settings, process_pages: true }, "a"), true);
+  const drawn = { ...job, page_settings: { ...page_settings, process_pages: true } };
+  assert.equal(zipOutdated(drawn, { ...settings, process_pages: true, jpeg_quality: 50 }, "a"), true);
 });

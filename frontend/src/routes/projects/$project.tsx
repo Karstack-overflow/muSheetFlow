@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from "react";
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import FileList from "@/components/project/FileList";
 import PartsStep from "@/components/project/PartsStep";
+import PiecesWorkflow from "@/components/project/PiecesWorkflow";
 import PrepareStep from "@/components/project/PrepareStep";
 import ZipStep from "@/components/project/ZipStep";
 import type { ProjectSettings } from "@/lib/types";
@@ -58,6 +59,15 @@ function RouteComponent() {
     },
     [settings, project, settingsMutation],
   );
+
+  if (settings.workflow === "pieces") {
+    return (
+      <div className="flex flex-col gap-2">
+        <h1 className="text-2xl font-semibold">{project}</h1>
+        <PiecesWorkflow project={project} files={files} settings={settings} onSettingsChange={updateSettings} />
+      </div>
+    );
+  }
 
   // Older versions had separate steps for rotation and crop.
   const tab = settings.tab === "rotate" || settings.tab === "crop" ? "prepare" : settings.tab;

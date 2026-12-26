@@ -11,6 +11,9 @@ export type Job = {
   result_file?: string
   /** How the pages were drawn. Missing in jobs of older versions. */
   page_settings?: Record<string, unknown>
+  /** Jobs of projects with one part and many pieces, and the state of the pieces their ZIP was made from. */
+  workflow?: "pieces"
+  state?: string
 }
 
 export type Mapping = {
@@ -45,9 +48,35 @@ export type VoiceAssignment = {
   clef: string
 }
 
+/** "parts": one piece, split into its parts. "pieces": one part, every PDF is a piece of its own. */
+export type Workflow = "parts" | "pieces"
+
 export type Project = {
   name: string
   file_count: number
+  workflow: Workflow
+}
+
+export type PieceField = "title" | "composer" | "arranger"
+
+export type PieceDetail = {
+  value: string
+  status: "confirmed" | "sure" | "unsure" | "empty"
+  /** Codes, translated under pieces.reasons. */
+  reasons: string[]
+  /** What another reading or the PDF metadata says. */
+  alternative: string
+  suggested: string
+}
+
+export type Piece = Record<PieceField, PieceDetail> & {
+  filename: string
+  recognized: boolean
+  export_name: string
+  revision: string
+  page_count: number | null
+  /** Only if it differs from the part of all PDFs. */
+  assignment: VoiceAssignment | null
 }
 
 
@@ -138,6 +167,10 @@ export type ProjectSettings = WorkDetails & {
   target_language: string
   tab: string
   output_format: string
+  /** Missing in projects of older versions, which split a piece into its parts. */
+  workflow?: Workflow
+  part?: VoiceAssignment
+  process_pages?: boolean
 }
 
 /** Transpositions and clefs offered in both reviews. */

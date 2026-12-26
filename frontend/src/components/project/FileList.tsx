@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ArrowRight, FileMusic, FilePlus, FileStack, Loader2, Trash2, UploadCloud } from "lucide-react";
+import { ArrowRight, FileMusic, FilePlus, FileStack, FolderPlus, Loader2, Trash2, UploadCloud } from "lucide-react";
 import { toast } from "sonner";
 
 import { groupFilesBySource } from "@/lib/projectFiles";
@@ -15,8 +15,9 @@ import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { useFileUpload } from "./useFileUpload";
 
-function FileRow({ file, partCount, selected, onSelect }: {
+function FileRow({ file, name, partCount, selected, onSelect }: {
   file: FileInfo;
+  name: string;
   partCount: number;
   selected: boolean;
   onSelect: (selected: boolean) => void;
@@ -31,13 +32,13 @@ function FileRow({ file, partCount, selected, onSelect }: {
       <div className="min-w-0 grow">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium wrap-anywhere">
-            {file.assignment ? assignmentName(file.assignment) : file.filename}
+            {name}
           </span>
           {file.split_source && <Badge variant="secondary">{t("files.splitInto", { count: partCount })}</Badge>}
           {file.prepared && <Badge variant="outline">{t("preparation.active")}</Badge>}
         </div>
         <p className="text-xs text-muted-foreground wrap-anywhere">
-          {[file.assignment && file.filename, file.page_count && t("review.pageCount", { count: file.page_count }),
+          {[name !== file.filename && file.filename, file.page_count && t("review.pageCount", { count: file.page_count }),
             formatFileSize(file.size, i18n.language)].filter(Boolean).join(" · ")}
         </p>
       </div>
@@ -45,9 +46,11 @@ function FileRow({ file, partCount, selected, onSelect }: {
   );
 }
 
-export default function FileList({ project, files, onContinue }: {
+export default function FileList({ project, files, pieces = false, onContinue }: {
   project: string;
   files: FileInfo[];
+  /** Every PDF is a piece of its own, so whole folders can be added. */
+  pieces?: boolean;
   onContinue: () => void;
 }) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -57,7 +60,8 @@ export default function FileList({ project, files, onContinue }: {
     forgetVoiceAnalyses(project);
     queryClient.invalidateQueries({ queryKey: ["project-files", project], refetchType: "all" });
   };
-  const { getRootProps, getInputProps, isDragActive, open, isUploading, progress } = useFileUpload(project, refreshFiles);
+  const { getRootProps, getInputProps, isDragActive, open, folderProps, openFolder, isUploading, progress } =
+    useFileUpload(project, refreshFiles, pieces ? files.map((file) => file.filename) : undefined);
   const removeFiles = useMutation({
     ...projectFilesDeleteMutationOptions(),
     onSuccess: () => {
@@ -73,23 +77,29 @@ export default function FileList({ project, files, onContinue }: {
   // Parts made from a score are listed with their assignment in the next steps.
   const uploaded = groupFilesBySource(files).flatMap(({ file, nested }) => nested ? [] : [file]);
   const uploadButton = (
-    <Button variant={files.length ? "outline" : "default"} disabled={isUploading} onClick={open}>
-      {isUploading ? <Loader2 className="animate-spin" /> : <FilePlus />}
-      {isUploading ? t("upload.uploading", { progress }) : t("upload.addPdfs")}
-    </Button>
+    <>
+      <Button variant={files.length ? "outline" : "default"} disabled={isUploading} onClick={open}>
+        {isUploading ? <Loader2 className="animate-spin" /> : <FilePlus />}
+        {isUploading ? t("upload.uploading", { progress }) : t("upload.addPdfs")}
+      </Button>
+      {pieces && (
+        <Button variant="outline" disabled={isUploading} onClick={openFolder}><FolderPlus />{t("upload.addFolder")}</Button>
+      )}
+    </>
   );
 
   return (
     <div {...getRootProps()} className={cn("space-y-4 rounded-2xl", isDragActive && "outline-2 outline-offset-4 outline-primary outline-dashed")}>
       <input {...getInputProps()} aria-label={t("upload.addPdfs")} />
+      {pieces && <input {...folderProps} aria-label={t("upload.addFolder")} />}
       {files.length === 0 ? (
         <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed px-6 py-16 text-center">
           <span className="rounded-full bg-primary/10 p-4 text-primary"><UploadCloud className="size-8" aria-hidden="true" /></span>
           <div className="max-w-md space-y-1">
             <h2 className="text-lg font-semibold">{t("files.emptyTitle")}</h2>
-            <p className="text-muted-foreground">{t("files.empty")}</p>
+            <p className="text-muted-foreground">{t(pieces ? "pieces.empty" : "files.empty")}</p>
           </div>
-          {uploadButton}
+          <div className="flex flex-wrap justify-center gap-2">{uploadButton}</div>
         </div>
       ) : (
         <>
@@ -117,7 +127,8 @@ export default function FileList({ project, files, onContinue }: {
           </div>
           <ul className="divide-y rounded-xl border bg-card">
             {uploaded.map((file) => (
-              <FileRow key={file.filename} file={file} selected={selected.has(file.filename)}
+              <FileRow key={file.filename} file={file}
+                name={file.assignment && !pieces ? assignmentName(file.assignment) : file.filename} selected={selected.has(file.filename)}
                 partCount={files.filter((part) => part.source === file.filename).length}
                 onSelect={(add) => select(file.filename, add)} />
             ))}

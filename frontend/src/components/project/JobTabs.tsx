@@ -9,7 +9,7 @@ const STEPS = [
 ] as const;
 
 /** The way through a project from the first PDF to the export job. */
-export const JobTabs = ({ hasFiles }: { hasFiles: boolean }) => {
+export const JobTabs = ({ hasFiles, pieces = false }: { hasFiles: boolean; pieces?: boolean }) => {
   const { t } = useTranslation();
   return (
     <div className="overflow-x-auto border-b">
@@ -20,7 +20,7 @@ export const JobTabs = ({ hasFiles }: { hasFiles: boolean }) => {
               aria-hidden="true">
               {index + 1}
             </span>
-            {t(label)}
+            {t(pieces && value === "parts" ? "pieces.step" : label)}
           </TabsTrigger>
         ))}
       </TabsList>
