@@ -35,8 +35,7 @@
   },
   "projects": {
     "newProject": "Neues Notenprojekt",
-    "newProjectDesc": "Lege für jedes Werk ein eigenes Projekt an. Danach lädst du den Scan oder die Einzelstimmen hoch.",
-    "placeholder": "z. B. Böhmischer Traum",
+    "newProjectDesc": "Wähle, was du vorhast, und gib dem Projekt einen Namen. Danach lädst du die Noten hoch.",
     "startProject": "Projekt anlegen",
     "continueProject": "Deine Projekte",
     "file_one": "{{count}} Datei",
@@ -48,13 +47,26 @@
     "deleteForever": "Unwiderruflich löschen",
     "created": "Projekt „{{name}}“ angelegt",
     "deleted": "Projekt „{{name}}“ gelöscht",
-    "name": "Name des Werks",
+    "name": "Name des Projekts",
     "empty": "Noch keine Projekte.",
     "deleteJobs_one": "Auch die fertigen Noten mit ihrem ZIP löschen",
     "deleteJobs_other": "Auch die fertigen Noten aus {{count}} Verarbeitungen mit ihren ZIPs löschen",
     "deleteJobsHint": "Ohne Häkchen bleibt unter „Fertige Noten“ alles erhalten.",
     "jobRunning": "Die Verarbeitung dieses Projekts läuft noch. Warte, bis sie fertig ist.",
-    "search": "Projekt suchen"
+    "search": "Projekt suchen",
+    "workflow": "Was möchtest du tun?",
+    "workflows": {
+      "parts": {
+        "title": "Ein Stück, viele Stimmen",
+        "text": "Einen Notensatz nach Stimmen trennen und nach Registern sortiert herunterladen.",
+        "placeholder": "z. B. Böhmischer Traum"
+      },
+      "pieces": {
+        "title": "Eine Stimme, viele Stücke",
+        "text": "Viele PDFs eines Instruments benennen. Jedes PDF ist ein Stück.",
+        "placeholder": "z. B. Trompete 1"
+      }
+    }
   },
   "project": {
     "managePdfs": "Noten",
@@ -330,7 +342,11 @@
     "rejected": "Nur PDF- und ZIP-Dateien sind möglich",
     "uploading": "Wird hochgeladen… {{progress}} %",
     "success_one": "{{count}} PDF hinzugefügt",
-    "success_other": "{{count}} PDFs hinzugefügt"
+    "success_other": "{{count}} PDFs hinzugefügt",
+    "addFolder": "Ganzen Ordner hinzufügen",
+    "emptyFolder": "In diesem Ordner sind keine PDFs.",
+    "skipped_one": "{{count}} PDF ist schon im Projekt und wurde übersprungen",
+    "skipped_other": "{{count}} PDFs sind schon im Projekt und wurden übersprungen"
   },
   "export": {
     "deskew": "Auto-Begradigung",
@@ -426,7 +442,8 @@
     "voiceAnalysis": "Die Stimmen konnten nicht erkannt werden.",
     "voiceSplit": "Die Stimmen konnten nicht erstellt werden.",
     "partOptionsSave": "Die Stimmungen und Schlüssel konnten nicht gespeichert werden.",
-    "jobResults": "Korrekturen nicht gespeichert"
+    "jobResults": "Korrekturen nicht gespeichert",
+    "pieceSave": "Die Angaben wurden nicht gespeichert."
   },
   "partOptions": {
     "title": "Stimmungen und Schlüssel",
@@ -487,5 +504,66 @@
     "saveError": "Die Ordner konnten nicht gespeichert werden.",
     "loadError": "Die Ordner konnten nicht geladen werden.",
     "loaded": "Datei geladen. Mit „Speichern“ übernimmst du sie."
+  },
+  "pieces": {
+    "step": "Prüfen",
+    "empty": "Ziehe die PDFs eines Instruments oder einen ganzen Ordner hierher. Jedes PDF ist ein Stück. Die Originale bleiben unverändert.",
+    "commonPart": "Instrument und Stimme für alle PDFs",
+    "commonPartHint": "Gilt für alle Stücke. Im Schritt „Prüfen“ kannst du es bei einzelnen Stücken ändern.",
+    "toReview": "Weiter zum Prüfen",
+    "description": "Vergleiche Titel, Komponist und Arrangeur mit dem Notenkopf. Unsichere und leere Felder stehen zuerst. Änderungen werden automatisch gespeichert.",
+    "confirmed": "Geprüft",
+    "recognized": "Erkannt",
+    "check": "Bitte prüfen",
+    "incomplete": "Angabe fehlt",
+    "reading": "Wird gelesen",
+    "readingAll": "Notenköpfe werden gelesen",
+    "useOther": "Stattdessen „{{value}}“ übernehmen",
+    "likeAll": "Wie alle anderen",
+    "setPart": "Stimme festlegen",
+    "enlarge": "{{name}} vergrössern",
+    "confirm": "Stimmt so",
+    "filter": "Stücke filtern",
+    "all": "Alle ({{count}})",
+    "open": "Offen ({{count}})",
+    "nothingOpen": "Nichts mehr offen.",
+    "notRead_one": "{{count}} Stück ist noch nicht gelesen. Öffne den Schritt „Prüfen“.",
+    "notRead_other": "{{count}} Stücke sind noch nicht gelesen. Öffne den Schritt „Prüfen“.",
+    "uncertain_one": "{{count}} Stück hat unsichere Angaben. Sie kommen so ins ZIP, wie sie jetzt eingetragen sind.",
+    "uncertain_other": "{{count}} Stücke haben unsichere Angaben. Sie kommen so ins ZIP, wie sie jetzt eingetragen sind.",
+    "untitled_one": "{{count}} Stück hat keinen Titel und behält seinen Dateinamen.",
+    "untitled_other": "{{count}} Stücke haben keinen Titel und behalten ihren Dateinamen.",
+    "processPages": "Seiten gerade richten und aufbereiten",
+    "processPagesHint": "Nur für schiefe oder blasse Scans nötig. Ohne Häkchen bleiben die Seiten, wie du sie hochgeladen und vorbereitet hast.",
+    "contents_one": "Inhalt des ZIP ({{count}} PDF)",
+    "contents_other": "Inhalt des ZIP ({{count}} PDFs)",
+    "outdated": "Seit dem letzten ZIP hat sich etwas geändert. Erstelle es neu, damit die Änderungen enthalten sind.",
+    "zipReady_one": "ZIP mit {{count}} PDF ist fertig",
+    "zipReady_other": "ZIP mit {{count}} PDFs ist fertig",
+    "download": "ZIP herunterladen",
+    "reasons": {
+      "nothing_found": "Nichts gefunden.",
+      "unreadable": "Die Seite konnte nicht gelesen werden.",
+      "no_line": "Keine lesbare Titelzeile gefunden.",
+      "only_genre": "Nur eine Gattung wie „Marsch“ gefunden.",
+      "only_name": "Nur ein Name gefunden.",
+      "nothing_stands_out": "Keine Zeile hebt sich deutlich ab.",
+      "too_hard_to_read": "Zu schlecht lesbar.",
+      "is_arranger": "Der gefundene Name ist als Arrangeur angegeben.",
+      "hard_to_read": "Schlecht lesbar.",
+      "other_line": "Eine andere Zeile kommt auch in Frage.",
+      "off_center": "Die Zeile steht nicht in der Mitte.",
+      "several_lines": "Aus mehreren Zeilen zusammengesetzt.",
+      "names_instrument": "Enthält den Namen eines Instruments.",
+      "several_names": "Mehrere Namen gefunden.",
+      "not_a_full_name": "Sieht nicht wie ein ganzer Name aus.",
+      "only_position": "Steht nur rechts oben, ohne „Musik“ oder „Komp.“.",
+      "one_reading": "Nur undeutlich gelesen.",
+      "readings_differ": "Zwei Lesungen ergeben Verschiedenes.",
+      "metadata_on_page": "Aus den PDF-Angaben, steht auch auf der Seite.",
+      "metadata_similar": "Aus den PDF-Angaben, auf der Seite ähnlich gelesen.",
+      "metadata_only": "Nur aus den PDF-Angaben, nicht auf der Seite gefunden.",
+      "metadata_differs": "Die PDF-Angaben nennen etwas anderes."
+    }
   }
 }

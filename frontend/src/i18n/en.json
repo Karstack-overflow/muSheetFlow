@@ -35,8 +35,7 @@
   },
   "projects": {
     "newProject": "New Score Project",
-    "newProjectDesc": "Create one project per work. Then upload the scan or the single parts.",
-    "placeholder": "e.g. Aida, Stars and Stripes, etc.",
+    "newProjectDesc": "Choose what you want to do and name the project. Then upload the sheet music.",
     "startProject": "Create project",
     "continueProject": "Your projects",
     "file_one": "{{count}} file",
@@ -48,13 +47,26 @@
     "deleteForever": "Delete permanently",
     "created": "Project \"{{name}}\" created",
     "deleted": "Project \"{{name}}\" deleted",
-    "name": "Name of the work",
+    "name": "Name of the project",
     "empty": "No projects yet.",
     "deleteJobs_one": "Also delete the finished parts and their ZIP",
     "deleteJobs_other": "Also delete the finished parts of {{count}} runs and their ZIPs",
     "deleteJobsHint": "Otherwise everything stays available under “Finished parts”.",
     "jobRunning": "This project is still being processed. Wait for it to finish.",
-    "search": "Find a project"
+    "search": "Find a project",
+    "workflow": "What do you want to do?",
+    "workflows": {
+      "parts": {
+        "title": "One piece, many parts",
+        "text": "Split a set of sheet music into its parts and download them sorted by register.",
+        "placeholder": "e.g. Aida, Stars and Stripes, etc."
+      },
+      "pieces": {
+        "title": "One part, many pieces",
+        "text": "Name many PDFs of one instrument. Every PDF is a piece.",
+        "placeholder": "e.g. Trumpet 1"
+      }
+    }
   },
   "project": {
     "managePdfs": "Scores",
@@ -330,7 +342,11 @@
     "rejected": "Only PDF and ZIP files are supported",
     "uploading": "Uploading… {{progress}} %",
     "success_one": "{{count}} PDF added",
-    "success_other": "{{count}} PDFs added"
+    "success_other": "{{count}} PDFs added",
+    "addFolder": "Add a whole folder",
+    "emptyFolder": "There are no PDFs in this folder.",
+    "skipped_one": "{{count}} PDF is already in the project and was skipped",
+    "skipped_other": "{{count}} PDFs are already in the project and were skipped"
   },
   "export": {
     "deskew": "Auto-straighten",
@@ -426,7 +442,8 @@
     "voiceAnalysis": "The parts could not be recognized.",
     "voiceSplit": "The parts could not be created.",
     "partOptionsSave": "Could not save the transpositions and clefs.",
-    "jobResults": "Corrections not saved"
+    "jobResults": "Corrections not saved",
+    "pieceSave": "The details were not saved."
   },
   "partOptions": {
     "title": "Transpositions and clefs",
@@ -487,5 +504,66 @@
     "saveError": "The folders could not be saved.",
     "loadError": "The folders could not be loaded.",
     "loaded": "File loaded. Choose “Save” to apply it."
+  },
+  "pieces": {
+    "step": "Check",
+    "empty": "Drop the PDFs of one instrument or a whole folder here. Every PDF is a piece. The originals stay unchanged.",
+    "commonPart": "Instrument and part of all PDFs",
+    "commonPartHint": "Applies to all pieces. You can change it for single pieces in the “Check” step.",
+    "toReview": "Continue to check",
+    "description": "Compare title, composer and arranger with the heading. Uncertain and empty fields come first. Changes are saved automatically.",
+    "confirmed": "Checked",
+    "recognized": "Recognized",
+    "check": "Please check",
+    "incomplete": "Detail missing",
+    "reading": "Being read",
+    "readingAll": "Reading the headings",
+    "useOther": "Use “{{value}}” instead",
+    "likeAll": "Same as all others",
+    "setPart": "Set the part",
+    "enlarge": "Enlarge {{name}}",
+    "confirm": "This is right",
+    "filter": "Filter pieces",
+    "all": "All ({{count}})",
+    "open": "Open ({{count}})",
+    "nothingOpen": "Nothing left to check.",
+    "notRead_one": "{{count}} piece has not been read yet. Open the “Check” step.",
+    "notRead_other": "{{count}} pieces have not been read yet. Open the “Check” step.",
+    "uncertain_one": "{{count}} piece has uncertain details. They go into the ZIP as they are entered now.",
+    "uncertain_other": "{{count}} pieces have uncertain details. They go into the ZIP as they are entered now.",
+    "untitled_one": "{{count}} piece has no title and keeps its file name.",
+    "untitled_other": "{{count}} pieces have no title and keep their file names.",
+    "processPages": "Straighten and clean up the pages",
+    "processPagesHint": "Only needed for skewed or pale scans. Otherwise the pages stay as you uploaded and prepared them.",
+    "contents_one": "Contents of the ZIP ({{count}} PDF)",
+    "contents_other": "Contents of the ZIP ({{count}} PDFs)",
+    "outdated": "Something has changed since the last ZIP. Create it again to include the changes.",
+    "zipReady_one": "ZIP with {{count}} PDF is ready",
+    "zipReady_other": "ZIP with {{count}} PDFs is ready",
+    "download": "Download ZIP",
+    "reasons": {
+      "nothing_found": "Nothing found.",
+      "unreadable": "The page could not be read.",
+      "no_line": "No legible title line found.",
+      "only_genre": "Found only a genre such as “March”.",
+      "only_name": "Found only a name.",
+      "nothing_stands_out": "No line stands out clearly.",
+      "too_hard_to_read": "Too hard to read.",
+      "is_arranger": "The name found is stated as the arranger.",
+      "hard_to_read": "Hard to read.",
+      "other_line": "Another line is possible as well.",
+      "off_center": "The line is not centered.",
+      "several_lines": "Put together from several lines.",
+      "names_instrument": "Contains the name of an instrument.",
+      "several_names": "Found several names.",
+      "not_a_full_name": "Does not look like a full name.",
+      "only_position": "Only printed at the top right, without “Music” or “Comp.”.",
+      "one_reading": "Read only faintly.",
+      "readings_differ": "Two readings give different results.",
+      "metadata_on_page": "From the PDF properties, also printed on the page.",
+      "metadata_similar": "From the PDF properties, read similarly on the page.",
+      "metadata_only": "Only from the PDF properties, not found on the page.",
+      "metadata_differs": "The PDF properties say something else."
+    }
   }
 }

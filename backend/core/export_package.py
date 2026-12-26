@@ -77,7 +77,7 @@ def _key(value):
     return unicodedata.normalize("NFKC", value).casefold()
 
 
-def _safe_component(text, fallback):
+def safe_component(text, fallback):
     text = _FORBIDDEN.sub("_", unicodedata.normalize("NFKC", text))
     text = " ".join(text.split()).strip(_SEPARATORS)
     text = text.encode("utf-8")[:200].decode("utf-8", errors="ignore").rstrip(_SEPARATORS)
@@ -108,14 +108,14 @@ def check_templates(filename_template, folder_template):
 def _render(parts, values, fallback):
     missing = "\x00"
     text = "".join(
-        literal + ((_safe_component(values[field], "") or missing) if field else "")
+        literal + ((safe_component(values[field], "") or missing) if field else "")
         for literal, field, _, _ in parts
     )
     text = re.sub(r"\([\s\x00]*\)|\[[\s\x00]*\]", missing, text)
     delimiter = r"[ \t]*[-–—_,.;:|][ \t]*"
     text = re.sub(rf"({delimiter})(?:[ \t]*\x00[ \t]*{delimiter})+", r"\1", text)
     text = text.replace(missing, "")
-    return _safe_component(text, fallback)
+    return safe_component(text, fallback)
 
 
 def _local_pdf(directory, filename):
@@ -165,23 +165,22 @@ def _with_suffix(stem, suffix):
     return stem + suffix
 
 
-def _disambiguate(entries):
-    # File names must be unique across the full export, including different registers.
-    for field in ("key", "clef"):
+def unique_stems(entries, fields):
+    """Make the "stem" of every entry unique: by the first of the fields that tells them apart, or by a number."""
+    for field in fields:
         groups = defaultdict(list)
         for entry in entries:
             groups[_key(entry["stem"])].append(entry)
         for collision in groups.values():
             if len({_key(e[field]) for e in collision}) > 1:
                 for entry in collision:
-                    value = _safe_component(entry[field], "")
+                    value = safe_component(entry[field], "")
                     if value and not _key(entry["stem"]).endswith(" " + _key(value)):
                         entry["stem"] = _with_suffix(entry["stem"], f" {value}")
     reserved = {_key(entry["stem"]) for entry in entries}
     used = set()
     for entry in entries:
-        stem = entry.pop("stem")
-        candidate = stem
+        stem = candidate = entry["stem"]
         suffix = 2
         if _key(candidate) in used:
             while True:
@@ -190,7 +189,7 @@ def _disambiguate(entries):
                     break
                 suffix += 1
         used.add(_key(candidate))
-        entry["path"] = f"{entry.pop('folder')}/{candidate}.pdf"
+        entry["stem"] = candidate
 
 
 def _checksum(stream, destination=None):
@@ -252,13 +251,16 @@ def build_export_plan(project_title, job_dir, project_dir, request):
             "project_file": project_files.get(filename), "folder": folder,
             "stem": _render(filename_parts, fields, "Voice"),
         })
-    _disambiguate(entries)
+    # File names must be unique across the full export, including different registers.
+    unique_stems(entries, ("key", "clef"))
+    for entry in entries:
+        entry["path"] = f"{entry.pop('folder')}/{entry.pop('stem')}.pdf"
 
     original = None
     if options.original_filename:
         original_file = _local_pdf(project_dir, options.original_filename)
         # Keep ancillary files at the root. Register folders contain only voices.
-        original_path = _safe_component(original_file.stem, "Original") + " - Original.pdf"
+        original_path = safe_component(original_file.stem, "Original") + " - Original.pdf"
         with original_file.open("rb") as stream:
             original = {"source": original_file.name, "path": original_path, "sha256": _checksum(stream)}
     root_files = {"manifest.json"}

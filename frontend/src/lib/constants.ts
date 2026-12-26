@@ -1,10 +1,11 @@
-import type { PartOptions } from "./types";
+import type { PartOptions, VoiceAssignment } from "./types";
 
 export const APP_NAME = "muSheetFlow";
 
 const VOICES = ["1", "2", "3", "4", "5", "6", "7", "8"];
 
 export const PART_ASSIGNMENT_FIELDS = ["instrument", "voice", "key", "clef"] as const;
+export const EMPTY_ASSIGNMENT: VoiceAssignment = { instrument: "", voice: "", key: "", clef: "" };
 
 export function partAssignmentOptions(
   instrumentNames: string[], { keys, clefs }: PartOptions, targetLanguage: string,

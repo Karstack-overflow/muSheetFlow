@@ -1,8 +1,8 @@
 import i18n from "@/i18n/i18n";
 import { api, serverMessage } from "@/lib/api";
 import type {
-  FileInfo, Job, JobResult, Mapping, PartOptions, Project, ProjectSettings, VoiceAnalysis, VoiceAnalysisProgress,
-  VoiceAssignment, VoiceGroup, VoiceReviewDraft,
+  FileInfo, Job, JobResult, Mapping, PartOptions, Piece, PieceField, Project, ProjectSettings, VoiceAnalysis, VoiceAnalysisProgress,
+  VoiceAssignment, VoiceGroup, VoiceReviewDraft, Workflow,
 } from "@/lib/types";
 import { queryClient } from "@/main";
 import { mutationOptions, queryOptions, skipToken } from "@tanstack/react-query";
@@ -126,9 +126,8 @@ export const projectsQueryOptions = () =>
 
 export const projectCreateMutationOptions = () => {
   return mutationOptions({
-    mutationFn: (newProjectName: string) => {
-      return api.post("/projects/", { name: newProjectName.trim() });
-    },
+    mutationFn: ({ name, workflow }: { name: string; workflow: Workflow }) =>
+      api.post("/projects/", { name: name.trim(), workflow }),
 
     onError: showError("projectCreate")
   });
@@ -162,6 +161,36 @@ export const projectFilesDeleteMutationOptions = () => {
 export function voiceFilePath(project: string, filename: string) {
   return `/projects/${encodeURIComponent(project)}/files/${encodeURIComponent(filename)}`;
 }
+
+/** Every PDF of a project as a piece with title, composer and arranger. */
+export const piecesQueryOptions = (project: string) =>
+  queryOptions({
+    queryKey: ["pieces", project],
+    queryFn: async () =>
+      (await api.get<{ running: boolean; state: string; pieces: Piece[] }>(
+        `/projects/${encodeURIComponent(project)}/pieces`)).data,
+  });
+
+export const pieceSaveMutationOptions = (project: string, filename: string) =>
+  mutationOptions({
+    /** Fields to change, or "confirm" to accept all of them as they are. */
+    mutationFn: async (entry: Partial<Record<PieceField, string>> | "confirm") => {
+      const path = `${voiceFilePath(project, filename)}/piece`;
+      return (await (entry === "confirm" ? api.post<Pick<Piece, PieceField>>(`${path}/confirmation`)
+        : api.put<Pick<Piece, PieceField>>(path, entry))).data;
+    },
+    // One after the other, so that a confirmation includes the text entered just before.
+    scope: { id: `piece-${project}-${filename}` },
+    onSuccess: async (saved) => {
+      const { queryKey } = piecesQueryOptions(project);
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData(queryKey, (data) => data && {
+        ...data, pieces: data.pieces.map((piece) => (piece.filename === filename ? { ...piece, ...saved } : piece)),
+      });
+      queryClient.invalidateQueries({ queryKey });
+    },
+    onError: showError("pieceSave"),
+  });
 
 export const voiceAnalysisProgressOptions = (project: string, filename: string, progressId: string) =>
   queryOptions({
@@ -250,5 +279,7 @@ export const projectSettingsMutationOptions = () => {
       await queryClient.cancelQueries({ queryKey: ["project-settings", projectName] });
       queryClient.setQueryData(["project-settings", projectName], settings);
     },
+    // The common part is in the names of the pieces.
+    onSuccess: (_, { projectName }) => queryClient.invalidateQueries({ queryKey: ["pieces", projectName] }),
   });
 }

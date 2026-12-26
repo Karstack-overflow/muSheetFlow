@@ -1,5 +1,14 @@
 # Vom Notensatz zum fertigen ZIP
 
+Beim Anlegen eines Projekts wählst du, was du vorhast:
+
+- **Ein Stück, viele Stimmen:** ein Werk für die ganze Kapelle. Das beschreibt diese Anleitung.
+- **Eine Stimme, viele Stücke:** viele PDFs eines Instruments, jedes ist ein Stück. Siehe [Eine Stimme, viele Stücke](#eine-stimme-viele-stücke).
+
+Die Wahl gilt für das ganze Projekt und lässt sich später nicht ändern. Projekte aus früheren Versionen gehören zum ersten Weg.
+
+## Ein Stück, viele Stimmen
+
 1. **Projekt anlegen.** Ein Projekt pro Werk.
 2. **Noten:** Scan, einzelne Stimmen oder ein ZIP hochladen.
 3. **Vorbereiten:** nur bei quer liegenden Scans, zwei Seiten pro Blatt oder störenden Rändern nötig.
@@ -95,6 +104,35 @@ Hier am Schluss **Speichern** wählen.
 
 Der Notenschlüssel steht nur im Dateinamen, wenn sich zwei Stimmen sonst nicht unterscheiden. Soll er immer dabei sein, ergänze `{clef}` in der Vorlage für die Dateinamen.
 
+## Eine Stimme, viele Stücke
+
+Für einen Ordner mit allen Noten eines Instruments, zum Beispiel alles für die 1. Trompete. Die App schlägt für jedes PDF Titel, Komponist und Arrangeur vor. Du prüfst die Vorschläge und bekommst ein ZIP, in dem jedes PDF nach seinem Titel heisst.
+
+1. **Noten:** **PDF oder ZIP hinzufügen** oder **Ganzen Ordner hinzufügen** wählen. Beim Ordner zählen auch die Unterordner. PDFs, deren Name schon im Projekt vorkommt, werden übersprungen. Kommt ein Name in mehreren Unterordnern vor, erhält er eine Nummer. Oben trägst du Instrument und Stimme einmal für alle ein.
+2. **Vorbereiten:** nur bei quer liegenden Scans, zwei Seiten pro Blatt oder störenden Rändern nötig.
+3. **Prüfen:** Links siehst du den Kopf der ersten Seite, rechts die Angaben. Ein Klick auf das Bild zeigt die ganze Seite.
+4. **ZIP:** Dateinamen ansehen, erstellen, herunterladen.
+
+Enthält ein PDF mehrere Stücke, wird es nicht getrennt.
+
+### Angaben prüfen
+
+Zuerst kommen Stücke ohne Titel, dann solche mit unsicheren Angaben, dann solche mit leeren Feldern. Unter einem unsicheren Feld steht der Grund. Manchmal steht dort auch eine zweite Möglichkeit, die du mit einem Klick übernimmst.
+
+- Ein Feld speichert, sobald du es verlässt oder die Eingabetaste drückst.
+- **Stimmt so** bestätigt alle drei Felder. Auch ein leeres Feld gilt dann als geprüft.
+- **Offen** zeigt nur, was noch zu prüfen ist.
+- Über den Stift oben rechts änderst du Instrument und Stimme für dieses eine Stück.
+
+Die App liest nur, was auf der Seite und in den Angaben des PDFs steht. Sie sucht nichts im Internet. Steht nichts Verlässliches da, bleibt das Feld leer. Auch ein Vorschlag ohne Hinweis kann falsch sein, vor allem bei verzierter Schrift, Handschrift und blassen Scans. Vergleiche ihn deshalb mit dem Bild.
+
+### Was im ZIP steht
+
+- Jedes Stück heisst wie sein Titel. Haben zwei Stücke den gleichen Titel, ergänzt die App das Instrument oder eine Nummer. Zeichen, die in Dateinamen nicht erlaubt sind, werden zu `_`.
+- Ohne Titel behält ein Stück seinen bisherigen Dateinamen.
+- Titel, Komponist und Arrangeur stehen in den PDF-Angaben. Programme wie MobileSheets können Titel und Komponist beim Import übernehmen. Für den Arrangeur gibt es in PDFs kein übliches Feld, darum zeigen ihn viele Programme nicht an.
+- Die Seiten bleiben, wie du sie hochgeladen und vorbereitet hast. Für schiefe oder blasse Scans setzt du das Häkchen bei **Seiten gerade richten und aufbereiten**. Das dauert länger.
+
 ## Später etwas korrigieren
 
 Ist nur eine Angabe falsch, reicht es, sie unter **Stimmen** oder **ZIP** zu ändern. Sind Seiten falsch verteilt, wählst du beim Satz **Neu trennen** und prüfst ihn noch einmal. Das ersetzt alle Stimmen dieses Satzes. Danach im Schritt **ZIP** ein neues ZIP erstellen.
@@ -112,6 +150,7 @@ Alles liegt im Datenverzeichnis `data` auf deinem Server. Eine Datenbank gibt es
 | Angabe | Ort | Mitnehmen als |
 | --- | --- | --- |
 | Bestätigte Stimmen (Instrument, Stimme, Stimmung, Notenschlüssel) | `uploads/<Projekt>/.voice-assignments/` | Teil der Sicherung |
+| Titel, Komponist und Arrangeur bei **Eine Stimme, viele Stücke** | `uploads/<Projekt>/.piece-details/` | Teil der Sicherung |
 | Entwürfe der Prüfung | `uploads/<Projekt>/.voice-drafts/` | Teil der Sicherung |
 | Zuordnungen der fertigen Noten | `exports/<ID>/results.json` | **Stimmenliste** (CSV für Excel oder LibreOffice), `manifest.json` im ZIP |
 | Schreibweisen der Instrumente | `instrument_mapping.json` | Datei kopieren |

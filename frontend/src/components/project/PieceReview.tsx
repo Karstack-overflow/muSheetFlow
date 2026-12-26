@@ -1,0 +1,230 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { ArrowRight, Check, Loader2, Pencil, ZoomIn } from "lucide-react";
+import { toast } from "sonner";
+
+import { api, API_BASE_URL, serverMessage } from "@/lib/api";
+import { EMPTY_ASSIGNMENT } from "@/lib/constants";
+import { isOpen, PIECE_FIELDS, pieceRank, sortPieces } from "@/lib/pieces";
+import { pieceSaveMutationOptions, piecesQueryOptions, voiceFilePath } from "@/lib/queries";
+import type { Piece, PieceDetail, PieceField, ProjectSettings, VoiceAssignment } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { assignmentName } from "@/lib/voiceReview";
+import { queryClient } from "@/main";
+import PagePreview from "../PagePreview";
+import PartAssignmentFields from "../PartAssignmentFields";
+import { NeutralBadge, SuccessBadge, WarningBadge } from "../StatusBadges";
+import { Button } from "../ui/button";
+import { Input } from "../ui/input";
+import { Progress, ProgressLabel } from "../ui/progress";
+import { useAssignmentOptions } from "./useAssignmentOptions";
+
+type Options = ReturnType<typeof useAssignmentOptions>;
+
+/** One field: saved when it is left or with Enter. Below it, why it needs a look and what else it could be. */
+function DetailInput({ field, detail, onSave }: {
+  field: PieceField;
+  detail: PieceDetail;
+  onSave: (value: string) => void;
+}) {
+  const { t } = useTranslation();
+  const id = useId();
+  const [typed, setTyped] = useState<string | null>(null);
+  const { value, status, reasons, alternative, suggested } = detail;
+  const save = () => {
+    if (typed !== null && typed.trim() !== value) onSave(typed.trim());
+    setTyped(null);
+  };
+  const open = status === "unsure" || status === "empty";
+  const other = [status === "confirmed" ? suggested : "", alternative].find((text) => text && text !== value);
+  return (
+    <div className="min-w-0 space-y-1">
+      <label htmlFor={id} className="flex items-center gap-1 text-xs text-muted-foreground">
+        {t(`scoreExport.${field}`)}
+        {status === "confirmed" && <Check className="size-3.5 text-green-700 dark:text-green-400" aria-label={t("pieces.confirmed")} />}
+      </label>
+      <Input id={id} value={typed ?? value} maxLength={500} aria-describedby={open ? `${id}-hint` : undefined}
+        className={cn(status === "unsure" && "border-amber-500", status === "empty" && "border-dashed border-amber-500")}
+        onChange={(event) => setTyped(event.target.value)} onBlur={save}
+        onKeyDown={(event) => { if (event.key === "Enter") save(); if (event.key === "Escape") setTyped(null); }} />
+      {open && (
+        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+          {reasons.map((reason) => t(`pieces.reasons.${reason}`)).join(" ")}
+        </p>
+      )}
+      {other && (
+        <button type="button" onClick={() => onSave(other)}
+          className="text-left text-xs text-primary underline-offset-2 outline-none wrap-anywhere hover:underline focus-visible:underline">
+          {t("pieces.useOther", { value: other })}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Instrument and part of a single PDF. Without an instrument, the part of all PDFs applies again. */
+function PartEditor({ project, piece, common, options, onDone }: {
+  project: string; piece: Piece; common: VoiceAssignment; options: Options; onDone: () => void;
+}) {
+  const { t } = useTranslation();
+  const [part, setPart] = useState<VoiceAssignment>({ ...EMPTY_ASSIGNMENT, ...(piece.assignment ?? common) });
+  const save = useMutation({
+    mutationFn: (value: VoiceAssignment) => api.put(voiceFilePath(project, piece.filename) + "/assignment", value),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["pieces", project] });
+      queryClient.invalidateQueries({ queryKey: ["project-files", project] });
+      onDone();
+    },
+    onError: (error) => toast.error(t("parts.saveError"), { description: serverMessage(error) }),
+  });
+  return (
+    <form className="space-y-2 rounded-lg border bg-muted/30 p-3" onSubmit={(event) => { event.preventDefault(); save.mutate(part); }}>
+      <PartAssignmentFields value={part} options={options} className="grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1.5fr]"
+        onChange={(field, value) => setPart((now) => ({ ...now, [field]: value }))} />
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" size="sm" disabled={save.isPending}><Check />{t("parts.apply")}</Button>
+        {piece.assignment && (
+          <Button type="button" size="sm" variant="outline" disabled={save.isPending} onClick={() => save.mutate(EMPTY_ASSIGNMENT)}>
+            {t("pieces.likeAll")}
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+function PieceStatus({ piece }: { piece: Piece }) {
+  const { t } = useTranslation();
+  if (!piece.recognized) return <NeutralBadge>{t("pieces.reading")}</NeutralBadge>;
+  const rank = pieceRank(piece);
+  if (rank < 3) return <WarningBadge>{t("pieces.check")}</WarningBadge>;
+  if (rank === 3) return <NeutralBadge>{t("pieces.incomplete")}</NeutralBadge>;
+  return <SuccessBadge>{t(rank === 5 ? "pieces.confirmed" : "pieces.recognized")}</SuccessBadge>;
+}
+
+function PieceRow({ project, piece, common, options }: {
+  project: string; piece: Piece; common: VoiceAssignment; options: Options;
+}) {
+  const { t } = useTranslation();
+  const [preview, setPreview] = useState(false);
+  const [editingPart, setEditingPart] = useState(false);
+  const { mutate: save } = useMutation(pieceSaveMutationOptions(project, piece.filename));
+  const path = `${API_BASE_URL}${voiceFilePath(project, piece.filename)}/voice-preview`;
+  const part = piece.assignment ?? common;
+  return (
+    <li className="space-y-3 px-3 py-4 [contain-intrinsic-size:auto_14rem] [content-visibility:auto]">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <PieceStatus piece={piece} />
+        <span className="min-w-0 text-sm text-muted-foreground wrap-anywhere">{piece.filename}</span>
+        <Button type="button" variant="ghost" size="sm" className="ml-auto" aria-expanded={editingPart}
+          onClick={() => setEditingPart(!editingPart)}>
+          <Pencil />{part.instrument ? assignmentName(part) : t("pieces.setPart")}
+        </Button>
+      </div>
+      {editingPart && <PartEditor project={project} piece={piece} common={common} options={options} onDone={() => setEditingPart(false)} />}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <button type="button" onClick={() => setPreview(true)} aria-label={t("pieces.enlarge", { name: piece.filename })}
+          className="relative block w-full self-start overflow-hidden rounded-md border bg-white outline-none hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50">
+          <img key={piece.revision} src={`${path}/0?region=header`} alt={t("parts.header")} loading="lazy"
+            className="min-h-24 w-full" />
+          <span className="absolute right-2 bottom-2 rounded-md bg-primary p-1 text-primary-foreground" aria-hidden="true">
+            <ZoomIn className="size-4" />
+          </span>
+        </button>
+        <div className="space-y-2">
+          {PIECE_FIELDS.map((field) => (
+            <DetailInput key={field} field={field} detail={piece[field]} onSave={(value) => save({ [field]: value })} />
+          ))}
+          {pieceRank(piece) !== 5 && (
+            <Button type="button" variant="outline" size="sm" disabled={!piece.recognized} onClick={() => save("confirm")}>
+              <Check />{t("pieces.confirm")}
+            </Button>
+          )}
+        </div>
+      </div>
+      {preview && (
+        <PagePreview title={piece.title.value || piece.filename} description={piece.title.value ? piece.filename : undefined}
+          urls={Array.from({ length: piece.page_count ?? 1 }, (_, page) => `${path}/${page}?region=page`)}
+          onClose={() => setPreview(false)} />
+      )}
+    </li>
+  );
+}
+
+/** Title, composer and arranger of every PDF beside the heading they were read from. */
+export default function PieceReview({ project, settings, onContinue }: {
+  project: string;
+  settings: ProjectSettings;
+  onContinue: () => void;
+}) {
+  const { t } = useTranslation();
+  const options = useAssignmentOptions(settings.target_language);
+  const { data, error } = useQuery({
+    ...piecesQueryOptions(project),
+    refetchInterval: ({ state }) => (state.data?.running || state.data?.pieces.some((piece) => !piece.recognized) ? 1500 : false),
+  });
+  const { mutate: recognize, error: failed } = useMutation({
+    mutationFn: () => api.post(`/projects/${encodeURIComponent(project)}/pieces/recognition`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["pieces", project] }),
+  });
+  // Once per state of the project: a run that cannot start must not be repeated endlessly.
+  const started = useRef<string>(undefined);
+  const waiting = data?.pieces.filter((piece) => !piece.recognized) ?? [];
+  const state = data && !data.running && waiting.length ? waiting.map(({ revision }) => revision).join() : undefined;
+  useEffect(() => {
+    if (state === undefined || started.current === state) return;
+    started.current = state;
+    recognize();
+  }, [state, recognize]);
+
+  // A row keeps its place while its fields are edited. Choosing a filter sorts again.
+  const [ranks, setRanks] = useState<Record<string, number>>({});
+  const [onlyOpen, setOnlyOpen] = useState(false);
+  const pieces = data?.pieces ?? [];
+  const unranked = pieces.filter((piece) => piece.recognized && !(piece.filename in ranks));
+  if (unranked.length) setRanks({ ...ranks, ...Object.fromEntries(unranked.map((piece) => [piece.filename, pieceRank(piece)])) });
+
+  if (error) return <p role="alert">{serverMessage(error)}</p>;
+  if (!data) return <Loader2 className="mx-auto my-10 animate-spin" />;
+
+  const openCount = pieces.filter((piece) => piece.recognized && isOpen(pieceRank(piece))).length;
+  const shown = sortPieces(pieces, ranks).filter(({ filename }) => !onlyOpen || isOpen(ranks[filename] ?? 0));
+  const filter = (open: boolean) => {
+    setOnlyOpen(open);
+    setRanks(Object.fromEntries(pieces.filter((piece) => piece.recognized).map((piece) => [piece.filename, pieceRank(piece)])));
+  };
+  const common = { ...EMPTY_ASSIGNMENT, ...settings.part };
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <p className="max-w-2xl text-sm text-muted-foreground">{t("pieces.description")}</p>
+        <Button onClick={onContinue}>{t("files.continue")}<ArrowRight /></Button>
+      </div>
+      {failed && <p role="alert" className="text-sm text-destructive">{serverMessage(failed)}</p>}
+      {waiting.length > 0 && !failed && (
+        <Progress value={(pieces.length - waiting.length) * 100 / pieces.length}>
+          <ProgressLabel className="flex items-center gap-2">
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />{t("pieces.readingAll")}
+          </ProgressLabel>
+          <span className="ml-auto text-sm text-muted-foreground tabular-nums">
+            {t("voiceSplit.progress.count", { done: pieces.length - waiting.length, total: pieces.length })}
+          </span>
+        </Progress>
+      )}
+      <div className="flex gap-1" role="group" aria-label={t("pieces.filter")}>
+        <Button size="sm" variant={onlyOpen ? "outline" : "default"} aria-pressed={!onlyOpen} onClick={() => filter(false)}>
+          {t("pieces.all", { count: pieces.length })}
+        </Button>
+        <Button size="sm" variant={onlyOpen ? "default" : "outline"} aria-pressed={onlyOpen} onClick={() => filter(true)}>
+          {t("pieces.open", { count: openCount })}
+        </Button>
+      </div>
+      {shown.length === 0 ? <p className="text-muted-foreground">{t("pieces.nothingOpen")}</p> : (
+        <ul className="divide-y rounded-xl border bg-card">
+          {shown.map((piece) => <PieceRow key={piece.filename} project={project} piece={piece} common={common} options={options} />)}
+        </ul>
+      )}
+    </div>
+  );
+}

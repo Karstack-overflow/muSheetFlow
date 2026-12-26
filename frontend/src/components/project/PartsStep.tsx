@@ -5,7 +5,7 @@ import { ArrowRight, Check, ChevronDown, FileStack, Scissors, Trash2, ZoomIn } f
 import { toast } from "sonner";
 
 import { api, API_BASE_URL, serverMessage } from "@/lib/api";
-import { PART_ASSIGNMENT_FIELDS } from "@/lib/constants";
+import { EMPTY_ASSIGNMENT, PART_ASSIGNMENT_FIELDS } from "@/lib/constants";
 import { groupFilesBySource, looksLikeSet } from "@/lib/projectFiles";
 import { forgetVoiceAnalyses, projectFilesDeleteMutationOptions, voiceFilePath } from "@/lib/queries";
 import type { FileInfo, VoiceAssignment } from "@/lib/types";
@@ -21,7 +21,6 @@ import { useAssignmentOptions } from "./useAssignmentOptions";
 import VoiceReview from "./VoiceReview";
 
 type Options = ReturnType<typeof useAssignmentOptions>;
-const EMPTY: VoiceAssignment = { instrument: "", voice: "", key: "", clef: "" };
 const needsSplit = (file: FileInfo) => !!file.draft || looksLikeSet(file);
 
 /** The part a PDF holds, read from its first page and corrected here. */
@@ -29,7 +28,7 @@ function PartEditor({ project, file, options, onDone, children }: {
   project: string; file: FileInfo; options: Options; onDone: () => void; children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const [value, setValue] = useState<VoiceAssignment>({ ...EMPTY, ...file.assignment });
+  const [value, setValue] = useState<VoiceAssignment>({ ...EMPTY_ASSIGNMENT, ...file.assignment });
   const [preview, setPreview] = useState(false);
   const path = voiceFilePath(project, file.filename);
   const save = useMutation({

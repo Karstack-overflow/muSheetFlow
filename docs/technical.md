@@ -225,6 +225,42 @@ relative path with the project PDF it came from (`project_file`), and the
 optional original's SHA-256 checksum. The server uses this
 same manifest to preview paths and build the ZIP.
 
+## One part, many pieces
+
+A project chooses its workflow when it is created: `POST /projects/` accepts `workflow`,
+either `parts` (default) or `pieces`. It is kept in `settings.json`. A project without
+the field uses `parts`, and saving the settings never changes the choice. In a `pieces`
+project every PDF is a piece of its own. `part` in the settings is the assignment of all
+PDFs; a confirmed assignment in `.voice-assignments/` overrides it for a single PDF.
+
+**Recognition** (`core/header_lines.py`, `core/title_recognition.py`) reads the first page as
+it is prepared. It uses the text layer above the first staff if there is one, otherwise two
+local Tesseract readings with different page segmentation. Lines are cut at wide gaps, and
+spaced letters are joined. The title is the line with the best score of size, central
+position, confidence and plausible words, after instruments, tempo markings, publishers,
+numbers and dedications are left out. Names are taken from stated roles ("Musik:",
+"Komp.", "von", "by", "Arr.", "Bearb.", "Text:"), otherwise from the top right. PDF metadata
+confirms or questions what is on the page. Names of programs, scanners and files are ignored,
+and an author that is not on the page never becomes the composer.
+
+Each field is `sure`, `unsure` or `empty`, with reason codes that the frontend translates.
+Only what both OCR readings agree on can be `sure`, unless the metadata confirms it. That is
+a rule, not a measured probability.
+
+Results are stored in `.piece-details/<file>.json`, bound to the SHA-256 of the PDF. What the
+user enters is kept apart from the suggestion, so reading a page again after a new preparation
+never replaces it. `POST /projects/{p}/pieces/recognition` reads new or changed PDFs in the
+background, `GET /projects/{p}/pieces` returns the review list, and `PUT
+/projects/{p}/files/{f}/piece` saves entries.
+
+**Export** (`core/piece_export.py`): `POST /projects/{p}/pieces/export` makes a flat ZIP with
+one PDF per piece. By default the pages are only cut and turned as prepared; with
+`process_pages` they go through the page processing described above. File names are
+`{title}.pdf`; equal names get the instrument and part, then a number. A piece without a title
+keeps the name of its PDF. Title and composer are written as PDF title and author, the arranger
+as XMP metadata (`msf:arranger`), because PDF has no common field for it. Empty fields clear
+leftovers such as the name of a scanner.
+
 ## Local voice-analysis benchmark
 
 From `backend/`, run `python benchmark_voices.py /path/to/score.pdf --language English`.

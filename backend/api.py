@@ -17,7 +17,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
 
 from api_jobs import (
-    ExportJobRequest, background_export_task, confirm_reviewed_parts, delete_job_files, jobs_db, latest_job, load_jobs, outdated_inputs, save_job_meta, write_job_json,
+    ExportJobRequest, PiecesExportRequest, background_export_task, confirm_reviewed_parts, delete_job_files, jobs_db,
+    latest_job, load_jobs, outdated_inputs, pieces_export_task, save_job_meta, write_job_json,
 )
 from core.export_package import (
     PackageRequest, WorkDetails, build_export_plan, check_templates, load_work_details, metadata_defaults,
@@ -29,11 +30,18 @@ from core.mapping import add_instrument_term, load_mapping, save_mapping, standa
 from core.pdf_preparation import (
     Preparation, ReviewSource, StaleReview, crop_page, overlay_sheets, preparation_path,
 )
+from core.piece_details import (
+    PieceEntry, confirm_piece, load_piece_details, piece_details_path, piece_source, save_piece_entry,
+)
+from core.piece_export import plan_pieces, plan_state
+from core.piece_recognition import (
+    claim_recognition, is_recognized, piece_pdfs, recognition_running, recognize_pieces,
+)
 from core.project_files import pdf_filename, project_voice_lock, split_source_marker
 from core.score_import import import_files, source_path
 from core.voice_assignments import (
-    ConfirmedAssignment, delete_confirmed_assignment, load_voice_record, normalize_assignment,
-    update_confirmed_assignment,
+    ConfirmedAssignment, delete_confirmed_assignment, load_confirmed_assignment, load_voice_record,
+    normalize_assignment, update_confirmed_assignment,
 )
 from core.voice_drafts import VoiceReviewDraft, load_voice_draft, voice_draft_path
 
@@ -64,8 +72,13 @@ async def check_project_path(request: Request):
 app = FastAPI(title="muSheetFlow API", dependencies=[Depends(check_project_path)])
 app.mount("/exports", StaticFiles(directory=OUTPUT_DIR), name="exports")
 
+# "parts": one piece, split into its parts. "pieces": one part, every PDF is a piece of its own.
+Workflow = Literal["parts", "pieces"]
+
+
 class ProjectCreate(BaseModel):
     name: str
+    workflow: Workflow = "parts"
 
     @field_validator("name")
     @classmethod
@@ -88,6 +101,10 @@ class ProjectSettings(WorkDetails):
     tab: str = "upload"
     output_format: str = "Automatic"
     auto_tight_crop: bool = False
+    workflow: Workflow = "parts"
+    # Only for "pieces": the part of all PDFs without one of their own, and whether the ZIP gets new pages.
+    part: ConfirmedAssignment = ConfirmedAssignment()
+    process_pages: bool = False
 
 
 # Older versions trimmed 5 % on every side unless told otherwise, which cut off titles and
@@ -98,6 +115,20 @@ _FULL_PAGE = {"crop_x": 0, "crop_y": 0, "crop_w": 100, "crop_h": 100}
 
 def _settings_path(project_name: str) -> str:
     return os.path.join(UPLOAD_DIR, project_name, "settings.json")
+
+
+def _saved_settings(project_name: str) -> dict:
+    try:
+        with open(_settings_path(project_name)) as f:
+            settings = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return settings if isinstance(settings, dict) else {}
+
+
+def _workflow(project_name: str) -> str:
+    """Projects of older versions do not name a workflow and split a piece into its parts."""
+    return "pieces" if _saved_settings(project_name).get("workflow") == "pieces" else "parts"
 
 
 @app.get("/projects/{project_name}/settings")
@@ -122,16 +153,21 @@ async def update_project_settings(project_name: str, settings: ProjectSettings):
     project_path = os.path.join(UPLOAD_DIR, project_name)
     if not os.path.exists(project_path):
         return Response(status_code=404)
-    path = _settings_path(project_name)
-    with open(path, "w") as f:
-        json.dump(settings.model_dump(), f, indent=2)
+    settings.workflow = _workflow(project_name)  # Chosen once, when the project is created.
+    write_job_json(_settings_path(project_name), settings.model_dump())
     return settings.model_dump()
 
 
 @app.post("/projects/")
 async def create_project(project: ProjectCreate):
     project_path = os.path.join(UPLOAD_DIR, project.name)
-    os.makedirs(project_path, exist_ok=True)
+    if os.path.isdir(project_path):
+        if project.workflow != _workflow(project.name):
+            raise HTTPException(409, "A project with this name already exists")
+    else:
+        os.makedirs(project_path, exist_ok=True)
+        if project.workflow != "parts":
+            write_job_json(_settings_path(project.name), ProjectSettings(workflow=project.workflow).model_dump())
     return {"status": "success", "project_name": project.name, "path": project_path}
 
 
@@ -445,6 +481,7 @@ async def delete_files(project_name: str, files: List[str] = Body(...)):
                     source_path(project_path, file).unlink(missing_ok=True)
                     voice_draft_path(Path(file_path)).unlink(missing_ok=True)
                     preparation_path(Path(file_path)).unlink(missing_ok=True)
+                    piece_details_path(file_path).unlink(missing_ok=True)
                     deleted_files.append(file)
     except BlockingIOError:
         raise HTTPException(409, "Wait for the current export or split to finish")
@@ -452,16 +489,90 @@ async def delete_files(project_name: str, files: List[str] = Body(...)):
     return {"status": "success", "deleted_files": deleted_files}
 
 
+# --- PIECES API: every PDF is a piece of its own ---
+
+def _pieces_project(project_name: str) -> Path:
+    path = Path(UPLOAD_DIR) / project_name
+    if not path.is_dir():
+        raise HTTPException(404, "Project not found")
+    if _workflow(project_name) != "pieces":
+        raise HTTPException(409, "This project splits one piece into its parts")
+    return path
+
+
+def _plan_project_pieces(project: Path):
+    common = normalize_assignment(_saved_settings(project.name).get("part"))
+    pieces = []
+    for path in piece_pdfs(project):
+        details = load_piece_details(path)
+        part = load_confirmed_assignment(project, path.name) or common or {}
+        pieces.append({
+            "source": path.name, "revision": piece_source(path).revision,
+            "instrument": part.get("instrument", ""), "voice": part.get("voice", ""),
+            **{name: details.value(name) for name in ("title", "composer", "arranger")},
+        })
+    return plan_pieces(pieces)
+
+
+@app.get("/projects/{project_name}/pieces")
+def list_pieces(project_name: str):
+    """Details of every piece for the review, its name in the ZIP, and whether they are still being read."""
+    project = _pieces_project(project_name)
+    running = recognition_running(project)  # Before the pieces, so that the last result is not missed.
+    entries = _plan_project_pieces(project)
+    pieces = []
+    for entry in entries:
+        path = project / entry["source"]
+        pieces.append({
+            "filename": path.name, "recognized": is_recognized(path), "export_name": entry["path"],
+            "revision": entry["revision"], "page_count": _page_count(path, path.stat().st_mtime_ns),
+            "assignment": load_confirmed_assignment(project, path.name), **load_piece_details(path).fields(),
+        })
+    return {"running": running, "state": plan_state(entries), "pieces": pieces}
+
+
+@app.post("/projects/{project_name}/pieces/recognition")
+def start_piece_recognition(project_name: str, background_tasks: BackgroundTasks):
+    """Read the pieces that are new or prepared differently. What the user entered stays."""
+    project = _pieces_project(project_name)
+    if claim_recognition(project):
+        background_tasks.add_task(recognize_pieces, project)
+    return {"status": "success"}
+
+
+@app.put("/projects/{project_name}/files/{filename}/piece")
+def save_piece(project_name: str, filename: str, entry: PieceEntry):
+    _pieces_project(project_name)
+    path = _project_pdf(project_name, filename)
+    with project_voice_lock(path.parent):
+        return save_piece_entry(path, entry).fields()
+
+
+@app.post("/projects/{project_name}/files/{filename}/piece/confirmation")
+def confirm_piece_details(project_name: str, filename: str):
+    _pieces_project(project_name)
+    path = _project_pdf(project_name, filename)
+    with project_voice_lock(path.parent):
+        return confirm_piece(path).fields()
+
+
+@app.post("/projects/{project_name}/pieces/export")
+def start_pieces_export(project_name: str, req: PiecesExportRequest, background_tasks: BackgroundTasks):
+    project = _pieces_project(project_name)
+    running = latest_job(project_name)
+    if running and running["status"] in {"pending", "processing"}:
+        return {"job_id": running["id"]}
+    entries = _plan_project_pieces(project)
+    if not entries:
+        raise HTTPException(422, "Add at least one PDF")
+    job_id = _new_job(project_name, req, workflow="pieces")
+    background_tasks.add_task(pieces_export_task, job_id, project, req, entries)
+    return {"job_id": job_id}
+
+
 # --- JOBS API ---
 
-@app.post("/projects/{project_name}/export")
-async def start_export(
-    project_name: str, req: ExportJobRequest, background_tasks: BackgroundTasks
-):
-    if req.automatic:  # Two open windows must not start the same work twice.
-        running = latest_job(project_name)
-        if running and running["status"] in {"pending", "processing"}:
-            return {"job_id": running["id"]}
+def _new_job(project_name: str, req: ExportJobRequest, **details) -> str:
     job_id = str(uuid.uuid4())
     jobs_db[job_id] = {
         "id": job_id,
@@ -473,8 +584,21 @@ async def start_export(
         "target_language": req.target_language,
         "automatic": req.automatic,
         "page_settings": req.page_settings(),
+        **details,
     }
     save_job_meta(job_id)
+    return job_id
+
+
+@app.post("/projects/{project_name}/export")
+async def start_export(
+    project_name: str, req: ExportJobRequest, background_tasks: BackgroundTasks
+):
+    if req.automatic:  # Two open windows must not start the same work twice.
+        running = latest_job(project_name)
+        if running and running["status"] in {"pending", "processing"}:
+            return {"job_id": running["id"]}
+    job_id = _new_job(project_name, req)
     background_tasks.add_task(background_export_task, job_id, project_name, req)
     return {"job_id": job_id}
 
@@ -665,7 +789,7 @@ def list_projects():
         d_path = os.path.join(UPLOAD_DIR, d)
         if os.path.isdir(d_path):
             file_count = len([f for f in os.listdir(d_path) if pdf_filename(f)])
-            projects.append({"name": d, "file_count": file_count})
+            projects.append({"name": d, "file_count": file_count, "workflow": _workflow(d)})
     projects.sort(key=lambda x: x["name"])
     return projects
 

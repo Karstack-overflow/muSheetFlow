@@ -1,0 +1,97 @@
+import { Suspense } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { FileArchive, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { api, serverMessage } from "@/lib/api";
+import { processingRequest, zipOutdated } from "@/lib/jobs";
+import { isUncertain } from "@/lib/pieces";
+import { isJobRunning, piecesQueryOptions, projectProcessingQueryOptions } from "@/lib/queries";
+import type { ProjectSettings } from "@/lib/types";
+import { queryClient } from "@/main";
+import JobView from "../jobs/JobView";
+import { Button } from "../ui/button";
+import { Checkbox } from "../ui/checkbox";
+import ProcessingOptions from "./ProcessingOptions";
+
+/** The last step: one ZIP with a PDF per piece. */
+export default function PieceZipStep({ project, settings, onSettingsChange, onReview }: {
+  project: string;
+  settings: ProjectSettings;
+  onSettingsChange: (updates: Partial<ProjectSettings>) => void;
+  onReview: () => void;
+}) {
+  const { t } = useTranslation();
+  const path = `/projects/${encodeURIComponent(project)}`;
+  const { data, error, isFetchedAfterMount } = useQuery({
+    ...piecesQueryOptions(project),
+    refetchInterval: ({ state }) => (state.data?.running ? 1500 : false),
+  });
+  const { data: processing } = useQuery({
+    ...projectProcessingQueryOptions(project),
+    refetchInterval: ({ state }) => (isJobRunning(state.data?.job ?? undefined) ? 1500 : false),
+  });
+  const start = useMutation({
+    mutationFn: async () => {
+      // The last change may not be saved yet.
+      await api.put(`${path}/settings`, settings);
+      return api.post(`${path}/pieces/export`, { ...processingRequest(settings), process_pages: !!settings.process_pages });
+    },
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["jobs"] }), queryClient.invalidateQueries({ queryKey: ["pieces", project] }),
+    ]),
+    onError: (failure) => toast.error(t("export.error"), { description: serverMessage(failure) }),
+  });
+
+  if (error) return <p role="alert">{serverMessage(error)}</p>;
+  if (!data || !processing || !isFetchedAfterMount) return <Loader2 className="mx-auto my-10 animate-spin" />;
+
+  const { pieces } = data;
+  const { job } = processing;
+  const running = isJobRunning(job ?? undefined);
+  const waiting = pieces.filter((piece) => !piece.recognized).length;
+  const uncertain = pieces.filter(isUncertain).length;
+  const untitled = pieces.filter((piece) => piece.recognized && !piece.title.value).length;
+  const notes = [
+    waiting > 0 && t("pieces.notRead", { count: waiting }),
+    uncertain > 0 && t("pieces.uncertain", { count: uncertain }),
+    untitled > 0 && t("pieces.untitled", { count: untitled }),
+  ].filter(Boolean);
+  const outdated = job?.status === "completed" && zipOutdated(job, settings, data.state);
+  return (
+    <div className="space-y-4">
+      {notes.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500 p-3 text-sm">
+          <ul className="space-y-1">{notes.map((note) => <li key={String(note)}>{note}</li>)}</ul>
+          <Button variant="outline" size="sm" onClick={onReview}>{t("pieces.step")}</Button>
+        </div>
+      )}
+      <section className="space-y-4 rounded-xl border px-4 py-3">
+        <label className="flex items-start gap-2 text-sm">
+          <Checkbox className="mt-0.5" checked={!!settings.process_pages}
+            onCheckedChange={(checked) => onSettingsChange({ process_pages: checked === true })} />
+          <span>
+            <span className="font-medium">{t("pieces.processPages")}</span>
+            <span className="block text-muted-foreground">{t("pieces.processPagesHint")}</span>
+          </span>
+        </label>
+        {settings.process_pages && <ProcessingOptions settings={settings} onChange={onSettingsChange} />}
+      </section>
+      <details className="rounded-xl border px-4 py-3 text-sm">
+        <summary className="cursor-pointer font-medium">{t("pieces.contents", { count: pieces.length })}</summary>
+        <ul className="mt-2 max-h-80 space-y-1 overflow-y-auto text-muted-foreground">
+          {pieces.map((piece) => <li key={piece.filename} className="wrap-anywhere">{piece.export_name}</li>)}
+        </ul>
+      </details>
+      {outdated && <p className="rounded-lg border border-amber-500 p-3 text-sm">{t("pieces.outdated")}</p>}
+      <Button variant={job?.status === "completed" && !outdated ? "outline" : "default"}
+        disabled={running || start.isPending || waiting > 0 || pieces.length === 0} onClick={() => start.mutate()}>
+        {start.isPending ? <Loader2 className="animate-spin" /> : <FileArchive />}
+        {t(job?.status === "completed" ? "scoreExport.again" : "scoreExport.create")}
+      </Button>
+      {job && (
+        <Suspense fallback={<Loader2 className="mx-auto my-10 animate-spin" />}><JobView key={job.id} jobId={job.id} embedded /></Suspense>
+      )}
+    </div>
+  );
+}
