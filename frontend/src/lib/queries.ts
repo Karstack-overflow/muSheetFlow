@@ -90,10 +90,11 @@ export const jobResultsMutationOptions = () => {
     onSuccess: (_, { jobId, results }) => {
       queryClient.setQueryData(jobResultsQueryOptions(jobId).queryKey, results);
       // A changed selection or label can invalidate a previously finished ZIP.
-      queryClient.invalidateQueries({ queryKey: ["jobs", jobId], exact: true });
+      const refresh = queryClient.invalidateQueries({ queryKey: ["jobs", jobId], exact: true });
       queryClient.invalidateQueries({ queryKey: ["jobs"], exact: true });
       // Reviewed parts are also kept with the project.
       queryClient.invalidateQueries({ queryKey: ["project-files"] });
+      return refresh;
     },
     onError: showError("jobResults"),
   })

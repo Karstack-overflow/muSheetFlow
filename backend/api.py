@@ -2,6 +2,7 @@ import json
 import os
 import shutil
 import uuid
+from contextlib import ExitStack
 from datetime import datetime
 from functools import lru_cache
 from io import BytesIO
@@ -787,14 +788,20 @@ def delete_project(project_name: str, delete_jobs: bool = False):
         if any(job["status"] in {"processing", "pending"} for job in jobs):
             raise HTTPException(409, "Wait for the project's job to finish before deleting it")
         try:
-            with project_voice_lock(project_path, replacing=True):
+            with ExitStack() as locks:
+                locks.enter_context(project_voice_lock(project_path, replacing=True))
+                # Take every lock before removing the first file. A ZIP can still need its original.
+                for job in jobs:
+                    folder = Path(OUTPUT_DIR) / job["id"]
+                    if folder.is_dir():
+                        locks.enter_context(project_voice_lock(folder, replacing=True))
                 shutil.rmtree(project_path)
+                if delete_jobs:
+                    for job in jobs:
+                        delete_job_files(job, OUTPUT_DIR)
+                        jobs_db.pop(job["id"], None)
         except BlockingIOError as exc:
-            raise HTTPException(409, "Wait for the current export or split to finish") from exc
-        if delete_jobs:
-            for job in jobs:
-                delete_job_files(job, OUTPUT_DIR)
-                del jobs_db[job["id"]]
+            raise HTTPException(409, "Wait for the current edit, export or split to finish") from exc
         return {"status": "success", "message": f"Project {project_name} deleted"}
     return Response(status_code=404)
 
@@ -823,9 +830,11 @@ def _editing_job(job_id: str):
             yield
     except BlockingIOError as exc:
         raise HTTPException(409, "Another edit or export is still in progress") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(404, "Job files unavailable") from exc
 
 
-@app.post("/jobs/{job_id}/language", dependencies=[Depends(_editing_job)])
+@app.post("/jobs/{job_id}/language", dependencies=[Depends(_editing_job, scope="function")])
 def update_job_language(job_id: str, payload: dict = Body(...)):
     lang = payload.get("language", "Deutsch")
     job = jobs_db[job_id]
@@ -841,7 +850,7 @@ def update_job_language(job_id: str, payload: dict = Body(...)):
     return {"status": "success", "language": lang}
 
 
-@app.post("/jobs/{job_id}/results", dependencies=[Depends(_editing_job)])
+@app.post("/jobs/{job_id}/results", dependencies=[Depends(_editing_job, scope="function")])
 def save_job_results(job_id: str, payload: List[ReviewEdit] = Body(...)):
     if job_id not in jobs_db:
         return Response(status_code=404)
@@ -908,7 +917,7 @@ def preview_job_export(job_id: str, request: PackageRequest):
     return _plan_job_package(job_id, request)[3]
 
 
-@app.post("/jobs/{job_id}/finalize", dependencies=[Depends(_editing_job)])
+@app.post("/jobs/{job_id}/finalize", dependencies=[Depends(_editing_job, scope="function")])
 def finalize_job(job_id: str, request: PackageRequest):
     job, job_dir, project_dir, preview = _plan_job_package(job_id, request)
     # The historical API accepted assignment strings without a preview.
@@ -933,8 +942,8 @@ def finalize_job(job_id: str, request: PackageRequest):
     return {"status": "success", "file": zip_name, "detached": bool(job.get("detached"))}
 
 
-@app.delete("/jobs/{job_id}")
-async def delete_job(job_id: str):
+@app.delete("/jobs/{job_id}", dependencies=[Depends(_editing_job, scope="function")])
+def delete_job(job_id: str):
     job = jobs_db.get(job_id)
     if job is None:
         raise HTTPException(404, "Job not found")

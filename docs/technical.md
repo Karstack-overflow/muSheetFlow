@@ -221,6 +221,7 @@ including the UTC offset and milliseconds. Older timestamps without fractional s
 Changing an included assignment or selection marks the last ZIP as outdated. The default
 download returns 409 until a successful rebuild. History links explicitly request the
 previous file with `?previous=true`. The review and ZIP writer take an exclusive job lock.
+Automatic cleanup skips busy jobs. Manual deletion checks the locks before removing files.
 A reviewed part only propagates to the project if its PDF, layout and previous assignment
 still match what the job saw.
 

@@ -39,6 +39,16 @@ class ProjectDeletionTests(unittest.TestCase):
         self.assertEqual({path.name for path in self.exports.iterdir()}, {"other", "export-other.zip"})
         self.assertTrue((self.uploads / "March").exists())
 
+    def test_an_active_zip_blocks_deletion_before_any_file_is_removed(self):
+        with project_voice_lock(self.exports / "two", replacing=True):
+            for url in ("/jobs/two", "/projects/Suite", "/projects/Suite?delete_jobs=true"):
+                self.assertEqual(self.client.delete(url).status_code, 409)
+        self.assertTrue((self.uploads / "Suite").is_dir())
+        for job in self.jobs:
+            self.assertTrue((self.exports / job).is_dir())
+            self.assertTrue((self.exports / f"export-{job}.zip").exists())
+        self.assertEqual(self.client.delete("/jobs/two").status_code, 200)
+
     def test_keeps_everything_while_a_job_or_split_is_running(self):
         self.jobs["two"]["status"] = "processing"
         self.assertEqual(self.client.delete("/projects/Suite?delete_jobs=true").status_code, 409)

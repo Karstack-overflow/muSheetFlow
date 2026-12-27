@@ -398,8 +398,15 @@ def background_export_task(job_id: str, project_name: str, req: ExportJobRequest
             if (job.get("project") == project_name and not job.get("detached")
                     and other != job_id and job.get("automatic")
                     and job["status"] in {"awaiting_assignment", "failed"} and not job.get("result_file")):
-                delete_job_files(job, OUTPUT_DIR)
-                del jobs_db[other]
+                try:
+                    with project_voice_lock(Path(OUTPUT_DIR) / other, replacing=True):
+                        if job.get("result_file"):  # A ZIP finished since the first check.
+                            continue
+                        delete_job_files(job, OUTPUT_DIR)
+                        jobs_db.pop(other, None)
+                except (BlockingIOError, FileNotFoundError):
+                    # An editor or ZIP writer owns this job, or it was already removed.
+                    continue
 
     except Exception as e:
         jobs_db[job_id]["status"] = "failed"

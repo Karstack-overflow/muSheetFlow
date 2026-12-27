@@ -180,6 +180,18 @@ class AutomaticProcessingTests(unittest.TestCase):
         self.assertEqual(set(self.jobs), {manual, with_zip, self.job_id})
         self.assertFalse((self.exports / replaced).exists())
 
+    def test_automatic_cleanup_skips_a_job_with_a_zip_in_progress(self):
+        from core.project_files import project_voice_lock
+
+        self.assign("b.pdf")
+        with patch("core.processor.add_heading_text"):
+            self.run_job()
+            old = self.job_id
+            with project_voice_lock(self.exports / old, replacing=True):
+                self.run_job()
+        self.assertIn(old, self.jobs)
+        self.assertTrue((self.exports / old / "results.json").exists())
+
     def test_automatic_start_joins_a_running_job(self):
         self.jobs["busy"] = {"id": "busy", "project": "Suite", "status": "processing"}
         response = self.client.post("/projects/Suite/export", json={"crop": {}, "automatic": True})
