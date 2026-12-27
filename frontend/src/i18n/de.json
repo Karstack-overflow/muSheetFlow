@@ -234,7 +234,7 @@
     "description": "Prüfe die markierten Stimmen. Sicher erkannte sind zugeklappt.",
     "progress": {
       "open": "PDF und Entwurf prüfen",
-      "render": "Seiten und Vorschaubilder vorbereiten",
+      "render": "Vorschau vorbereiten und Kopfzeilen einlesen",
       "headers": "Kopfzeilen lesen (OCR)",
       "footers": "Fusszeilen lesen (OCR)",
       "group": "Seiten zu Stimmen gruppieren",

@@ -38,7 +38,12 @@ key are given. Some of the test headings follow the test cases of
 title never name the instrument, so *Trompeten-Echo* is no trumpet part, and copyright
 lines such as *Edition Hohner* are skipped. A page whose header names several
 instruments on lines of their own is taken as a conductor score and flagged. Pages are
-read in parallel, by up to eight Tesseract processes with one thread each.
+read in parallel, by up to four Tesseract processes with one thread each. A semaphore shares these slots
+across the API process, including both project types and PDF export. Each Tesseract
+run has a 60-second timeout. At most two batches of scanned pages wait for header OCR.
+The orientation vote retains only text and copies of any required footer strips. Exact
+margin matches share OCR results within one analysis. Each page still gets its own
+preview, vote and comparison of the printed content.
 
 Scanned march cards often lie sideways in the PDF. When the staff lines of a
 scanned page run vertically, its header is read in both turns and the turn with

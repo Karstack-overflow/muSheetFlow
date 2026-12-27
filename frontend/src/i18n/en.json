@@ -234,7 +234,7 @@
     "description": "Check the marked parts. Clearly recognized ones are collapsed.",
     "progress": {
       "open": "Check PDF and draft",
-      "render": "Prepare pages and thumbnails",
+      "render": "Prepare previews and start reading headers",
       "headers": "Read headers (OCR)",
       "footers": "Read footers (OCR)",
       "group": "Group pages into parts",

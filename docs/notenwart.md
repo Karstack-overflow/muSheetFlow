@@ -45,6 +45,8 @@ Der Zuschnitt ist keine sichere Schwärzung. In den PDFs im Projekt können auss
 
 Beim Satz **Nach Stimmen trennen** wählen. Während der Erkennung kannst du in der App woanders weiterarbeiten, der Browser-Tab muss aber offen bleiben.
 
+Bei Scans liest die App schon während der Vorschau die Kopfzeilen. Gleiche Kopf- und Fusszeilen werden innerhalb dieses Durchgangs nur einmal gelesen. Die Seiten bleiben einzeln prüfbar.
+
 Sicher erkannte Stimmen sind zugeklappt, offene sind aufgeklappt und nennen den Grund. **Nächste offene Stimme** springt weiter.
 
 1. Seitenbilder und Angaben vergleichen. Ein Klick auf ein Bild zeigt die ganze Seite gross. Mit den Pfeilen blätterst du weiter.

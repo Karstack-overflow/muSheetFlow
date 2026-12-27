@@ -240,6 +240,16 @@ class PartLayoutTests(unittest.TestCase):
             {"groups": [0, 2], "reason": "identical_rendering"},
         ])
 
+    def test_reuses_only_identical_scanned_margins_and_never_omits_a_page(self):
+        rows = [{"layer": "scan", "footer": [label]} for label in ("Oboe", "Oboe", "Horn 1")]
+        # Both unknown headings require their footer. The last page has a different one.
+        result = analyze(rows, ocr="")
+        self.assertEqual(result["ocr_calls"], 4)
+        self.assertEqual([p for g in result["groups"] for p in g["pages"]], [0, 1, 2])
+        result = analyze(rows, ocr="Flute 1")
+        self.assertEqual(result["ocr_calls"], 2)
+        self.assertEqual(result["page_count"], 3)
+
     def test_unusable_text_layer_is_read_by_ocr(self):
         result = analyze([{"layer": "garbled", "header": ["Flute I & II"]}], ocr="Flute I & II\nTHANK YOU")
         self.assertEqual(labels(result), [([0], "Flute", "1+2", "", False)])

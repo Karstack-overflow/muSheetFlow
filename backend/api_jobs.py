@@ -53,7 +53,7 @@ UPLOAD_DIR = os.path.join(DATA_DIR, "uploads")
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
 # Each worker holds a few 300 dpi pages, so more cores do not mean ever more workers.
-_MAX_WORKERS = min(os.cpu_count() or 1, 8)
+_MAX_WORKERS = processor.OCR_WORKERS
 
 
 def write_job_json(path, value):

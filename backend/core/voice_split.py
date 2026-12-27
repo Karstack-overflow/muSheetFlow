@@ -3,9 +3,9 @@ import io
 import os
 import re
 import unicodedata
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 
 import cv2
@@ -18,7 +18,7 @@ from core.clefs import CLEF_NAMES, UNPITCHED, detect_clef
 from core.mapping import load_mapping
 from core.part_labels import SCORE_NAMES, combined_label, edit_distance, find_labels, fold, read_label, vocabulary
 from core.pdf_preparation import Preparation
-from core.processor import first_print, header_share, ocr_input, pdf_page_to_image
+from core.processor import OCR_SLOTS, OCR_WORKERS, first_print, header_share, ocr_input, pdf_page_to_image
 from core.score_metadata import read_score_metadata, write_score_metadata
 from core.voice_assignments import file_digest, save_confirmed_assignment
 
@@ -85,7 +85,6 @@ _OCR_DPI = 300
 # often read with less and are kept.
 _MIN_CONFIDENCE = 60
 _SURE_CONFIDENCE = 80
-_OCR_WORKERS = min(8, os.cpu_count() or 1)
 # Phone scans of one set differ by a few percent in size.
 _FORMAT_TOLERANCE = 0.06
 
@@ -174,9 +173,11 @@ def _ocr_upright(image):
     Sparse-text mode also finds a label between title, tempo and composer. The confident
     text leaves out words that are more likely notation read as letters.
     """
-    data = pytesseract.image_to_data(
-        image, lang="eng+deu+ita+fra", config="--psm 11", output_type=pytesseract.Output.DICT
-    )
+    with OCR_SLOTS:
+        data = pytesseract.image_to_data(
+            image, lang="eng+deu+ita+fra", config="--psm 11", output_type=pytesseract.Output.DICT,
+            timeout=60,
+        )
     lines = {}
     sure = set()
     score = 0
@@ -211,6 +212,23 @@ def _read_headers(margins):
         text, confident = _ocr_margin(margins[0][0])
         return [(text, 0, confident)]
     return [(text, score, confident) for text, confident, score in map(_ocr_upright, (h for h, _ in margins))]
+
+
+def _margin_key(margins):
+    """Match OCR inputs only within one analysis, never use these keys to drop pages."""
+    return tuple((strip.size, sha256(strip.tobytes()).digest()) if strip is not None else None
+                 for pair in margins for strip in pair)
+
+
+def _read_scan(margins, target_language, mapping):
+    """Keep only the footers we may still need after the vote on orientation."""
+    readings = _read_headers(margins)
+    # A view of a strip retains the entire 300 DPI page. Copy just the strip.
+    footers = []
+    for (header, _, _), (_, footer) in zip(readings, margins):
+        needed = footer is not None and _header_identity(header, target_language, mapping)[0] == "unknown"
+        footers.append(ocr_input(footer) if needed else None)
+    return readings, footers
 
 
 def _choose_orientations(readings):
@@ -276,10 +294,10 @@ def _ignore_progress(phase: str, done: int, total: int) -> None:
 def _page_evidence(doc, target_language, mapping, want_thumbnail, report):
     """Read header and footer of every page; scanned margins are OCRed in parallel."""
     pages = []
-    margins = {}
+    pending = deque()
     report("render", 0, len(doc))
-    with ThreadPoolExecutor(max_workers=_OCR_WORKERS) as pool:
-        headers = {}
+    with ThreadPoolExecutor(max_workers=OCR_WORKERS) as pool:
+        headers, scans = {}, {}
         for page in doc:
             header = _margin_text(page, 0, header_share(_first_word(page)))
             footer = _margin_text(page, 1 - _FOOTER_SHARE, 1)
@@ -290,8 +308,15 @@ def _page_evidence(doc, target_language, mapping, want_thumbnail, report):
             kind = _header_identity(header, target_language, mapping)[0]
             image = None
             if kind == "unknown" and (not header.strip() or page.get_images()):
-                margins[page.number], evidence["blank"], image = _render_scan(page)
-                headers[page.number] = pool.submit(_read_headers, margins[page.number])
+                # Apply backpressure when rendering outruns Tesseract.
+                if len(pending) >= 2 * OCR_WORKERS:
+                    pending.popleft().result()
+                margins, evidence["blank"], image = _render_scan(page)
+                key = _margin_key(margins)
+                if key not in scans:
+                    scans[key] = pool.submit(_read_scan, margins, target_language, mapping)
+                    pending.append(scans[key])
+                headers[page.number] = scans[key]
             if want_thumbnail:
                 if image is None:
                     image = pdf_page_to_image(page, dpi=100)
@@ -299,33 +324,32 @@ def _page_evidence(doc, target_language, mapping, want_thumbnail, report):
                 evidence["thumbnail"] = image  # Encoded once the orientation is known.
             pages.append(evidence)
             report("render", len(pages), len(doc))
-        header_pages = {future: number for number, future in headers.items()}
-        readings = {}
-        if header_pages:
-            report("headers", 0, len(header_pages))
-            for done, future in enumerate(as_completed(header_pages), 1):
-                readings[header_pages[future]] = future.result()
-                report("headers", done, len(header_pages))
-        # Keep page order for orientation voting, even when OCR finishes out of order.
-        readings = {number: readings[number] for number in headers}
-        footers = {}
+        # Vote in page order even when OCR finishes out of order or a reading is reused.
+        readings, strips = {}, {}
+        if headers:
+            report("headers", 0, len(headers))
+            for done, (number, future) in enumerate(headers.items(), 1):
+                readings[number], strips[number] = future.result()
+                report("headers", done, len(headers))
+        footers, submitted = {}, {}
         for number, turn in _choose_orientations(readings).items():
             header, _, confident = readings[number][turn]
             pages[number]["header"] = header or pages[number]["header"]
             pages[number]["confident_header"] = confident
             pages[number]["turn"] = (-1, 1, 0)[turn] if len(readings[number]) > 1 else 0
-            footer_image = margins[number][turn][1]
-            # Read the footer only when the heading has no label: usually one OCR run per page.
-            if footer_image is not None and _header_identity(header, target_language, mapping)[0] == "unknown":
-                footers[number] = pool.submit(_ocr_margin, footer_image)
-        footer_pages = {future: number for number, future in footers.items()}
-        if footer_pages:
-            report("footers", 0, len(footer_pages))
-            for done, future in enumerate(as_completed(footer_pages), 1):
-                number = footer_pages[future]
+            footer_image = strips[number][turn]
+            if footer_image is not None:
+                # Pages with identical strips share the same future and orientation.
+                key = headers[number], turn
+                if key not in submitted:
+                    submitted[key] = pool.submit(_ocr_margin, footer_image)
+                footers[number] = submitted[key]
+        if footers:
+            report("footers", 0, len(footers))
+            for done, (number, future) in enumerate(footers.items(), 1):
                 # Ignore weak OCR hits from the notes on unlabeled pages.
                 pages[number]["footer"] = future.result()[1] + "\n" + pages[number]["footer"]
-                report("footers", done, len(footer_pages))
+                report("footers", done, len(footers))
     for evidence in pages:
         if evidence["thumbnail"]:
             evidence["thumbnail"] = _make_thumbnail_b64(evidence["thumbnail"], evidence["turn"])

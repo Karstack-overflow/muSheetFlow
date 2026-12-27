@@ -1,4 +1,5 @@
 import os
+from threading import BoundedSemaphore
 
 # Tesseract starts one OpenMP thread per core for every call. Parallel calls then compete
 # for the cores and run many times slower than with one thread each.
@@ -15,6 +16,11 @@ from core.mapping import standardize_name
 import math
 
 Image.MAX_IMAGE_PIXELS = None
+
+
+# Share the OCR budget across simultaneous analyses, title recognition and exports.
+OCR_WORKERS = min(4, os.cpu_count() or 1)
+OCR_SLOTS = BoundedSemaphore(OCR_WORKERS)
 
 
 # Resolution of the finished pages.
@@ -261,7 +267,8 @@ def read_header_ocr(image_pil):
     _, thresh = cv2.threshold(cv_img, 150, 255, cv2.THRESH_BINARY)
     # psm 4: Assume a single column of text of variable sizes (oder 6 für uniform block).
     # Das ist extrem viel schneller als der standard (psm 3), der das ganze Bild analysiert.
-    return pytesseract.image_to_string(ocr_input(thresh), lang="eng+deu+ita+fra", config="--psm 4")
+    with OCR_SLOTS:
+        return pytesseract.image_to_string(ocr_input(thresh), lang="eng+deu+ita+fra", config="--psm 4", timeout=60)
 
 
 def extract_instrument_name_ocr(image_pil, target_language="English"):
@@ -321,8 +328,9 @@ def add_heading_text(page_pdf, image_pil):
     """Make title, credits and part label searchable. OCR of the staves takes most of the
     processing time and only yields stray letters."""
     heading = image_pil.crop((0, 0, image_pil.width, int(image_pil.height * _HEADING_SHARE)))
-    text = pytesseract.image_to_pdf_or_hocr(
-        ocr_input(heading), extension="pdf", lang="eng+deu+ita", config="-c textonly_pdf=1")
+    with OCR_SLOTS:
+        text = pytesseract.image_to_pdf_or_hocr(
+            ocr_input(heading), extension="pdf", lang="eng+deu+ita", config="-c textonly_pdf=1", timeout=60)
     with fitz.open(stream=text, filetype="pdf") as text_doc:
         page_pdf.show_pdf_page(fitz.Rect(0, 0, page_pdf.rect.width, heading.height * 72 / DPI), text_doc, 0)
 
