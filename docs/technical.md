@@ -323,7 +323,31 @@ pages, unnumbered continuation pages, possible duplicates and processing time. P
 Use `--expected /path/to/reference.json` to count pages requiring a correction.
 The reference must assign every page exactly once, using the same labels as the
 selected language. A page counts once if its label or its ordered group differs.
-Without a reference, the correction count is `null`.
+The optional `clef` field is checked only where the reference supplies it.
+Without a reference, the correction count is `null`. It counts affected pages,
+not clicks. `review_group_count` and `review_pages` describe the initial open
+cases in the split review, including inferred continuations and excluding
+unselected extras. A flag can accompany a perfectly correct suggestion.
+
+For a reproducible Linux load test, run the following in `backend/` with the
+test dependencies and four OCR languages installed. Use a fresh process for
+each size. Point `PYTHONPATH` at another checkout's backend to compare revisions.
+
+```bash
+export DATA_DIR="$(mktemp -d)" OMP_THREAD_LIMIT=1
+for n in 50 100 200 300; do
+  PYTHONPATH=. python tests/benchmark_scale.py "$n"
+done
+```
+
+The synthetic set repeats 25 two-page parts (scanned header, digital continuation).
+Exact repeats exercise reuse and duplicate checks. The JSON reports elapsed
+analysis time with thumbnails, CPU seconds with child processes, peak Python
+RSS in MiB, groups, candidate copies, groups with any review reason (including
+copies), page differences from the known instrument, number, key and grouping,
+and time for planning and writing the ZIP of all reference parts with a CRC check
+afterwards. This excludes page enhancement and is not an accuracy estimate for
+unrelated scans.
 
 ```json
 {"groups":[{"instrument":"Clarinet","voice":"2","key":"Bb","pages":[0,1]}]}
