@@ -143,6 +143,19 @@ same source PDF and layout, and changing a layout with an existing draft require
 confirmation. A successful split clears the draft. A damaged draft falls back to a fresh
 analysis. There is one draft per source, so review it in one window at a time.
 
+The review queue keeps indices into the original draft. Filtering changes only
+the visible queue. Moving pages and merging still use the neighbouring groups in
+score order. The preview loads the prepared page and, in comparison mode, one
+neighbour, with the same revision and rotation as the analysis. Only parts that
+would be exported count towards progress. The ready count includes recognised
+parts with no outstanding flags as well as manual confirmations.
+
+The project list exposes `review` for current drafts, with total included parts,
+pending parts and a filename to resume. These counts are cached against changes
+to the source, layout and draft. Keep the inclusion and open-part conditions in
+`_draft_counts` and `isOpenForReview` in sync. The summary is informational.
+Saving and splitting still verify the source revision.
+
 Each group in the review has fields for instrument, part number, key and
 clef. Before splitting, the UI lists the pages and assignments of any open parts
 selected for export and asks for explicit confirmation. Excluded parts and parts
@@ -370,3 +383,14 @@ MUSHEETFLOW_IMAGE=musheetflow:check python3 e2e/compose_smoke.py
 The check uses a private temporary directory, an ephemeral loopback port and
 UID 10001. It exercises the API and frontend probe, the four Tesseract languages,
 a clean stop and restoring the test data directory with a saved preference and a synthetic PDF. Test a backup of your installation separately.
+
+
+## Checking the ZIP contents
+
+The register tree uses the paths and source identifiers from the export preview.
+The response also reports `renamed_sources` for collisions resolved by the server
+and the optional original's page count. Both are display hints outside the manifest.
+Filtering the tree never edits the selection or the payload bound to the preview ID.
+Part previews read the processed job files. The original, if included, uses the
+unprepared source. The separate workflow for a folder of pieces previews project
+pages before any optional final image processing.

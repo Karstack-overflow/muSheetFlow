@@ -15,6 +15,9 @@ Set `CHROMIUM_PATH` or `BACKEND_PYTHON` for an existing browser or a separate
 backend environment. Local Tesseract needs English, German, Italian and French.
 The script starts its own FastAPI process on loopback port 18345, using temporary
 storage and generated PDFs. It refuses to use an occupied port. It checks draft
-resume, both confirmation choices, ordered page counts, filenames, original bytes
-and metadata in the register ZIP. The second project checks title corrections
-with the keyboard and vector pages in the flat ZIP. No external service is needed.
+resume from a project card, both confirmation choices, the PDF viewer inside
+the export tree, ordered page counts, filenames, original bytes and metadata
+in the register ZIP. A second score checks side-by-side previews, navigation,
+filtering, confirming a part, reopening it and layout down to 320 CSS pixels.
+The last project checks title corrections with the keyboard and vector pages
+in the flat ZIP. No external service is needed.
