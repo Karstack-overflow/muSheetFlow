@@ -73,6 +73,10 @@ Die Prüfung wird laufend als Entwurf gespeichert. **Prüfung fortsetzen** öffn
 
 Enthält ein PDF nur eine Stimme, klappst du unter **Stimmen** die Zeile auf, trägst die Angaben ein und wählst **Übernehmen**. So korrigierst du auch eine bereits getrennte Stimme. Ohne Angaben schlägt die App im Schritt **ZIP** ein Instrument vor.
 
+### Kombinierte Stimmen
+
+Bei „Flöte 1 / Piccolo“ oder „Tenorhorn 3 / Bariton“ schlägt die Prüfung beide Instrumente zusammen vor. Vergleiche die Nummer und die Stimmung. Die gemeinsame Stimme ergibt ein PDF. Eigene Registerordner für diese Bezeichnungen legst du wie sonst unter **Instrumente** fest.
+
 ### Schreibweise merken
 
 Kennt die App eine Schreibweise nicht, korrigierst du das Instrument und trägst unter **Schreibweise merken** ein, was auf den Noten steht, zum Beispiel `Clarinetto soprano`. Nummer, Stimmung und Schlüssel lässt du weg. Sie gilt ab dann für alle Projekte und lässt sich unter **Instrumente** wieder entfernen.

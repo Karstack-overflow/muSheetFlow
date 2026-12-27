@@ -8,7 +8,7 @@ import pymupdf as fitz
 
 from core.mapping import DEFAULT_MAPPING
 from core.part_labels import part_label
-from core.voice_split import analyze_pdf_voices
+from core.voice_split import _header_identity, analyze_pdf_voices
 
 
 class VoiceAnalysisTests(unittest.TestCase):
@@ -23,6 +23,17 @@ class VoiceAnalysisTests(unittest.TestCase):
         ):
             with self.subTest(text=text):
                 self.assertEqual(part_label([text], "English", DEFAULT_MAPPING), label)
+
+    def test_explicit_doublings_are_suggestions_for_review(self):
+        for heading, expected in (
+            ("Flöte-Piccolo C", ("Flute + Piccolo", "", "C")),
+            ("Flauto I / Piccolo", ("Flute + Piccolo", "1", "")),
+            ("Tenorhorn 3 / Bariton", ("Tenorhorn + Baritone", "3", "")),
+        ):
+            with self.subTest(heading=heading):
+                self.assertEqual(_header_identity(heading, "English", DEFAULT_MAPPING), ("part", expected, True))
+        for heading in ("Flute I / Piccolo II", "Flute / Oboe", "Tenorhorn in B / Bariton in C"):
+            self.assertEqual(_header_identity(heading, "English", DEFAULT_MAPPING)[0], "unknown")
 
     def test_groups_numbered_continuations_and_finds_only_matching_copies(self):
         with TemporaryDirectory() as directory:

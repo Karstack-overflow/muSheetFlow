@@ -91,6 +91,11 @@ and leaves it empty for percussion, unusual clefs or pages without a clear staff
 Treble and bass clef versions of one part, such as *Posaune 1* in both, are then
 no longer flagged as the same label occurring twice.
 
+Explicit flute/piccolo and tenorhorn/baritone pairs on one line become one proposed
+assignment when their numbers and keys agree or are complementary. These proposals
+always require review. The strict single-label parser for ZIP imports is unchanged.
+The preset places them in the flute and low brass folders respectively.
+
 The recognized instruments come from the instrument mapping. The saved
 `instrument_mapping.json` extends the built-in list: it keeps only new and changed
 entries and the built-in instruments that were deleted, matched by their English

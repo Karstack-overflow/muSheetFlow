@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { windBandPreset } from "../src/lib/registerPreset.ts";
 import {
   completeRegisters, folderNames, folderOf, instrumentNames, renameFolder, setFolder, sortByFolder,
 } from "../src/lib/exportFolders.ts";
@@ -37,4 +38,12 @@ test("folders are ordered by number and renamed for all their instruments", () =
   assert.deepEqual(folderNames(renameFolder(registers, "1 Holz", "2 Chor")), ["2 Chor", "10 Blech"]);
   assert.equal(renameFolder(registers, "1 Holz", " "), registers);
   assert.deepEqual(sortByFolder([["Horn"], ["Tuba"], ["Oboe"]], registers), [["Tuba"], ["Oboe"], ["Horn"]]);
+});
+
+test("combined parts and distinct low brass labels have default register folders", () => {
+  const { registers } = windBandPreset("de");
+  assert.equal(registers["Flöte + Piccolo"], "1 Flöte-Oboe");
+  assert.equal(registers["Tenorhorn + Baritone"], "5 Tiefes Blech");
+  assert.equal(registers.Basstrompete, "5 Tiefes Blech");
+  assert.equal(registers["Bell Lyra"], "6 Schlagzeug");
 });

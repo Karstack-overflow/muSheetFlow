@@ -5,7 +5,7 @@ const WIND_BAND: { de: string; en: string; instruments: string[] }[] = [
   { de: "0 Partitur", en: "0 Full Score", instruments: ["Partitur", "Full Score"] },
   {
     de: "1 Flöte-Oboe", en: "1 Flute-Oboe",
-    instruments: ["Piccolo", "Flöte", "Flute", "Oboe"],
+    instruments: ["Piccolo", "Flöte", "Flute", "Oboe", "Flöte + Piccolo", "Flute + Piccolo"],
   },
   {
     de: "2 Klarinette", en: "2 Clarinet",
@@ -20,19 +20,20 @@ const WIND_BAND: { de: string; en: string; instruments: string[] }[] = [
   },
   {
     de: "4 Trompete-Horn", en: "4 Trumpet-Horn",
-    instruments: ["Flügelhorn", "Flugelhorn", "Kornett", "Cornet", "Trompete", "Trumpet", "Horn"],
+    instruments: ["Flügelhorn", "Flugelhorn", "Kornett", "Cornet", "Trompete", "Trumpet", "Horn", "Althorn", "Alto Horn"],
   },
   {
     de: "5 Tiefes Blech", en: "5 Low Brass",
     instruments: [
       "Tenorhorn", "Bariton", "Baritone", "Euphonium", "Posaune", "Trombone",
+      "Tenorhorn + Bariton", "Tenorhorn + Baritone", "Bassflügelhorn", "Bass Flugelhorn", "Basstrompete", "Bass Trumpet",
       "Bassposaune", "Bass Trombone", "Tuba",
     ],
   },
   {
     de: "6 Schlagzeug", en: "6 Percussion",
     instruments: [
-      "Schlagzeug", "Drum Set", "Percussion", "Pauken", "Timpani", "Mallets", "Glockenspiel", "Chimes",
+      "Schlagzeug", "Drum Set", "Percussion", "Pauken", "Timpani", "Mallets", "Glockenspiel", "Chimes", "Lyra", "Bell Lyra",
       "Xylophon", "Xylophone", "Becken", "Cymbals", "Tamburin", "Tambourine",
       "Kleine Trommel", "Snare Drum", "Grosse Trommel", "Bass Drum",
     ],

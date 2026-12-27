@@ -16,7 +16,7 @@ from PIL import Image
 
 from core.clefs import CLEF_NAMES, UNPITCHED, detect_clef
 from core.mapping import load_mapping
-from core.part_labels import SCORE_NAMES, edit_distance, find_labels, fold, read_label, vocabulary
+from core.part_labels import SCORE_NAMES, combined_label, edit_distance, find_labels, fold, read_label, vocabulary
 from core.pdf_preparation import Preparation
 from core.processor import first_print, header_share, ocr_input, pdf_page_to_image
 from core.score_metadata import read_score_metadata, write_score_metadata
@@ -123,6 +123,9 @@ def _header_identity(text, target_language, mapping, ignore=frozenset()):
         score = next((entry for entry in mapping if entry.get("English") == "Full Score"),
                      {"English": "Full Score", "Deutsch": "Partitur"})
         return "score", (score.get(target_language) or score["English"], "", ""), True
+    combined = combined_label(lines, target_language, mapping, ignore)
+    if combined:
+        return "part", combined, True
     return "unknown", _UNKNOWN, False
 
 
