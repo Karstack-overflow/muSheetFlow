@@ -124,12 +124,28 @@ class PartLayoutTests(unittest.TestCase):
             first("Trumpet 1"), first("Trumpet 2"),
         ])
         self.assertEqual(labels(result), [
-            ([0, 1], "Horn", "1+3", "F", False),
+            ([0, 1], "Horn", "1+3", "F", True),
             ([2, 3], "Oboe", "", "", False),
             ([4], "Trumpet", "1", "", False),
             ([5], "Trumpet", "2", "", False),
         ])
         self.assertEqual(result["groups"][1]["inferred_pages"], [3])
+
+        self.assertIn("conflicting_voice", result["groups"][0]["review_reasons"])
+
+    def test_numbered_pages_must_agree_on_format_and_total(self):
+        for later in ({"header": ["Page 2/2"], "size": (842, 595)}, {"header": ["Page 2/3"]}):
+            with self.subTest(later=later):
+                result = analyze([{"header": ["Harbour Parade", "Horn I in F", "Page 1/2"]},
+                                  later, first("Oboe")])
+                self.assertEqual([g["pages"] for g in result["groups"]], [[0], [1], [2]])
+                self.assertTrue(result["groups"][1]["needs_review"])
+
+    def test_a_guessed_number_on_a_numbered_continuation_is_not_silently_accepted(self):
+        result = analyze([{"header": ["Horn III in F", "Page 1/2"]},
+                          {"header": ["Horn IMI F", "Page 2/2"]}])
+        self.assertEqual(result["groups"][0]["pages"], [0, 1])
+        self.assertIn("uncertain_label", result["groups"][0]["review_reasons"])
 
     def test_unreadable_first_label_and_conflicting_footer_need_review(self):
         result = analyze([

@@ -204,6 +204,7 @@
     "reasons": {
       "unknown_part": "Keine eindeutige Stimmbezeichnung erkannt.",
       "uncertain_label": "Die OCR hat die Stimmbezeichnung nicht eindeutig erkannt.",
+      "conflicting_voice": "Die Stimmnummern stimmen nur teilweise überein. Vergleiche die Kopfzeilen.",
       "conflicting_footer": "Die Angabe in der Fusszeile widerspricht der Stimmgruppe.",
       "number_missing": "Andere Stimmen dieses Instruments haben eine Nummer, diese nicht.",
       "repeated_label": "Die Stimmbezeichnung folgt direkt auf eine Gruppe mit demselben Namen.",

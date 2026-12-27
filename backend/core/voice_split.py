@@ -534,6 +534,9 @@ def analyze_pdf_voices(
             previous = groups[-1] if groups else None
             open_part = (
                 previous is not None
+                and not page["blank"]
+                and _similar_format(page["size"], previous_size)
+                and (previous_total is None or total in (None, previous_total))
                 and previous["kind"] in (("part", "score", "unknown") if title_words else ("part", "score"))
                 # A complete numbered part has no further pages.
                 and (previous_number is None or previous_total is None or previous_number < previous_total)
@@ -544,14 +547,11 @@ def analyze_pdf_voices(
             continuation = (
                 open_part and previous["kind"] != "unknown"
                 and previous_number is not None and number == previous_number + 1
-                and (previous_total is None or (number <= previous_total and total in (None, previous_total)))
                 and ((kind == previous["kind"] and same_label) or (kind == "unknown" and page["number_only"]))
             )
             attached = (
                 not continuation and open_part
                 and kind in ("part", "score", "unknown")
-                and not page["blank"]
-                and _similar_format(page["size"], previous_size)
                 and (number is None or (previous_number is not None and number == previous_number + 1))
                 and (
                     # A different label in the heading starts a part that lacks the title,
@@ -612,6 +612,16 @@ def analyze_pdf_voices(
                 group["needs_review"] = bool(reasons)
                 groups.append(group)
 
+            # A continuation can carry a guessed label or only partly agree with the
+            # first page (e.g. Horn I & III followed by I & II). Keep the evidence visible.
+            if attached or continuation:
+                voice = identity[1]
+                if voice and group["voice"] and voice != group["voice"] and _compatible(identity, group):
+                    if "conflicting_voice" not in group["review_reasons"]:
+                        group["review_reasons"].append("conflicting_voice")
+                if page["doubtful"] and "uncertain_label" not in group["review_reasons"]:
+                    group["review_reasons"].append("uncertain_label")
+                group["needs_review"] = bool(group["review_reasons"])
             group["pages"].append(index)
             group["raw_ocr"].append(page["raw_text"])
             group["turns"].append(page["turn"])

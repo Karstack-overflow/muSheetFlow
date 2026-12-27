@@ -204,6 +204,7 @@
     "reasons": {
       "unknown_part": "No clear part label was found.",
       "uncertain_label": "OCR was uncertain about the part label.",
+      "conflicting_voice": "The part numbers on the pages do not fully agree. Compare the headings.",
       "conflicting_footer": "The footer label conflicts with the rest of the group.",
       "number_missing": "Other parts of this instrument have a number, this one has none.",
       "repeated_label": "This group immediately follows another group with the same label.",

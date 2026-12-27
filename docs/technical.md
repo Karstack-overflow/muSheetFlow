@@ -68,7 +68,9 @@ Pages join the previous part or conductor score as follows:
 
 In every case the page must not be blank, must have the format and orientation
 of the previous page within 6 % (phone scans of one set differ slightly in size),
-and must not follow a part whose numbering is already complete. The review
+and must not follow a part whose numbering is already complete. Conflicting page totals or a different orientation prevent both numbered and
+inferred joins. Overlapping but different part numbers and doubtful labels on
+continuations require a check. The review
 marks pages that joined a part without a label of their own. Labels whose part
 numbers were guessed from OCR errors, labels that contradict each other on one
 page, and labels that occur on more than one print are flagged for review. So is a part

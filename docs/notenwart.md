@@ -52,6 +52,8 @@ Sicher erkannte Stimmen sind zugeklappt, offene sind aufgeklappt und nennen den 
 3. **Als geprüft markieren**. Die Stimme klappt zu.
 4. **… Stimmen erstellen**. Damit gelten auch die noch offenen Stimmen als geprüft.
 
+Prüfe bei einer Warnung auch die Folgeseiten. Steht etwa auf Blatt 1 „Horn I & III“ und auf Blatt 2 „Horn I & II“, vergleiche die Überschriften vor dem Bestätigen.
+
 Stimmen die Seiten nicht, helfen diese Knöpfe:
 
 | Was | Wie |
