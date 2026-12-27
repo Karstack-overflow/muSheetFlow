@@ -204,7 +204,9 @@
     "reasons": {
       "unknown_part": "No clear part label was found.",
       "uncertain_label": "OCR was uncertain about the part label.",
+      "conflicting_voice": "The part numbers on the pages do not fully agree. Compare the headings.",
       "conflicting_footer": "The footer label conflicts with the rest of the group.",
+      "key_missing": "No clear transposition was found. Check the marking beside the instrument.",
       "number_missing": "Other parts of this instrument have a number, this one has none.",
       "repeated_label": "This group immediately follows another group with the same label.",
       "starts_after_page_one": "The group starts after page 1.",
@@ -233,7 +235,7 @@
     "description": "Check the marked parts. Clearly recognized ones are collapsed.",
     "progress": {
       "open": "Check PDF and draft",
-      "render": "Prepare pages and thumbnails",
+      "render": "Prepare previews and start reading headers",
       "headers": "Read headers (OCR)",
       "footers": "Read footers (OCR)",
       "group": "Group pages into parts",
@@ -277,8 +279,8 @@
     "pdfName": "Name in the project",
     "split_one": "Create {{count}} part",
     "split_other": "Create {{count}} parts",
-    "success_one": "{{count}} part created. Its assignment is saved in the project.",
-    "success_other": "{{count}} parts created. Their assignments are saved in the project.",
+    "success_one": "{{count}} part created.",
+    "success_other": "{{count}} parts created.",
     "joinAsCopy": "Further copy of p. {{range}}",
     "splitHere": "New part from here",
     "splitFromPage": "New part from page {{n}}",
@@ -299,7 +301,12 @@
     "skippedCount_other": "{{count}} left out",
     "showAll": "Open all parts",
     "nextOpen": "Next open part",
-    "openIsConfirmed": "Creating the parts also confirms the open ones."
+    "confirmOpen_one": "Create {{count}} unchecked part?",
+    "confirmOpen_other": "Create {{count}} unchecked parts?",
+    "confirmHint": "This confirms the assignments below. If an instrument is missing, the ZIP step will suggest one.",
+    "noInstrument": "No instrument",
+    "backToReview": "Back to review",
+    "acceptAndCreate": "Confirm and create"
   },
   "review": {
     "include": "Include in ZIP",
@@ -378,11 +385,13 @@
     "deleteConfirm": "The ZIP is deleted as well. The scores in the project stay.",
     "deleted": "Finished parts \"{{name}}\" deleted",
     "description": "The results of all projects, newest first.",
+    "previousZip": "Previous ZIP",
     "zip": "ZIP"
   },
   "jobDetail": {
     "outputLanguageDesc": "In this language, the instruments will be output for filenames.",
     "save": "Save again",
+    "changedZip": "The parts have changed. Create a new ZIP to include your corrections.",
     "downloadZip": "Download ZIP",
     "finalized": "ZIP created. You can download it now.",
     "downloadSingleVoice": "Download single voice",
@@ -412,6 +421,7 @@
   "status": {
     "processing": "Processing...",
     "waitingAssignment": "Ready for review",
+    "zipOutdated": "ZIP out of date",
     "completed": "ZIP created",
     "failed": "Failed"
   },

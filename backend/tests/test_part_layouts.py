@@ -124,12 +124,28 @@ class PartLayoutTests(unittest.TestCase):
             first("Trumpet 1"), first("Trumpet 2"),
         ])
         self.assertEqual(labels(result), [
-            ([0, 1], "Horn", "1+3", "F", False),
+            ([0, 1], "Horn", "1+3", "F", True),
             ([2, 3], "Oboe", "", "", False),
             ([4], "Trumpet", "1", "", False),
             ([5], "Trumpet", "2", "", False),
         ])
         self.assertEqual(result["groups"][1]["inferred_pages"], [3])
+
+        self.assertIn("conflicting_voice", result["groups"][0]["review_reasons"])
+
+    def test_numbered_pages_must_agree_on_format_and_total(self):
+        for later in ({"header": ["Page 2/2"], "size": (842, 595)}, {"header": ["Page 2/3"]}):
+            with self.subTest(later=later):
+                result = analyze([{"header": ["Harbour Parade", "Horn I in F", "Page 1/2"]},
+                                  later, first("Oboe")])
+                self.assertEqual([g["pages"] for g in result["groups"]], [[0], [1], [2]])
+                self.assertTrue(result["groups"][1]["needs_review"])
+
+    def test_a_guessed_number_on_a_numbered_continuation_is_not_silently_accepted(self):
+        result = analyze([{"header": ["Horn III in F", "Page 1/2"]},
+                          {"header": ["Horn IMI F", "Page 2/2"]}])
+        self.assertEqual(result["groups"][0]["pages"], [0, 1])
+        self.assertIn("uncertain_label", result["groups"][0]["review_reasons"])
 
     def test_unreadable_first_label_and_conflicting_footer_need_review(self):
         result = analyze([
@@ -224,6 +240,16 @@ class PartLayoutTests(unittest.TestCase):
             {"groups": [0, 2], "reason": "identical_rendering"},
         ])
 
+    def test_reuses_only_identical_scanned_margins_and_never_omits_a_page(self):
+        rows = [{"layer": "scan", "footer": [label]} for label in ("Oboe", "Oboe", "Horn 1")]
+        # Both unknown headings require their footer. The last page has a different one.
+        result = analyze(rows, ocr="")
+        self.assertEqual(result["ocr_calls"], 4)
+        self.assertEqual([p for g in result["groups"] for p in g["pages"]], [0, 1, 2])
+        result = analyze(rows, ocr="Flute 1")
+        self.assertEqual(result["ocr_calls"], 2)
+        self.assertEqual(result["page_count"], 3)
+
     def test_unusable_text_layer_is_read_by_ocr(self):
         result = analyze([{"layer": "garbled", "header": ["Flute I & II"]}], ocr="Flute I & II\nTHANK YOU")
         self.assertEqual(labels(result), [([0], "Flute", "1+2", "", False)])
@@ -282,16 +308,36 @@ class ScannedSetTests(unittest.TestCase):
             for image in turned:
                 self.assertGreater(np.corrcoef(upright.ravel(), image.ravel())[0, 1], 0.9)
 
-    def test_scans_of_one_print_are_copies(self):
+    def test_shifted_scans_are_suggestions_only(self):
         part = {"layer": "scan", **first("Trombone 1", "Festival March")}
         result = analyze([part, {**part, "shift": (3, -2)}, {**part, "notes": 5}])
-        self.assertEqual([g["copy"] for g in result["groups"]], [
-            {"of": 0, "number": 1, "count": 2},
-            {"of": 0, "number": 2, "count": 2},
-            None,
-        ])
+        self.assertEqual([g["copy"] for g in result["groups"]], [None] * 3)
         self.assertEqual(result["duplicate_candidates"], [{"groups": [0, 1], "reason": "same_print"}])
         self.assertEqual([g["needs_review"] for g in result["groups"]], [True, True, True])
+
+    def test_small_changes_and_annotations_keep_both_versions_for_review(self):
+        for mark in ("extra note", "ink"):
+            with self.subTest(mark=mark), TemporaryDirectory() as directory:
+                path = Path(directory) / "prints.pdf"
+                with fitz.open() as doc:
+                    for variant in (False, True, True):
+                        page = doc.new_page()
+                        draw(page, **first("Clarinet 1"))
+                        if variant and mark == "ink":
+                            page.add_ink_annot([[(110, 130), (123, 148), (137, 130)]])
+                        elif variant:
+                            page.draw_circle((90, 136), 4, fill=(0, 0, 0))
+                    doc.save(path)
+                result = analyze_pdf_voices(str(path), "English", include_thumbnails=False)
+                a, b, c = result["groups"]
+                self.assertIsNone(a["copy"])
+                self.assertEqual(b["copy"], {"of": 1, "number": 1, "count": 2})
+                self.assertEqual(c["copy"]["of"], 1)
+                self.assertTrue(a["needs_review"] and b["needs_review"])
+                self.assertEqual(result["duplicate_candidates"], [
+                    {"groups": [0, 1], "reason": "same_print"},
+                    {"groups": [1, 2], "reason": "identical_rendering"},
+                ])
 
     def test_reads_the_clef_of_parts_with_one_label(self):
         result = analyze([

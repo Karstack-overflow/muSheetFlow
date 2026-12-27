@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { newestByProject, newestFirst, processingRequest, settingsChanged, zipOutdated } from "../src/lib/jobs.ts";
+import { newestByProject, newestFirst, processingRequest, settingsChanged, zipOutdated, zipUrl } from "../src/lib/jobs.ts";
 
 const old = { id: "old" };
 const first = { id: "first", created_at: "2026-12-22T10:00:00+01:00" };
@@ -13,6 +13,14 @@ test("dated jobs come first, the newest at the top", () => {
 test("a project shows its newest job", () => {
   const jobs = [old, first, second].map((job) => ({ ...job, project: job === second ? "Suite" : "March" }));
   assert.deepEqual([...newestByProject(jobs)].map(([project, { id }]) => [project, id]), [["Suite", "second"], ["March", "first"]]);
+});
+
+test("kept jobs remain in the history but never become results of a new project", () => {
+  const active = { ...first, project: "Suite" };
+  const kept = { ...second, project: "Suite", detached: true };
+  assert.deepEqual(newestFirst([active, kept]), [kept, active]);
+  assert.equal(newestByProject([active, kept]).get("Suite"), active);
+  assert.equal(newestByProject([kept]).size, 0);
 });
 
 test("pages are outdated only after a setting that changes them", () => {
@@ -42,4 +50,9 @@ test("a ZIP is outdated when details or the look of its pages changed", () => {
   assert.equal(zipOutdated(job, { ...settings, process_pages: true }, "a"), true);
   const drawn = { ...job, page_settings: { ...page_settings, process_pages: true } };
   assert.equal(zipOutdated(drawn, { ...settings, process_pages: true, jpeg_quality: 50 }, "a"), true);
+});
+
+test("only an explicitly outdated ZIP uses the previous version download", () => {
+  assert.equal(zipUrl(first), "/api/jobs/first/download");
+  assert.equal(zipUrl({ ...first, zip_outdated: true }), "/api/jobs/first/download?previous=true");
 });

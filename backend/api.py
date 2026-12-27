@@ -2,6 +2,7 @@ import json
 import os
 import shutil
 import uuid
+from contextlib import ExitStack
 from datetime import datetime
 from functools import lru_cache
 from io import BytesIO
@@ -18,7 +19,8 @@ from pydantic import BaseModel, field_validator
 
 from api_jobs import (
     ExportJobRequest, PiecesExportRequest, background_export_task, confirm_reviewed_parts, delete_job_files, jobs_db,
-    latest_job, load_jobs, outdated_inputs, pieces_export_task, save_job_meta, write_job_json,
+    ReviewEdit, latest_job, load_jobs, load_results, outdated_inputs, pieces_export_task, reviewed_results, save_job_meta,
+    store_review, write_job_json,
 )
 from core.export_package import (
     PackageRequest, WorkDetails, build_export_plan, check_templates, load_work_details, metadata_defaults,
@@ -166,6 +168,12 @@ async def create_project(project: ProjectCreate):
         if project.workflow != _workflow(project.name):
             raise HTTPException(409, "A project with this name already exists")
     else:
+        # Older versions also let users keep jobs after deleting a project. Detach
+        # those jobs before a new directory can give the same name a different meaning.
+        for job_id, job in list(jobs_db.items()):
+            if job.get("project") == project.name and not job.get("detached"):
+                write_job_json(Path(OUTPUT_DIR) / job_id / "job_meta.json", {**job, "detached": True})
+                job["detached"] = True
         os.makedirs(project_path, exist_ok=True)
         if project.workflow != "parts":
             write_job_json(_settings_path(project.name), ProjectSettings(workflow=project.workflow).model_dump())
@@ -173,7 +181,7 @@ async def create_project(project: ProjectCreate):
 
 
 @app.post("/projects/{project_name}/upload")
-async def upload_files(project_name: str, files: List[UploadFile] = File(...)):
+def upload_files(project_name: str, files: List[UploadFile] = File(...)):
     project_path = os.path.join(UPLOAD_DIR, project_name)
     if not os.path.exists(project_path):
         raise HTTPException(404, "Project not found")
@@ -394,7 +402,7 @@ def analyze_voices(  # Sync, so the slow analysis runs in the thread pool, not t
 
 def _page_image(page, bounds):
     scale = 1800 / max(bounds.width, bounds.height)
-    image = page.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=bounds, alpha=False, annots=False)
+    image = page.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=bounds, alpha=False, annots=True)
     return Response(
         image.tobytes("jpeg", jpg_quality=92),
         media_type="image/jpeg",
@@ -579,7 +587,7 @@ def _new_job(project_name: str, req: ExportJobRequest, **details) -> str:
     jobs_db[job_id] = {
         "id": job_id,
         "project": project_name,
-        "created_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "created_at": datetime.now().astimezone().isoformat(timespec="milliseconds"),
         "status": "pending",
         "progress": 0,
         "total": 0,
@@ -596,6 +604,10 @@ def _new_job(project_name: str, req: ExportJobRequest, **details) -> str:
 async def start_export(
     project_name: str, req: ExportJobRequest, background_tasks: BackgroundTasks
 ):
+    if not os.path.isdir(os.path.join(UPLOAD_DIR, project_name)):
+        raise HTTPException(404, "Project not found")
+    if _workflow(project_name) != "parts":
+        raise HTTPException(409, "This project exports multiple pieces")
     if req.automatic:  # Two open windows must not start the same work twice.
         running = latest_job(project_name)
         if running and running["status"] in {"pending", "processing"}:
@@ -612,6 +624,8 @@ def project_processing(project_name: str):
     if not os.path.isdir(project_path):
         raise HTTPException(404, "Project not found")
     job = latest_job(project_name)
+    if job and job.get("workflow", "parts") != _workflow(project_name):
+        job = None  # A project recreated before this version could still have jobs in the other mode.
     ready = job and job["status"] in {"awaiting_assignment", "completed"}
     return {"job": job, "outdated_files": outdated_inputs(job, project_path) if ready else []}
 
@@ -629,12 +643,16 @@ async def get_job_status(job_id: str):
 
 
 @app.get("/jobs/{job_id}/download")
-def download_job(job_id: str):
+def download_job(job_id: str, previous: bool = False):
     job = jobs_db.get(job_id)
+    if job and job.get("zip_outdated") and not previous:
+        raise HTTPException(409, "Parts changed after export. Create a new ZIP.")
     path = os.path.join(OUTPUT_DIR, job["result_file"]) if job and job.get("result_file") else ""
     if not os.path.isfile(path):
         raise HTTPException(404, "ZIP not found")
-    return FileResponse(path, media_type="application/zip", filename=f"{job['project']}.zip")
+    suffix = " - previous" if job.get("zip_outdated") else ""
+    return FileResponse(path, media_type="application/zip", filename=f"{job['project']}{suffix}.zip",
+                        headers={"Cache-Control": "no-store"})
 
 
 @app.get("/jobs/{job_id}/files/{filename}/pages/{page_index}")
@@ -765,18 +783,25 @@ def delete_project(project_name: str, delete_jobs: bool = False):
                 project_path = os.path.join(UPLOAD_DIR, d)
                 break
     if os.path.isdir(project_path):
-        jobs = [job for job in list(jobs_db.values()) if job["project"].strip() == project_name.strip()]
+        jobs = [job for job in list(jobs_db.values())
+                if not job.get("detached") and job["project"].strip() == project_name.strip()]
         if any(job["status"] in {"processing", "pending"} for job in jobs):
             raise HTTPException(409, "Wait for the project's job to finish before deleting it")
         try:
-            with project_voice_lock(project_path, replacing=True):
+            with ExitStack() as locks:
+                locks.enter_context(project_voice_lock(project_path, replacing=True))
+                # Take every lock before removing the first file. A ZIP can still need its original.
+                for job in jobs:
+                    folder = Path(OUTPUT_DIR) / job["id"]
+                    if folder.is_dir():
+                        locks.enter_context(project_voice_lock(folder, replacing=True))
                 shutil.rmtree(project_path)
+                if delete_jobs:
+                    for job in jobs:
+                        delete_job_files(job, OUTPUT_DIR)
+                        jobs_db.pop(job["id"], None)
         except BlockingIOError as exc:
-            raise HTTPException(409, "Wait for the current export or split to finish") from exc
-        if delete_jobs:
-            for job in jobs:
-                delete_job_files(job, OUTPUT_DIR)
-                del jobs_db[job["id"]]
+            raise HTTPException(409, "Wait for the current edit, export or split to finish") from exc
         return {"status": "success", "message": f"Project {project_name} deleted"}
     return Response(status_code=404)
 
@@ -796,48 +821,49 @@ def list_projects():
     return projects
 
 
-@app.post("/jobs/{job_id}/language")
-def update_job_language(job_id: str, payload: dict = Body(...)):
-    # payload: {"language": "English"}
-    lang = payload.get("language", "Deutsch")
+def _editing_job(job_id: str):
+    """Keep saving a review, remapping its language and writing its ZIP mutually exclusive."""
     if job_id not in jobs_db:
-        return Response(status_code=404)
+        raise HTTPException(404, "Job not found")
+    try:
+        with project_voice_lock(Path(OUTPUT_DIR) / job_id, replacing=True):
+            yield
+    except BlockingIOError as exc:
+        raise HTTPException(409, "Another edit or export is still in progress") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(404, "Job files unavailable") from exc
 
-    jobs_db[job_id]["target_language"] = lang
+
+@app.post("/jobs/{job_id}/language", dependencies=[Depends(_editing_job, scope="function")])
+def update_job_language(job_id: str, payload: dict = Body(...)):
+    lang = payload.get("language", "Deutsch")
+    job = jobs_db[job_id]
+    results = load_results(job)
+    if results:
+        for row in results:
+            if row.get("raw_ocr") and row.get("assignment_source", "ocr") == "ocr" and not row.get("reviewed"):
+                info = standardize_name(row["raw_ocr"], target_language=lang)
+                row.update({field: info[field] for field in ("instrument", "voice", "key")})
+        store_review(job, results)
+    job["target_language"] = lang
     save_job_meta(job_id)
-
-    # re-map existing results!
-    res_path = os.path.join(OUTPUT_DIR, job_id, "results.json")
-    if os.path.exists(res_path):
-        with open(res_path, "r") as mf:
-            try:
-                results = json.load(mf)
-
-                # Only remap OCR suggestions. Confirmed assignments stay as confirmed.
-                for r in results:
-                    if r.get("raw_ocr") and r.get("assignment_source", "ocr") == "ocr" and not r.get("reviewed"):
-                        info = standardize_name(r["raw_ocr"], target_language=lang)
-                        r["instrument"] = info["instrument"]
-                        r["voice"] = info["voice"]
-                        r["key"] = info["key"]
-
-                write_job_json(res_path, results)
-            except Exception as e:
-                print("Failed to map", e)
     return {"status": "success", "language": lang}
 
 
-@app.post("/jobs/{job_id}/results")
-def save_job_results(job_id: str, payload: List[dict] = Body(...)):
+@app.post("/jobs/{job_id}/results", dependencies=[Depends(_editing_job, scope="function")])
+def save_job_results(job_id: str, payload: List[ReviewEdit] = Body(...)):
     if job_id not in jobs_db:
         return Response(status_code=404)
     job = jobs_db[job_id]
     try:
-        confirm_reviewed_parts(job, payload, os.path.join(UPLOAD_DIR, job["project"]))
+        results = reviewed_results(job, payload)
+    except ValueError as exc:
+        raise HTTPException(409, f"{exc}. Reopen the review.") from exc
+    try:
+        confirm_reviewed_parts(job, results, os.path.join(UPLOAD_DIR, job["project"]))
     except BlockingIOError:
         raise HTTPException(409, "Wait for the current export or split to finish")
-    res_path = os.path.join(OUTPUT_DIR, job_id, "results.json")
-    write_job_json(res_path, payload)
+    store_review(job, results)
     return {"status": "success"}
 
 
@@ -857,7 +883,8 @@ def _job_package_paths(job_id):
     if job_id not in jobs_db:
         raise HTTPException(404, "Job not found")
     job = jobs_db[job_id]
-    return job, Path(OUTPUT_DIR) / job_id, Path(UPLOAD_DIR) / job["project"]
+    project_dir = None if job.get("detached") else Path(UPLOAD_DIR) / job["project"]
+    return job, Path(OUTPUT_DIR) / job_id, project_dir
 
 
 @app.get("/jobs/{job_id}/export-defaults")
@@ -870,10 +897,10 @@ def job_export_defaults(job_id: str):
         ({"filename": path.name, "split_source": split_source_marker(project_dir, path.name).is_file()}
          for path in project_dir.iterdir() if pdf_filename(path.name) and path.is_file()),
         key=lambda file: (not file["split_source"], file["filename"]),
-    ) if project_dir.is_dir() else []
+    ) if project_dir and project_dir.is_dir() else []
     return {"metadata": metadata, "archive_id": load_work_details(project_dir).archive_id,
             "metadata_conflicts": conflicts, "originals": originals,
-            "outdated_files": outdated_inputs(job, project_dir)}
+            "outdated_files": outdated_inputs(job, project_dir) if project_dir else []}
 
 
 def _plan_job_package(job_id, request):
@@ -890,7 +917,7 @@ def preview_job_export(job_id: str, request: PackageRequest):
     return _plan_job_package(job_id, request)[3]
 
 
-@app.post("/jobs/{job_id}/finalize")
+@app.post("/jobs/{job_id}/finalize", dependencies=[Depends(_editing_job, scope="function")])
 def finalize_job(job_id: str, request: PackageRequest):
     job, job_dir, project_dir, preview = _plan_job_package(job_id, request)
     # The historical API accepted assignment strings without a preview.
@@ -910,12 +937,13 @@ def finalize_job(job_id: str, request: PackageRequest):
         raise HTTPException(409, str(exc)) from exc
     job["status"] = "completed"
     job["result_file"] = zip_name
+    job.pop("zip_outdated", None)
     save_job_meta(job_id)
-    return {"status": "success", "file": zip_name}
+    return {"status": "success", "file": zip_name, "detached": bool(job.get("detached"))}
 
 
-@app.delete("/jobs/{job_id}")
-async def delete_job(job_id: str):
+@app.delete("/jobs/{job_id}", dependencies=[Depends(_editing_job, scope="function")])
+def delete_job(job_id: str):
     job = jobs_db.get(job_id)
     if job is None:
         raise HTTPException(404, "Job not found")

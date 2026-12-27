@@ -40,7 +40,7 @@ function RouteComponent() {
     refetchInterval: ({ state }) => (state.data?.some(isJobRunning) ? 1500 : false),
   });
   const newestJob = newestByProject(jobs.data ?? []);
-  const projectJobs = (jobs.data ?? []).filter((job) => job.project.trim() === projectToDelete?.name.trim());
+  const projectJobs = (jobs.data ?? []).filter((job) => !job.detached && job.project.trim() === projectToDelete?.name.trim());
   const jobRunning = projectJobs.some(isJobRunning);
   const { data: projects } = useSuspenseQuery(projectsQueryOptions());
   const navigate = useNavigate({ from: Route.fullPath });
@@ -59,7 +59,12 @@ function RouteComponent() {
 
   const deleteProjectMutation = useMutation({
     ...projectDeleteMutationOptions(),
-    onSuccess: () => {
+    onSuccess: (_, { name }) => {
+      // A later project with this name must not restore the old settings, files or voice analysis.
+      for (const key of ["project-settings", "project-files", "pieces", "pdf-preparation", "voice-analysis", "voice-analysis-id"]) {
+        queryClient.removeQueries({ queryKey: [key, name] });
+      }
+      queryClient.removeQueries({ queryKey: ["jobs", "project", name] });
       queryClient.invalidateQueries({
         queryKey: ["projects"],
         refetchType: "all",

@@ -5,10 +5,18 @@ The guide for librarians is [notenwart.md](notenwart.md) (German).
 
 ## Page processing
 
+With *As cropped*, full legacy crop and no image operations, the score export keeps
+the prepared PDF pages including vectors, colours, annotations and existing text.
+Only the preview of the first page is rendered. Image-only scans get no new text
+layer in this path. PDF preparation may use a CropBox, which hides content without
+erasing it. Only distribute trusted documents. This is not redaction or sanitization.
+
+With image processing enabled, the pipeline is as follows.
+
 1. Render each visible page at 300 DPI. Pages of a split PDF use the layout of the **Prepare** step.
 2. Turn and straighten the page.
 3. Fit it to the paper of the prepared page (*Automatic*: A3 to A6 in its own orientation), always to A4 portrait or landscape, or keep its own size (*As cropped*).
-4. Raise the contrast.
+4. Raise the contrast with a common tone curve for all colour channels.
 5. Read the instrument from the header of parts nobody has confirmed. The text of the header
    also becomes the searchable text layer.
 6. Write the pages as images into a new PDF. The original is never changed.
@@ -38,7 +46,12 @@ key are given. Some of the test headings follow the test cases of
 title never name the instrument, so *Trompeten-Echo* is no trumpet part, and copyright
 lines such as *Edition Hohner* are skipped. A page whose header names several
 instruments on lines of their own is taken as a conductor score and flagged. Pages are
-read in parallel, by up to eight Tesseract processes with one thread each.
+read in parallel, by up to four Tesseract processes with one thread each. A semaphore shares these slots
+across the API process, including both project types and PDF export. Each Tesseract
+run has a 60-second timeout. At most two batches of scanned pages wait for header OCR.
+The orientation vote retains only text and copies of any required footer strips. Exact
+margin matches share OCR results within one analysis. Each page still gets its own
+preview, vote and comparison of the printed content.
 
 Scanned march cards often lie sideways in the PDF. When the staff lines of a
 scanned page run vertically, its header is read in both turns and the turn with
@@ -68,21 +81,21 @@ Pages join the previous part or conductor score as follows:
 
 In every case the page must not be blank, must have the format and orientation
 of the previous page within 6 % (phone scans of one set differ slightly in size),
-and must not follow a part whose numbering is already complete. The review
+and must not follow a part whose numbering is already complete. Conflicting page totals or a different orientation prevent both numbered and
+inferred joins. Overlapping but different part numbers and doubtful labels on
+continuations require a check. The review
 marks pages that joined a part without a label of their own. Labels whose part
 numbers were guessed from OCR errors, labels that contradict each other on one
 page, and labels that occur on more than one print are flagged for review. So is a part
 without a number when other parts of the instrument in the same key have one, because OCR
 loses a small roman numeral more easily than the instrument. Percussion is exempt.
 
-Sets often contain several printed copies of a part. Groups with the same label
-and page count are compared page by page: after aligning the scans, the ink of
-each page must lie on the ink of the other. Scans of one print match closely,
-pencil marks included, while parts that differ only in their clef do not. The
-review shows the copies of a print as one card, such as *3 copies (same
-print)* with the pages of the further copies, exports only the first copy by
-default and offers to export all of them. Name and fields of the card apply to
-every copy, and *Show copies separately* opens one card per copy.
+For repeated labels the analysis compares every page, including colour and visible
+annotations. Only identical 300 DPI renderings with the same clef form a copy set.
+The review then shows one card and selects the first copy by default. **Show copies
+separately** opens the individual cards. After alignment, similar scans may still
+appear as `same_print` candidates in the benchmark. They stay separate and selected
+for review because a small difference can be a changed note or a pencil mark.
 
 The clef of each part is read from the start of its first staff: a treble clef
 reaches well above and below the staff, a bass clef sits in its upper half. The
@@ -90,6 +103,12 @@ review fills the clef field with it (*Violinschlüssel* or *Bassschlüssel*),
 and leaves it empty for percussion, unusual clefs or pages without a clear staff.
 Treble and bass clef versions of one part, such as *Posaune 1* in both, are then
 no longer flagged as the same label occurring twice.
+
+Explicit flute/piccolo and tenorhorn/baritone pairs on one line become one proposed
+assignment when their numbers and keys agree or are complementary. These proposals
+always require review. Also check the transposition of an alto horn, bass
+flugelhorn or bass trumpet when no clear key was found. The strict single-label parser for ZIP imports is unchanged.
+The preset places them in the flute and low brass folders respectively.
 
 The recognized instruments come from the instrument mapping. The saved
 `instrument_mapping.json` extends the built-in list: it keeps only new and changed
@@ -125,7 +144,11 @@ confirmation. A successful split clears the draft. A damaged draft falls back to
 analysis. There is one draft per source, so review it in one window at a time.
 
 Each group in the review has fields for instrument, part number, key and
-clef. Splitting confirms these fields for the generated PDF. The processing job
+clef. Before splitting, the UI lists the pages and assignments of any open parts
+selected for export and asks for explicit confirmation. Excluded parts and parts
+with all pages skipped are omitted. Open or separately edited copies remain visible
+when copies are grouped. Confirmation applies only to the current split request.
+Splitting confirms these fields for the generated PDF. The processing job
 then uses the confirmed fields, including intentionally empty ones, and runs no
 instrument OCR for that PDF. The job review marks them as confirmed, and you can
 still edit them there. A group without an instrument is not confirmed, so the
@@ -164,7 +187,10 @@ PDFs and checksum-bound origin records in `.zip-sources/`. Archive directory
 names are used as evidence only. A colliding basename gets a numeric suffix.
 
 The import stages all files first. Each ZIP can have up to 2,000 entries. The
-combined size of uncompressed PDF members per request is limited to 512 MiB.
+combined size of individual PDFs and uncompressed PDF members per request is
+limited to 512 MiB. The importer counts bytes while staging and accepts PDF
+basenames up to 220 UTF-8 bytes. FastAPI parses multipart bodies before staging.
+Also limit HTTP request sizes at the proxy and monitor temporary space.
 Only stored and deflated PDF members are supported. Encrypted members, unsafe
 paths and invalid PDFs abort the upload. Other file types are skipped.
 
@@ -184,7 +210,28 @@ The explicit action applies to future analyses across projects. A duplicate
 term for a different instrument is rejected. Edit aliases in the mapping
 table. No correction history, additional service or database is required.
 
+## Job history
+
+Reusing a deleted project name marks its retained jobs as `detached` in `job_meta.json` before
+creating the new project directory. They stay in the job history, independent of the new project's
+files, settings, automatic processing and deletion. The newest job is determined by its timestamp
+including the UTC offset and milliseconds. Older timestamps without fractional seconds remain valid.
+
 ## ZIP export
+
+Changing an included assignment or selection marks the last ZIP as outdated. The default
+download returns 409 until a successful rebuild. History links explicitly request the
+previous file with `?previous=true`. The review and ZIP writer take an exclusive job lock.
+Automatic cleanup skips busy jobs. Manual deletion checks the locks before removing files.
+A reviewed part only propagates to the project if its PDF, layout and previous assignment
+still match what the job saw.
+
+When processing finishes, `job_meta.json` records the generated PDF for each project PDF
+in `part_files`. Saving a review requires every pair exactly once, including excluded parts.
+Only the four assignment fields, `reviewed` and `excluded` can change. The server keeps
+the original order and evidence. A mismatched list returns HTTP 409 before any confirmation.
+Older jobs without `part_files` can still be reviewed. On the first new run their pages
+are rendered again, preserving exclusions for unchanged inputs.
 
 **Part list** in the ZIP step downloads the assignments shown there as a CSV
 table (UTF-8, semicolons): instrument, part, transposition, clef, page count,
@@ -278,10 +325,48 @@ pages, unnumbered continuation pages, possible duplicates and processing time. P
 Use `--expected /path/to/reference.json` to count pages requiring a correction.
 The reference must assign every page exactly once, using the same labels as the
 selected language. A page counts once if its label or its ordered group differs.
-Without a reference, the correction count is `null`.
+The optional `clef` field is checked only where the reference supplies it.
+Without a reference, the correction count is `null`. It counts affected pages,
+not clicks. `review_group_count` and `review_pages` describe the initial open
+cases in the split review, including inferred continuations and excluding
+unselected extras. A flag can accompany a perfectly correct suggestion.
+
+For a reproducible Linux load test, run the following in `backend/` with the
+test dependencies and four OCR languages installed. Use a fresh process for
+each size. Point `PYTHONPATH` at another checkout's backend to compare revisions.
+
+```bash
+export DATA_DIR="$(mktemp -d)" OMP_THREAD_LIMIT=1
+for n in 50 100 200 300; do
+  PYTHONPATH=. python tests/benchmark_scale.py "$n"
+done
+```
+
+The synthetic set repeats 25 two-page parts (scanned header, digital continuation).
+Exact repeats exercise reuse and duplicate checks. The JSON reports elapsed
+analysis time with thumbnails, CPU seconds with child processes, peak Python
+RSS in MiB, groups, candidate copies, groups with any review reason (including
+copies), page differences from the known instrument, number, key and grouping,
+and time for planning and writing the ZIP of all reference parts with a CRC check
+afterwards. This excludes page enhancement and is not an accuracy estimate for
+unrelated scans.
 
 ```json
 {"groups":[{"instrument":"Clarinet","voice":"2","key":"Bb","pages":[0,1]}]}
 ```
 
 Keep real score PDFs and their evaluation files outside the repository.
+
+## Local container check
+
+With Python 3.12+ and Docker Compose 2.24.4+ on Linux, build a local image and check
+the production service without starting a second service or using live data.
+
+```bash
+docker build -t musheetflow:check .
+MUSHEETFLOW_IMAGE=musheetflow:check python3 e2e/compose_smoke.py
+```
+
+The check uses a private temporary directory, an ephemeral loopback port and
+UID 10001. It exercises the API and frontend probe, the four Tesseract languages,
+a clean stop and restoring the test data directory with a saved preference and a synthetic PDF. Test a backup of your installation separately.

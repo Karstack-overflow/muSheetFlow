@@ -24,6 +24,20 @@ class PartLabelTests(unittest.TestCase):
             (["Full Score", "Flute 1"], ("Partitur", "", "")),
         ])
 
+    def test_reads_wind_and_percussion_headings_without_losing_compound_names(self):
+        self.assertLabels([
+            (["Bassflügelhorn"], ("Bassflügelhorn", "", "")),
+            (["Basstrompete B"], ("Basstrompete", "", "Bb")),
+            (["Bass Trumpet II in Bb"], ("Basstrompete", "2", "Bb")),
+            (["Althorn in Es"], ("Althorn", "", "Eb")),
+            (["Hautbois II"], ("Oboe", "2", "")),
+            (["Trompette basse en Sib"], ("Basstrompete", "", "Bb")),
+            (["Caisse claire"], ("Kleine Trommel", "", "")),
+            (["Grancassa"], ("Grosse Trommel", "", "")),
+            (["Tamburo piccolo"], ("Kleine Trommel", "", "")),
+            (["Lyra"], ("Lyra", "", "")),
+        ])
+
     def test_reads_combined_parts_and_alternatives_in_parentheses(self):
         self.assertLabels([
             (["Horn F I & III"], ("Horn", "1+3", "F")),

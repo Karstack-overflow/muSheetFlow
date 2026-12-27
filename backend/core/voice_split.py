@@ -3,9 +3,9 @@ import io
 import os
 import re
 import unicodedata
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 
 import cv2
@@ -16,9 +16,9 @@ from PIL import Image
 
 from core.clefs import CLEF_NAMES, UNPITCHED, detect_clef
 from core.mapping import load_mapping
-from core.part_labels import SCORE_NAMES, edit_distance, find_labels, fold, read_label, vocabulary
+from core.part_labels import SCORE_NAMES, combined_label, edit_distance, find_labels, fold, read_label, vocabulary
 from core.pdf_preparation import Preparation
-from core.processor import first_print, header_share, ocr_input, pdf_page_to_image
+from core.processor import OCR_SLOTS, OCR_WORKERS, first_print, header_share, ocr_input, pdf_page_to_image
 from core.score_metadata import read_score_metadata, write_score_metadata
 from core.voice_assignments import file_digest, save_confirmed_assignment
 
@@ -85,7 +85,6 @@ _OCR_DPI = 300
 # often read with less and are kept.
 _MIN_CONFIDENCE = 60
 _SURE_CONFIDENCE = 80
-_OCR_WORKERS = min(8, os.cpu_count() or 1)
 # Phone scans of one set differ by a few percent in size.
 _FORMAT_TOLERANCE = 0.06
 
@@ -123,6 +122,9 @@ def _header_identity(text, target_language, mapping, ignore=frozenset()):
         score = next((entry for entry in mapping if entry.get("English") == "Full Score"),
                      {"English": "Full Score", "Deutsch": "Partitur"})
         return "score", (score.get(target_language) or score["English"], "", ""), True
+    combined = combined_label(lines, target_language, mapping, ignore)
+    if combined:
+        return "part", combined, True
     return "unknown", _UNKNOWN, False
 
 
@@ -171,9 +173,11 @@ def _ocr_upright(image):
     Sparse-text mode also finds a label between title, tempo and composer. The confident
     text leaves out words that are more likely notation read as letters.
     """
-    data = pytesseract.image_to_data(
-        image, lang="eng+deu+ita+fra", config="--psm 11", output_type=pytesseract.Output.DICT
-    )
+    with OCR_SLOTS:
+        data = pytesseract.image_to_data(
+            image, lang="eng+deu+ita+fra", config="--psm 11", output_type=pytesseract.Output.DICT,
+            timeout=60,
+        )
     lines = {}
     sure = set()
     score = 0
@@ -208,6 +212,23 @@ def _read_headers(margins):
         text, confident = _ocr_margin(margins[0][0])
         return [(text, 0, confident)]
     return [(text, score, confident) for text, confident, score in map(_ocr_upright, (h for h, _ in margins))]
+
+
+def _margin_key(margins):
+    """Match OCR inputs only within one analysis, never use these keys to drop pages."""
+    return tuple((strip.size, sha256(strip.tobytes()).digest()) if strip is not None else None
+                 for pair in margins for strip in pair)
+
+
+def _read_scan(margins, target_language, mapping):
+    """Keep only the footers we may still need after the vote on orientation."""
+    readings = _read_headers(margins)
+    # A view of a strip retains the entire 300 DPI page. Copy just the strip.
+    footers = []
+    for (header, _, _), (_, footer) in zip(readings, margins):
+        needed = footer is not None and _header_identity(header, target_language, mapping)[0] == "unknown"
+        footers.append(ocr_input(footer) if needed else None)
+    return readings, footers
 
 
 def _choose_orientations(readings):
@@ -273,10 +294,10 @@ def _ignore_progress(phase: str, done: int, total: int) -> None:
 def _page_evidence(doc, target_language, mapping, want_thumbnail, report):
     """Read header and footer of every page; scanned margins are OCRed in parallel."""
     pages = []
-    margins = {}
+    pending = deque()
     report("render", 0, len(doc))
-    with ThreadPoolExecutor(max_workers=_OCR_WORKERS) as pool:
-        headers = {}
+    with ThreadPoolExecutor(max_workers=OCR_WORKERS) as pool:
+        headers, scans = {}, {}
         for page in doc:
             header = _margin_text(page, 0, header_share(_first_word(page)))
             footer = _margin_text(page, 1 - _FOOTER_SHARE, 1)
@@ -287,8 +308,15 @@ def _page_evidence(doc, target_language, mapping, want_thumbnail, report):
             kind = _header_identity(header, target_language, mapping)[0]
             image = None
             if kind == "unknown" and (not header.strip() or page.get_images()):
-                margins[page.number], evidence["blank"], image = _render_scan(page)
-                headers[page.number] = pool.submit(_read_headers, margins[page.number])
+                # Apply backpressure when rendering outruns Tesseract.
+                if len(pending) >= 2 * OCR_WORKERS:
+                    pending.popleft().result()
+                margins, evidence["blank"], image = _render_scan(page)
+                key = _margin_key(margins)
+                if key not in scans:
+                    scans[key] = pool.submit(_read_scan, margins, target_language, mapping)
+                    pending.append(scans[key])
+                headers[page.number] = scans[key]
             if want_thumbnail:
                 if image is None:
                     image = pdf_page_to_image(page, dpi=100)
@@ -296,33 +324,32 @@ def _page_evidence(doc, target_language, mapping, want_thumbnail, report):
                 evidence["thumbnail"] = image  # Encoded once the orientation is known.
             pages.append(evidence)
             report("render", len(pages), len(doc))
-        header_pages = {future: number for number, future in headers.items()}
-        readings = {}
-        if header_pages:
-            report("headers", 0, len(header_pages))
-            for done, future in enumerate(as_completed(header_pages), 1):
-                readings[header_pages[future]] = future.result()
-                report("headers", done, len(header_pages))
-        # Keep page order for orientation voting, even when OCR finishes out of order.
-        readings = {number: readings[number] for number in headers}
-        footers = {}
+        # Vote in page order even when OCR finishes out of order or a reading is reused.
+        readings, strips = {}, {}
+        if headers:
+            report("headers", 0, len(headers))
+            for done, (number, future) in enumerate(headers.items(), 1):
+                readings[number], strips[number] = future.result()
+                report("headers", done, len(headers))
+        footers, submitted = {}, {}
         for number, turn in _choose_orientations(readings).items():
             header, _, confident = readings[number][turn]
             pages[number]["header"] = header or pages[number]["header"]
             pages[number]["confident_header"] = confident
             pages[number]["turn"] = (-1, 1, 0)[turn] if len(readings[number]) > 1 else 0
-            footer_image = margins[number][turn][1]
-            # Read the footer only when the heading has no label: usually one OCR run per page.
-            if footer_image is not None and _header_identity(header, target_language, mapping)[0] == "unknown":
-                footers[number] = pool.submit(_ocr_margin, footer_image)
-        footer_pages = {future: number for number, future in footers.items()}
-        if footer_pages:
-            report("footers", 0, len(footer_pages))
-            for done, future in enumerate(as_completed(footer_pages), 1):
-                number = footer_pages[future]
+            footer_image = strips[number][turn]
+            if footer_image is not None:
+                # Pages with identical strips share the same future and orientation.
+                key = headers[number], turn
+                if key not in submitted:
+                    submitted[key] = pool.submit(_ocr_margin, footer_image)
+                footers[number] = submitted[key]
+        if footers:
+            report("footers", 0, len(footers))
+            for done, (number, future) in enumerate(footers.items(), 1):
                 # Ignore weak OCR hits from the notes on unlabeled pages.
                 pages[number]["footer"] = future.result()[1] + "\n" + pages[number]["footer"]
-                report("footers", done, len(footer_pages))
+                report("footers", done, len(footers))
     for evidence in pages:
         if evidence["thumbnail"]:
             evidence["thumbnail"] = _make_thumbnail_b64(evidence["thumbnail"], evidence["turn"])
@@ -415,8 +442,10 @@ def _compatible(identity, group):
 
 
 def _page_fingerprint(page):
-    pixmap = page.get_pixmap(dpi=72, colorspace=fitz.csGRAY, annots=False)
-    return (pixmap.width, pixmap.height, sha256(pixmap.samples).digest())
+    # Only a match at output resolution, including colour and visible annotations,
+    # may hide a page. Comparing aligned ink alone misses small musical changes.
+    pixmap = page.get_pixmap(dpi=_OCR_DPI, colorspace=fitz.csRGB, annots=True)
+    return pixmap.width, pixmap.height, sha256(pixmap.samples_mv).digest()
 
 
 def _label(group):
@@ -442,6 +471,8 @@ def _same_print(ink, other):
         return False
     (dx, dy), _ = cv2.phaseCorrelate(ink.astype(np.float32), other.astype(np.float32))
     ink = cv2.warpAffine(ink, np.float32([[1, 0, dx], [0, 1, dy]]), (width, height))
+    if not ink.any():
+        return False
     kernel = np.ones((5, 5), np.uint8)
 
     def covered(first, second):
@@ -453,47 +484,41 @@ def _same_print(ink, other):
 def _copies(doc, groups, report=_ignore_progress):
     """Find parts that occur as several copies of one print.
 
-    Returns ({group index: {"of": first copy, "number": n, "count": copies}}, candidates):
-    the copies of every print that occurs more than once, and the pairs of copies.
+    Return exact copy sets and candidate pairs (including merely similar prints).
     """
     labels = Counter(_label(group) for group in groups if group["kind"] == "part")
     inks = {}
-    fingerprints = {}
 
-    def same(first, second):
-        for a, b in zip(groups[first]["pages"], groups[second]["pages"]):
-            for page in (a, b):
-                if page not in fingerprints:
-                    fingerprints[page] = _page_fingerprint(doc[page])
-            if fingerprints[a] == fingerprints[b]:
-                continue
-            for page in (a, b):
-                if page not in inks:
-                    inks[page] = _page_ink(doc[page])
-            if not _same_print(inks[a], inks[b]):
-                return False
-        return True
+    def ink(index):
+        if index not in inks:
+            inks[index] = _page_ink(doc[index])
+        return inks[index]
 
-    prints = []  # [first index, [member indices]]
+    # Only identical renderings share a card. Keep near matches as separate prints,
+    # so a later exact copy of either version can still join the right one.
+    prints = defaultdict(dict)
     candidates = []
     for index, group in enumerate(groups):
         report("copies", index, len(groups))
         if group["kind"] != "part" or labels[_label(group)] < 2:
             continue
-        for first, members in prints:
-            if (_label(groups[first]) == _label(group)
-                    and len(groups[first]["pages"]) == len(group["pages"]) and same(first, index)):
-                members.append(index)
-                identical = all(fingerprints[a] == fingerprints[b]
-                                for a, b in zip(groups[first]["pages"], group["pages"]))
-                candidates.append({"groups": [first, index],
-                                   "reason": "identical_rendering" if identical else "same_print"})
+        pages = group["pages"]
+        versions = prints[(_label(group), len(pages), group["clef"])]
+        signature = tuple(_page_fingerprint(doc[page]) for page in pages)
+        if signature in versions:
+            members = versions[signature]
+            members.append(index)
+            candidates.append({"groups": [members[0], index], "reason": "identical_rendering"})
+            continue
+        for members in versions.values():
+            first = members[0]
+            if all(_same_print(ink(a), ink(b)) for a, b in zip(groups[first]["pages"], pages)):
+                candidates.append({"groups": [first, index], "reason": "same_print"})
                 break
-        else:
-            prints.append((index, [index]))
+        versions[signature] = [index]
     copies = {
-        member: {"of": first, "number": number, "count": len(members)}
-        for first, members in prints if len(members) > 1
+        member: {"of": members[0], "number": number, "count": len(members)}
+        for versions in prints.values() for members in versions.values() if len(members) > 1
         for number, member in enumerate(members, 1)
     }
     report("copies", len(groups), len(groups))
@@ -536,6 +561,9 @@ def analyze_pdf_voices(
             previous = groups[-1] if groups else None
             open_part = (
                 previous is not None
+                and not page["blank"]
+                and _similar_format(page["size"], previous_size)
+                and (previous_total is None or total in (None, previous_total))
                 and previous["kind"] in (("part", "score", "unknown") if title_words else ("part", "score"))
                 # A complete numbered part has no further pages.
                 and (previous_number is None or previous_total is None or previous_number < previous_total)
@@ -546,14 +574,11 @@ def analyze_pdf_voices(
             continuation = (
                 open_part and previous["kind"] != "unknown"
                 and previous_number is not None and number == previous_number + 1
-                and (previous_total is None or (number <= previous_total and total in (None, previous_total)))
                 and ((kind == previous["kind"] and same_label) or (kind == "unknown" and page["number_only"]))
             )
             attached = (
                 not continuation and open_part
                 and kind in ("part", "score", "unknown")
-                and not page["blank"]
-                and _similar_format(page["size"], previous_size)
                 and (number is None or (previous_number is not None and number == previous_number + 1))
                 and (
                     # A different label in the heading starts a part that lacks the title,
@@ -614,6 +639,16 @@ def analyze_pdf_voices(
                 group["needs_review"] = bool(reasons)
                 groups.append(group)
 
+            # A continuation can carry a guessed label or only partly agree with the
+            # first page (e.g. Horn I & III followed by I & II). Keep the evidence visible.
+            if attached or continuation:
+                voice = identity[1]
+                if voice and group["voice"] and voice != group["voice"] and _compatible(identity, group):
+                    if "conflicting_voice" not in group["review_reasons"]:
+                        group["review_reasons"].append("conflicting_voice")
+                if page["doubtful"] and "uncertain_label" not in group["review_reasons"]:
+                    group["review_reasons"].append("uncertain_label")
+                group["needs_review"] = bool(group["review_reasons"])
             group["pages"].append(index)
             group["raw_ocr"].append(page["raw_text"])
             group["turns"].append(page["turn"])
@@ -633,9 +668,6 @@ def analyze_pdf_voices(
                 group["clef"] = clef_names[clef] if clef else ""
             report("clefs", done, len(groups))
         copies, candidates = _copies(doc, groups, report)
-        for index, copy in copies.items():
-            # Copies of one print share its clef, even where a scan hides it.
-            groups[index]["clef"] = groups[copy["of"]]["clef"] or groups[index]["clef"]
         # The same label on different prints is a misread part number or a version that
         # differs in what OCR cannot see. Copies of one print are fine, and so are versions
         # whose clefs were all read and all differ.
@@ -662,6 +694,11 @@ def analyze_pdf_voices(
                 # OCR loses a small roman numeral more easily than the instrument.
                 group["needs_review"] = True
                 group["review_reasons"].append("number_missing")
+            # These headings often include a second name or a transposition on a damaged line.
+            if group["instrument"] in {"Althorn", "Alto Horn", "Bassflügelhorn", "Bass Flugelhorn",
+                                       "Basstrompete", "Bass Trumpet"} and not group["key"]:
+                group["needs_review"] = True
+                group["review_reasons"].append("key_missing")
             clefs = prints[_label(group)] if group["kind"] == "part" else []
             if len(clefs) > 1 and not (all(clefs) and len(set(clefs)) == len(clefs)):
                 group["needs_review"] = True

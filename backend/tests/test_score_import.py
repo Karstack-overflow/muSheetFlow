@@ -64,6 +64,27 @@ class ScoreImportTests(TestCase):
             self.assertEqual(self.upload([("too-big.pdf", pdf())]).status_code, 400)
         self.assertEqual(self.upload([("info.txt", b"no score")]).status_code, 400)
 
+    def test_pdf_and_zip_share_one_upload_budget_in_any_order(self):
+        data = pdf("Horn 2")
+        single = ("files", ("Single.pdf", data))
+        zipped = ("files", ("Set.zip", archive([("Extra.pdf", data)])))
+        for files in ([single, zipped], [zipped, single], [single, ("files", ("More.pdf", data))]):
+            with self.subTest(first=files[0][1][0]), patch("core.score_import.MAX_BYTES", 2 * len(data) - 1):
+                self.assertEqual(self.client.post("/projects/Set/upload", files=files).status_code, 400)
+                self.assertEqual(list(self.project.glob("*.pdf")), [])
+                self.assertFalse((self.project / ".zip-sources").exists())
+        with patch("core.score_import.MAX_BYTES", 2 * len(data)):
+            self.assertEqual(self.client.post("/projects/Set/upload", files=[single, zipped]).status_code, 200)
+
+    def test_encrypted_pdf_or_overlong_name_rejects_batch(self):
+        with fitz.open() as doc:
+            doc.new_page()
+            protected = doc.tobytes(encryption=fitz.PDF_ENCRYPT_AES_256, owner_pw="owner", user_pw="reader")
+        for bad in (("locked.pdf", protected), ("ö" * 130 + ".pdf", pdf())):
+            files = [("files", ("First.pdf", pdf())), ("files", bad)]
+            self.assertEqual(self.client.post("/projects/Set/upload", files=files).status_code, 400)
+            self.assertEqual(list(self.project.glob("*.pdf")), [])
+
     def test_folder_only_uses_ocr_for_voice_but_never_overrides_conflicts(self):
         self.upload([("Klarinetten/Part.pdf", pdf())])
         path = self.project / "Part.pdf"

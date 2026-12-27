@@ -20,6 +20,9 @@ DEFAULT_MAPPING = [
         "English": "Alto Saxophone",
         "Deutsch": "Altsaxophon",
     },
+    {"Term": "althorn, alto horn, cor alto, flicorno contralto", "English": "Alto Horn", "Deutsch": "Althorn"},
+    {"Term": "bassflügelhorn, bass flugelhorn", "English": "Bass Flugelhorn", "Deutsch": "Bassflügelhorn"},
+    {"Term": "basstrompete, bass trumpet, tromba bassa, trompette basse", "English": "Bass Trumpet", "Deutsch": "Basstrompete"},
     {"Term": "bariton, baritone, baritone horn", "English": "Baritone", "Deutsch": "Bariton"},
     {
         "Term": "sopransaxophon, soprano sax, soprano saxophone, sopran-saxophon, sopransax, sopran sax, saxophon sopran",
@@ -38,7 +41,7 @@ DEFAULT_MAPPING = [
     },
     {"Term": "begleitung", "English": "Accompaniment", "Deutsch": "Begleitung"},
     {"Term": "bassoon, fagott, basson, fagotto", "English": "Bassoon", "Deutsch": "Fagott"},
-    {"Term": "cymbals, becken", "English": "Cymbals", "Deutsch": "Becken"},
+    {"Term": "cymbals, becken, cymbales, piatti", "English": "Cymbals", "Deutsch": "Becken"},
     {
         "Term": "direktion, partitur, score, full score, conductor score, partition, partitura",
         "English": "Full Score",
@@ -59,8 +62,8 @@ DEFAULT_MAPPING = [
     },
     {"Term": "glockenspiel, chimes", "English": "Chimes", "Deutsch": "Glockenspiel"},
     # Not terms of Percussion: with one name, two drum parts of the same rhythm look like copies.
-    {"Term": "grosse trommel, gr. trommel, bass drum", "English": "Bass Drum", "Deutsch": "Grosse Trommel"},
-    {"Term": "kleine trommel, kl. trommel, snare drum, side drum", "English": "Snare Drum", "Deutsch": "Kleine Trommel"},
+    {"Term": "grosse trommel, gr. trommel, bass drum, grosse caisse, grancassa", "English": "Bass Drum", "Deutsch": "Grosse Trommel"},
+    {"Term": "kleine trommel, kl. trommel, snare drum, side drum, caisse claire, tamburo piccolo", "English": "Snare Drum", "Deutsch": "Kleine Trommel"},
     {"Term": "guitar, guitarre, gitarre", "English": "Guitar", "Deutsch": "Gitarre"},
     {"Term": "horn, hn., corno, cor, hörner, horns, waldhorn", "English": "Horn", "Deutsch": "Horn"},
     {"Term": "keyboard, keyboards", "English": "Keyboard", "Deutsch": "Keyboard"},
@@ -71,8 +74,9 @@ DEFAULT_MAPPING = [
     },
     {"Term": "kornett, cornet, piston", "English": "Cornet", "Deutsch": "Kornett"},
     {"Term": "lead sheet, leadsheet", "English": "Lead Sheet", "Deutsch": "Lead Sheet"},
+    {"Term": "lyra, bell lyra", "English": "Bell Lyra", "Deutsch": "Lyra"},
     {"Term": "mallets, stabspiele, mallet percussion", "English": "Mallets", "Deutsch": "Mallets"},
-    {"Term": "oboe", "English": "Oboe", "Deutsch": "Oboe"},
+    {"Term": "oboe, hautbois, haut-bois", "English": "Oboe", "Deutsch": "Oboe"},
     {"Term": "pauken, timpani", "English": "Timpani", "Deutsch": "Pauken"},
     {
         "Term": "percussion, perkussion",

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  copyTargets, isExported, isOpenForReview, joinAsCopy, keptPages, matchingOptions, needsReview, removeVoiceGroup, splitVoiceGroup, toReviewGroups, toggleSkipped,
+  copyTargets, groupsForSplit, isExported, isHiddenCopy, isOpenForReview, joinAsCopy, keptPages, matchingOptions,
+  needsReview, removeVoiceGroup, splitVoiceGroup, toReviewGroups, toggleSkipped,
 } from "../src/lib/voiceReview.ts";
 
 const group = (page) => ({ pages: [{ page }], reviewed: true });
@@ -76,6 +77,41 @@ test("typing part of a name offers the closest instrument first", () => {
 const clarinet = (pages, more = {}) => ({
   name: "Klarinette 3", assignment: { instrument: "Klarinette", voice: "3", key: "Bb", clef: "" },
   pages: pages.map((page) => ({ page })), reviewReasons: ["same_label_different_prints"], ...more,
+});
+
+test("open parts need explicit approval, while reviewed and clear assignments go straight to split", () => {
+  const checked = clarinet([0], { reviewed: true });
+  const clear = clarinet([1], { reviewReasons: [] });
+  const excluded = clarinet([2], { excluded: true });
+  const skipped = clarinet([3], { pages: [{ page: 3, skipped: true }] });
+  const groups = [checked, excluded, clear, skipped];
+  assert.deepEqual(groupsForSplit(groups), [checked, clear]);
+  const open = clarinet([4]);
+  assert.equal(groupsForSplit([...groups, open]), null);
+  assert.deepEqual(groupsForSplit([...groups, open], true), [checked, clear, open]);
+  assert.equal(open.reviewed, undefined);
+  assert.equal(groupsForSplit([{ ...clear, review: true }]), null);
+});
+
+test("unassigned parts stay unconfirmed even when a draft marked them reviewed", () => {
+  for (const instrument of ["", " ", "Unknown", "unknown_instrument"]) {
+    const part = clarinet([0], { assignment: { ...clarinet([]).assignment, instrument }, reviewed: true });
+    assert.equal(groupsForSplit([part]), null);
+    assert.deepEqual(groupsForSplit([part], true), [part]);
+    assert.equal(isOpenForReview(part), true);
+  }
+});
+
+test("an open or separately corrected copy cannot hide behind an already reviewed part", () => {
+  const first = clarinet([0], { copySet: 0, copy: { number: 1, count: 2 }, reviewed: true });
+  const copy = clarinet([1], { copySet: 0, copy: { number: 2, count: 2 } });
+  const hidden = (group) => isHiddenCopy(group, [first, group], new Set());
+  assert.equal(hidden(copy), false);
+  assert.equal(groupsForSplit([first, copy]), null);
+  assert.equal(hidden({ ...copy, excluded: true }), true);
+  assert.equal(hidden({ ...copy, reviewed: true }), true);
+  assert.equal(hidden({ ...copy, reviewed: true, assignment: { ...copy.assignment, voice: "2" } }), false);
+  assert.equal(isHiddenCopy({ ...copy, reviewed: true }, [first, copy], new Set([0])), false);
 });
 
 test("a new part starts at the chosen page, right after its group", () => {

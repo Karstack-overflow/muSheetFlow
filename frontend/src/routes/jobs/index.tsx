@@ -62,7 +62,7 @@ function JobsPage() {
               <div className="relative ml-auto flex justify-end gap-1 sm:w-32">
                 {job.result_file && (
                   <Button variant="outline" size="sm" nativeButton={false} render={<a href={zipUrl(job)} download />}>
-                    <Download />{t("jobs.zip")}
+                    <Download />{t(job.zip_outdated ? "jobs.previousZip" : "jobs.zip")}
                   </Button>
                 )}
                 <Button variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-destructive"

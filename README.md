@@ -43,13 +43,33 @@ The CI builds this image after the tests pass and publishes it to the GitHub
 Container Registry of the repository: `latest` for every push to `master`, and
 `1.2.0` and `1.2` for a tag `v1.2.0`. Pull requests only check that it builds.
 
+The production service listens on the host loopback interface by default. **There is
+no login.** For remote access, put an authenticating reverse proxy in front of the
+entire site (including `/api`), use TLS, restrict clients and limit HTTP request
+sizes. Only set `MUSHEETFLOW_BIND` to a host LAN address on a trusted network
+with a suitable firewall. Existing LAN installations must set it before updating.
+
+On a new Linux installation using rootful Docker, run the following as a dedicated
+non-root account. Keep `MUSHEETFLOW_USER` in the Compose `.env` for later updates.
+
+```bash
+mkdir -p data
+printf 'MUSHEETFLOW_USER=%s:%s\n' "$(id -u)" "$(id -g)" >> .env
+```
+
+With the variable unset, the image user is retained (currently root). Back up
+existing mounts before migrating ownership of **all** data, including hidden files.
+Check UID mapping separately for rootless Docker, Docker Desktop and LXC. The
+container needs write access to `/app/data`. Use the same mount for every update.
+
 ```bash
 docker compose -f docker-compose.prod.yml pull     # ghcr.io/karstack-overflow/musheetflow:latest
-docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml up -d --wait
+docker compose -f docker-compose.prod.yml ps
 ```
 
 - App: http://localhost:3000
-- Update: run the same two commands again; the data in `./data` is kept.
+- Update after a [backup](docs/notenwart.md#sicherung-und-wiederherstellung-mit-docker-compose). Run the same commands with the same mount.
 - Another image, such as a version tag or another fork: set
   `MUSHEETFLOW_IMAGE=ghcr.io/<owner>/musheetflow:<tag>` in a `.env` file next to
   the compose file.
@@ -61,6 +81,11 @@ or log in on the server first with a token that may read packages:
 `docker login ghcr.io -u <github user>`.
 
 ### Docker on ARM64
+
+Use `sha-<short-commit>` on AMD64 and `arm64-<short-commit>` on ARM64 to
+select a tested build. Pin a digest for immutable deployments. Manually publishing
+a feature build on ARM64 updates only its commit tag. The rolling tag follows
+the default branch.
 
 The native ARM64 image is published as `ghcr.io/karstack-overflow/musheetflow:arm64`.
 To use it with production Compose, set `MUSHEETFLOW_IMAGE=ghcr.io/karstack-overflow/musheetflow:arm64`

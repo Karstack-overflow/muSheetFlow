@@ -23,7 +23,7 @@ PDFs oder ZIPs ins Fenster ziehen oder auf **PDF oder ZIP hinzufügen** klicken.
 
 - Ein Konzertordner mit mehreren Werken wird nicht nach Titeln getrennt. Lege pro Werk ein Projekt an.
 - Lade nicht den ganzen Satz und zusätzlich die gleichen Einzelstimmen hoch, sonst sind sie doppelt im ZIP.
-- Aus einem ZIP werden die PDFs übernommen, andere Dateien übersprungen. Das ZIP selbst bewahrst du getrennt auf. Erlaubt sind 2 000 Einträge pro ZIP und 512 MiB entpackte PDFs pro Upload. Ist ein PDF fehlerhaft, wird nichts übernommen.
+- Aus einem ZIP werden die PDFs übernommen, andere Dateien übersprungen. Das ZIP selbst bewahrst du getrennt auf. Erlaubt sind 2 000 Einträge pro ZIP und insgesamt 512 MiB PDFs pro Upload. Einzelne PDFs und entpackte Dateien zählen zusammen. Teile grössere Uploads auf. PDF-Dateinamen dürfen bis zu 220 UTF-8-Bytes lang sein. Ist ein PDF fehlerhaft, wird nichts übernommen.
 
 Unter **Angaben zum Werk** trägst du Titel, Komponist, Arrangeur, Verlag und Archiv-ID ein. Oben steht, was noch leer ist. Beim Erstellen des ZIP siehst du die Angaben noch einmal zur Kontrolle.
 
@@ -45,12 +45,16 @@ Der Zuschnitt ist keine sichere Schwärzung. In den PDFs im Projekt können auss
 
 Beim Satz **Nach Stimmen trennen** wählen. Während der Erkennung kannst du in der App woanders weiterarbeiten, der Browser-Tab muss aber offen bleiben.
 
+Bei Scans liest die App schon während der Vorschau die Kopfzeilen. Gleiche Kopf- und Fusszeilen werden innerhalb dieses Durchgangs nur einmal gelesen. Die Seiten bleiben einzeln prüfbar.
+
 Sicher erkannte Stimmen sind zugeklappt, offene sind aufgeklappt und nennen den Grund. **Nächste offene Stimme** springt weiter.
 
 1. Seitenbilder und Angaben vergleichen. Ein Klick auf ein Bild zeigt die ganze Seite gross. Mit den Pfeilen blätterst du weiter.
 2. **Instrument**, **Stimme**, **Stimmung** und **Notenschlüssel** korrigieren. Du kannst aus der Liste wählen oder eigene Werte tippen. Was nicht auf den Noten steht, bleibt leer.
 3. **Als geprüft markieren**. Die Stimme klappt zu.
-4. **… Stimmen erstellen**. Damit gelten auch die noch offenen Stimmen als geprüft.
+4. **… Stimmen erstellen**. Sind noch Stimmen offen, zeigt die App die betroffenen Seiten und Zuordnungen. Wähle **Zurück zur Prüfung** für Korrekturen oder **Bestätigen und erstellen**, wenn die Liste stimmt. Eine Stimme ohne Instrument bleibt unbestätigt. Im Schritt **ZIP** erhältst du dafür einen Vorschlag.
+
+Prüfe bei einer Warnung auch die Folgeseiten. Steht etwa auf Blatt 1 „Horn I & III“ und auf Blatt 2 „Horn I & II“, vergleiche die Überschriften vor dem Bestätigen.
 
 Stimmen die Seiten nicht, helfen diese Knöpfe:
 
@@ -63,13 +67,17 @@ Stimmen die Seiten nicht, helfen diese Knöpfe:
 | Stimme soll gar nicht erstellt werden | **PDF erstellen** abwählen |
 | Exemplar nicht als gleicher Druck erkannt | **Weiteres Exemplar von S. …**, vorher die Noten vergleichen |
 
-Leere Seiten, Titelblätter, Instrumentenlisten und Werbung werden erkannt und nicht erstellt. Gedruckte Mehrfachexemplare erscheinen als eine Stimme.
+Leere Seiten, Titelblätter, Instrumentenlisten und Werbung werden erkannt und nicht erstellt. Nur bei gleichem Notenschlüssel und identischem Seitenbild erscheinen mehrere Exemplare als eine Stimme. Ähnliche Scans bleiben einzeln ausgewählt. Vergleiche bei gleicher Beschriftung auch kleine Unterschiede und handschriftliche Einträge in der grossen Vorschau. In alten Entwürfen bleibt die frühere Auswahl erhalten. Prüfe dort die weiteren Exemplare einzeln.
 
 Die Prüfung wird laufend als Entwurf gespeichert. **Prüfung fortsetzen** öffnet ihn wieder. Bearbeite einen Satz nicht in mehreren Fenstern gleichzeitig.
 
 ### Einzelne Stimme zuweisen oder korrigieren
 
 Enthält ein PDF nur eine Stimme, klappst du unter **Stimmen** die Zeile auf, trägst die Angaben ein und wählst **Übernehmen**. So korrigierst du auch eine bereits getrennte Stimme. Ohne Angaben schlägt die App im Schritt **ZIP** ein Instrument vor.
+
+### Kombinierte Stimmen
+
+Bei „Flöte 1 / Piccolo“ oder „Tenorhorn 3 / Bariton“ schlägt die Prüfung beide Instrumente zusammen vor. Vergleiche die Nummer und die Stimmung. Die gemeinsame Stimme ergibt ein PDF. Eigene Registerordner für diese Bezeichnungen legst du wie sonst unter **Instrumente** fest.
 
 ### Schreibweise merken
 
@@ -84,13 +92,21 @@ Beim Öffnen des Schritts **ZIP** werden die fertigen Stimmen berechnet. Unverä
 3. **ZIP erstellen** wählen, die Angaben zum Werk kontrollieren (**Ändern** korrigiert sie) und mit **Weiter zum Inhalt** Ordner und Dateinamen ansehen. Auf Wunsch kommt das unveränderte Original mit hinein.
 4. **ZIP herunterladen**.
 
+Änderst du danach eine Zuordnung oder die Auswahl, erstelle das ZIP neu. Die bisherige Datei ist in der Auftragsliste als **Früheres ZIP** gekennzeichnet. Das neue ZIP ersetzt sie erst nach erfolgreicher Erstellung.
+
 Vorsortierte Stimmen aus einem ZIP bestätigt die App nur, wenn zwei Quellen übereinstimmen und eine davon aus dem PDF selbst stammt. Ordner und Dateiname allein sind nur ein Vorschlag.
+
+Fehlt beim Speichern eine Stimme in der Liste oder passt ein PDF nicht zur Stimme, bleibt der bisherige Stand erhalten. Notiere deine letzten Änderungen, öffne den Schritt **ZIP** erneut und prüfe die Liste. Nach einem Update kann die erste neue Verarbeitung länger dauern, weil ältere Ergebnisse einmal neu berechnet werden.
 
 Die Seitengrösse musst du nicht noch einmal einstellen. **Automatisch (wie vorbereitet)** übernimmt sie aus dem Schritt **Vorbereiten**: Ein halbes A3 wird A4, ein halbes A4 wird A5 quer. Etwas grössere Noten wie Konzertformat kommen auf A4.
 
 Unter **Darstellung der Noten** stellst du bei Bedarf Seitengrösse, Kontrast und Qualität ein. **Immer A4 hoch** oder **Immer A4 quer** vergrössert kleine Noten auf A4. **Genau wie zugeschnitten** übernimmt den Ausschnitt ohne Anpassung. Projekte aus früheren Versionen behalten ihre bisherige Einstellung. Mit **Neu verarbeiten** werden die Stimmen neu berechnet.
 
+Für digitale Vorlagen wähle **Genau wie zugeschnitten** und schalte alle Bildkorrekturen einschliesslich Leerseitenentfernung aus. Entferne gegebenenfalls alte Dreh-, Teilungs- und Zuschnitteinstellungen. Dadurch bleiben Vektoren, Text und Anmerkungen erhalten. Reine Scans erhalten in diesem Fall keine neue Textebene. Der Zuschnitt in der Vorbereitung kann Inhalte nur ausblenden. Verwende ihn nie zum Schwärzen vertraulicher Angaben. Bei aktiver Bildbearbeitung bleiben farbige Markierungen auch mit Auto-Kontrast farbig, werden aber ins Seitenbild eingebettet.
+
 **Fertige Noten** listet die Ergebnisse aller Projekte. Dort lädst du frühere ZIPs wieder herunter.
+Wenn du ein Projekt löschst und die Ergebnisse behältst, bleiben sie hier erhalten. Ein neues Projekt
+mit demselben Namen startet ohne die bisherigen Zuordnungen und Ausschlüsse.
 
 ### Ordner, Dateinamen und Auswahllisten
 
@@ -162,6 +178,10 @@ Alles liegt im Datenverzeichnis `data` auf deinem Server. Eine Datenbank gibt es
 
 ## Sicherung und Wiederherstellung mit Docker Compose
 
+Die Produktivkonfiguration bindet Port 3000 standardmässig an `127.0.0.1`. Für den bisherigen Zugriff aus dem Vereinsnetz vor dem Update in `.env` die geschützte LAN-Adresse des Servers als `MUSHEETFLOW_BIND` eintragen. Die App hat keine Anmeldung. Über das Internet nur mit vorgeschalteter Anmeldung und HTTPS für **alle** Pfade betreiben. Der [Installationsabschnitt](../README.md#run-with-docker-production) erklärt den Betrieb mit einem eigenen Benutzer.
+
+Die folgenden Befehle gelten für den Ordner `./data` der Produktionsdatei. Prüfe bei bisherigen Installationen vorher den tatsächlichen Speicherort. Ein benanntes Docker-Volume musst du separat sichern und beim Wechsel wieder einbinden. Notiere für die Rückkehr zur vorherigen Version den Image-Digest und sichere die Konfiguration einschliesslich `.env` getrennt.
+
 Vor einem Update laufende Verarbeitungen abwarten und das **gesamte** Datenverzeichnis sichern, auch die versteckten Ordner. Die Sicherung enthält deine Noten. Beschränke den Zugriff und bewahre eine Kopie auf einem anderen Gerät auf.
 
 ```bash
@@ -171,4 +191,19 @@ tar -czf "../musheetflow-$(date +%Y%m%d-%H%M%S).tar.gz" data
 docker compose -f docker-compose.prod.yml start
 ```
 
-Zum Wiederherstellen den Dienst stoppen, das vorhandene Verzeichnis `data` umbenennen und die Sicherung im Installationsverzeichnis entpacken. Den Dienst starten und ein Projekt, einen Entwurf und ein ZIP kontrollieren. Die umbenannte Kopie erst danach löschen.
+Für ein Update nach der Sicherung im selben Verzeichnis `docker compose -f docker-compose.prod.yml pull` und dann `docker compose -f docker-compose.prod.yml up -d --wait` ausführen. Für einen festen Stand `MUSHEETFLOW_IMAGE` auf das Image mit Digest setzen. Bei ARM64 das native Image wählen.
+
+Zum Wiederherstellen die Konfiguration und den passenden Image-Stand bereitlegen. Zuerst eine Probe mit einer Kopie auf einem getrennten System machen. Den Sicherungsnamen anpassen und den Ablauf bei einem Fehler abbrechen.
+
+```bash
+set -e
+backup=../musheetflow-JJJJMMTT-HHMMSS.tar.gz
+tar -tzf "$backup" >/dev/null
+docker compose -f docker-compose.prod.yml stop
+if [ -d data ]; then mv data "data-vor-restore-$(date +%Y%m%d-%H%M%S)"; fi
+tar -xzf "$backup"
+docker compose -f docker-compose.prod.yml up -d --wait
+docker compose -f docker-compose.prod.yml ps
+```
+
+Prüfe die Schreibrechte des Dienstbenutzers, ein Original, einen Entwurf und einen ZIP-Download. Erst danach die umbenannte Kopie aufräumen. Ein unterbrochener Job kann einen Neustart der Verarbeitung benötigen. Der Healthcheck prüft die Weboberfläche und die API, keine OCR oder Datenintegrität.

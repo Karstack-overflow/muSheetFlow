@@ -1,5 +1,6 @@
 """Projects where every PDF is a piece of its own: choice, recognition, review and ZIP."""
 from hashlib import sha256
+from datetime import datetime, timezone
 import io
 import json
 import unittest
@@ -190,6 +191,32 @@ class PieceProjectTests(unittest.TestCase):
         self.assertEqual(list((self.project / ".piece-details").iterdir()), [])
         self.upload(a=piece(PART, title("Winterabend")))
         self.assertEqual(self.pieces()["a.pdf"]["title"]["value"], "")
+
+    def test_reusing_a_project_name_keeps_the_previous_zip_separate_even_after_restart(self):
+        self.create()
+        self.upload(a=piece(PART))
+        self.assertEqual(self.client.post("/projects/Trompete/export", json={"crop": CROP}).status_code, 409)
+        first = self.export()
+        download = f"/jobs/{first['id']}/download"
+        original_zip = self.client.get(download).content
+        self.assertEqual(self.client.delete("/projects/Trompete").status_code, 200)
+        self.create(workflow="parts")
+        api.jobs_db.clear()
+        api_jobs.load_jobs()
+        self.assertIsNone(self.client.get("/projects/Trompete/processing").json()["job"])
+        self.assertEqual(self.client.delete("/projects/Trompete?delete_jobs=true").status_code, 200)
+        self.assertEqual(self.client.get(download).content, original_zip)
+
+    def test_two_exports_in_one_second_show_the_last_zip(self):
+        self.create()
+        self.upload(a=piece(PART))
+        with patch("api.datetime") as clock:
+            clock.now.side_effect = [datetime(2026, 10, 25, 1, 30, 0, us, tzinfo=timezone.utc) for us in (11000, 36000)]
+            self.export()
+            self.enter("a.pdf", title="Correction")
+            latest = self.export()
+        self.assertEqual(self.client.get("/projects/Trompete/processing").json()["job"]["id"], latest["id"])
+        self.assertEqual(list(self.unzip(latest)), ["Correction.pdf"])
 
     def test_zip_holds_one_pdf_per_piece_with_metadata(self):
         self.create()

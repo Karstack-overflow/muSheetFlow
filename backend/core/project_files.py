@@ -3,7 +3,6 @@ from contextlib import contextmanager
 import fcntl
 import os
 from pathlib import Path
-import shutil
 from tempfile import NamedTemporaryFile
 
 import pymupdf as fitz
@@ -16,16 +15,22 @@ def pdf_filename(filename):
     )
 
 
-def save_uploaded_pdf(stream, target):
+def save_uploaded_pdf(stream, target, *, limit=None):
     # Link a complete file atomically. The target is never overwritten, even
     # when two uploads use the same name at the same time.
     with NamedTemporaryFile(dir=target.parent) as temp:
-        shutil.copyfileobj(stream, temp)
+        size = 0
+        while chunk := stream.read(1024 * 1024):
+            size += len(chunk)
+            if limit is not None and size > limit:
+                raise ValueError("PDF upload size limit exceeded")
+            temp.write(chunk)
         temp.flush()
         with fitz.open(temp.name) as document:
             if not document.is_pdf or document.needs_pass or not document.page_count:
                 raise ValueError("Upload must be a readable, non-empty PDF")
         os.link(temp.name, target)
+        return size
 
 
 def split_source_marker(project_path, filename):

@@ -22,26 +22,37 @@ def _page_assignments(groups, page_count):
     return assignments
 
 
+def _open_group(group):
+    """Match the initial selection and open cases in the split review."""
+    if group.get("kind") in {"cover", "instrument_list", "advertisement", "blank"}:
+        return False
+    if (group.get("copy") or {}).get("number", 1) > 1:
+        return False
+    missing = group["instrument"].strip().casefold() in {"", "unknown", "unknown_instrument"}
+    return missing or bool(group.get("needs_review") or group.get("review_reasons"))
+
+
 def benchmark(pdf, language, expected=None):
     start = perf_counter()
     analysis = analyze_pdf_voices(str(pdf), target_language=language, include_thumbnails=False)
     elapsed = perf_counter() - start
     groups = [
-        {field: group[field] for field in ("instrument", "voice", "key", "pages", "kind") if field in group}
+        {field: group[field] for field in ("instrument", "voice", "key", "clef", "pages", "kind") if field in group}
         for group in analysis["groups"]
     ]
     unknown = [page for group in analysis["groups"] if group.get("kind", "unknown") == "unknown" and group["instrument"] == "Unknown_Instrument"
                for page in group["pages"]]
     labels = Counter((g["instrument"], g["voice"], g["key"]) for g in groups
                      if g.get("kind", "part") == "part" and g["instrument"] != "Unknown_Instrument")
+    open_groups = [group for group in analysis["groups"] if _open_group(group)]
     report = {
         "page_count": analysis["page_count"],
         "detected_parts": [dict(zip(("instrument", "voice", "key"), label))
                            for label in labels],
         "groups": groups,
         "unknown_pages": unknown,
-        "review_pages": [page for group in analysis["groups"] if group.get("needs_review")
-                         for page in group["pages"]],
+        "review_group_count": len(open_groups),
+        "review_pages": [page for group in open_groups for page in group["pages"]],
         "inferred_continuation_pages": [page for group in analysis["groups"]
                                         for page in group.get("inferred_pages", [])],
         "potential_duplicates": analysis.get("duplicate_candidates", [
@@ -56,7 +67,12 @@ def benchmark(pdf, language, expected=None):
         reference = _page_assignments(expected["groups"], analysis["page_count"])
         if any(assignment is None for assignment in reference):
             raise ValueError("The reference must assign every page exactly once")
-        report["manual_corrections"] = sum(a != b for a, b in zip(actual, reference))
+        wrong = {i for i, (a, b) in enumerate(zip(actual, reference)) if a != b}
+        clefs = {page: group.get("clef", "") for group in groups for page in group["pages"]}
+        for group in expected["groups"]:
+            if "clef" in group:
+                wrong.update(page for page in group["pages"] if clefs.get(page) != group["clef"])
+        report["manual_corrections"] = len(wrong)
     return report
 
 

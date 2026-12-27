@@ -36,6 +36,7 @@ export function JobStatus({ job }: { job: Job }) {
     case "processing":
       return <ToneBadge tone="busy">{t("status.processing")}{!!job.total && ` ${job.progress}/${job.total}`}</ToneBadge>;
     case "completed":
+      if (job.zip_outdated) return <WarningBadge>{t("status.zipOutdated")}</WarningBadge>;
       return <SuccessBadge>{t("status.completed")}</SuccessBadge>;
     case "failed":
       return <ToneBadge tone="error" title={job.error}>{t("status.failed")}</ToneBadge>;

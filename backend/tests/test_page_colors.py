@@ -67,3 +67,43 @@ class PageColorTests(unittest.TestCase):
         self.assertEqual(colorspace, 3)
         red, _, blue = np.asarray(page).mean(axis=(0, 1))
         self.assertGreater(red, blue + 20)
+
+    def test_automatic_contrast_preserves_a_coloured_mark(self):
+        _write_pdf(self.pdf, (235, 235, 235))
+        with fitz.open(self.pdf) as doc:
+            page = doc[0]
+            note = page.add_rect_annot((100, 80, 120, 100))
+            note.set_colors(stroke=(1, 0, 0), fill=(1, 0, 0))
+            note.update()
+            doc.saveIncr()
+        colorspace, page, _, _ = _process(self.pdf, auto_deskew_after=False, output_format="As cropped")
+        self.assertEqual(colorspace, 3)
+        red, green, blue = page.getpixel((round(110 * processor.DPI / 72), round(90 * processor.DPI / 72)))
+        self.assertGreater(red, max(green, blue) + 150)
+
+    def test_no_image_processing_keeps_text_vectors_annotations_and_page_order(self):
+        with fitz.open() as doc:
+            for label in ("First", "Second"):
+                page = doc.new_page(width=240, height=300)
+                page.insert_text((30, 50), label)
+                page.draw_line((20, 70), (220, 70), width=0.25)
+                page.add_ink_annot([[(50, 80), (120, 90)]])
+            doc.set_metadata({"title": "Synthetic"})
+            doc.save(self.pdf)
+        original = self.pdf.read_bytes()
+        options = dict(auto_contrast=False, auto_deskew_after=False, output_format="As cropped")
+        with patch.object(processor, "add_heading_text") as ocr:
+            output, preview = processor.process_pdf_document_pct(self.pdf, **options)
+            ocr.assert_not_called()
+        self.assertEqual(self.pdf.read_bytes(), original)
+        self.assertEqual(preview.mode, "RGB")
+        with fitz.open(stream=output, filetype="pdf") as doc:
+            self.assertEqual(doc.metadata["title"], "Synthetic")
+            self.assertEqual([page.get_text().strip() for page in doc], ["First", "Second"])
+            for page in doc:
+                self.assertFalse(page.get_images())
+                self.assertTrue(page.get_drawings())
+                self.assertEqual(page.first_annot.type[1], "Ink")
+        with patch.object(processor, "add_heading_text") as ocr:
+            _process(self.pdf, crop_w=80, **options)
+            self.assertEqual(ocr.call_count, 2)

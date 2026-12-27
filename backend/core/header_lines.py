@@ -9,7 +9,7 @@ import pymupdf as fitz
 import pytesseract
 
 from core.part_labels import fold
-from core.processor import auto_deskew_cropped, first_print, ocr_input, pdf_page_to_image
+from core.processor import OCR_SLOTS, auto_deskew_cropped, first_print, ocr_input, pdf_page_to_image
 
 _DPI = 300
 _OCR_LANGUAGES = "deu+eng+ita+fra"
@@ -250,8 +250,11 @@ def _header_end(gray):
 
 
 def _ocr_lines(header, page_height, layout, is_part):
-    data = pytesseract.image_to_data(ocr_input(header), lang=_OCR_LANGUAGES, config=f"--psm {layout} --dpi {_DPI}",
-                                     output_type=pytesseract.Output.DICT)
+    with OCR_SLOTS:
+        data = pytesseract.image_to_data(
+            ocr_input(header), lang=_OCR_LANGUAGES, config=f"--psm {layout} --dpi {_DPI}",
+            output_type=pytesseract.Output.DICT, timeout=60,
+        )
     rows = {}
     for i, text in enumerate(data["text"]):
         text = text.strip().replace("ı", "i")  # An "i" whose dot is lost, in none of the languages.

@@ -20,6 +20,7 @@ _DRUM_PARTS = {"Schlagzeug", "Drum Set", "Percussion"}
 # Instruments whose last or first word names another one. Unless a mapping has a term for
 # them they stay unread, so that nobody files an English horn as a horn unnoticed.
 _OTHER_INSTRUMENTS = (
+    "bass trumpet", "trompette basse", "tromba bassa", "alto horn", "bass flugelhorn",
     "bass drum", "tenor drum", "bass guitar", "string bass", "bass saxophone", "bass flute", "alto flute",
     "contrabass clarinet", "contra alto clarinet", "contralto clarinet", "tenor tuba",
     "english horn", "cor anglais", "tenor horn", "basset horn", "post horn",
@@ -439,6 +440,36 @@ def read_label(lines, target_language, mapping, ignore=frozenset()):
     doubtful = (any(label.guessed for label in labels) or len(voices) > 1 or len(keys) > 1
                 or bool(unread) or incomplete)
     return (instruments.pop(), "+".join(numbers), keys.pop() if len(keys) == 1 else ""), doubtful
+
+
+def combined_label(lines, language, mapping, ignore=frozenset()):
+    """Suggest common doublings only when both instruments are explicitly joined.
+
+    Keep the usual single-instrument parser strict. This proposal is for review,
+    never for automatic confirmation of imported files.
+    """
+    for line in lines:
+        if not re.search(r"[/+&–-]", line):
+            continue
+        halves = re.split(r"[/+&–-]", line)
+        if len(halves) != 2:
+            continue
+        left, right = (find_labels([half], language, mapping, ignore) for half in halves)
+        if len(left) != 1 or len(right) != 1:
+            continue
+        a, b = left[0], right[0]
+        if a.nested or b.nested or a.fuzzy or b.fuzzy:
+            continue
+        pair = {a.instrument, b.instrument}
+        if pair not in ({"Flöte", "Piccolo"}, {"Flute", "Piccolo"},
+                        {"Tenorhorn", "Bariton"}, {"Tenorhorn", "Baritone"}):
+            continue
+        if (a.voice and b.voice and a.voice != b.voice) or (a.key and b.key and a.key != b.key):
+            continue
+        if a.instrument in {"Piccolo", "Bariton", "Baritone"}:
+            a, b = b, a
+        return f"{a.instrument} + {b.instrument}", a.voice or b.voice, a.key or b.key
+    return None
 
 
 def part_label(lines, target_language, mapping):

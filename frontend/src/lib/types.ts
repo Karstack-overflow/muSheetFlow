@@ -3,12 +3,14 @@ export type Job = {
   project: string
   /** Missing in jobs of older versions. */
   created_at?: string
+  detached?: boolean
   status: string
   progress: number
   total: number
   target_language: "Deutsch" | "English"
   error?: string
   result_file?: string
+  zip_outdated?: boolean
   /** How the pages were drawn. Missing in jobs of older versions. */
   page_settings?: Record<string, unknown>
   /** Jobs of projects with one part and many pieces, and the state of the pieces their ZIP was made from. */

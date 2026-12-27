@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, FileX, Merge, RotateCcw, Scissors, ZoomIn } from "lucide-react";
 import type { partAssignmentOptions } from "@/lib/constants";
 import type { VoiceAssignment } from "@/lib/types";
-import { isExported, isOpenForReview, keptPages, pageRange, type ReviewGroup } from "@/lib/voiceReview";
+import { hasInstrument, isExported, isOpenForReview, keptPages, pageRange, type ReviewGroup } from "@/lib/voiceReview";
 import { cn } from "@/lib/utils";
 import PartAssignmentFields from "../PartAssignmentFields";
 import RememberTerm from "../RememberTerm";
@@ -105,7 +105,7 @@ export default function VoiceGroupCard({
   const open = isOpenForReview(group);
   const expanded = toggled ?? (open || showAll);
   const { instrument } = group.assignment;
-  const unresolved = !group.excluded && !instrument.trim();
+  const unresolved = !group.excluded && !hasInstrument(group.assignment);
   const skipped = group.pages.length - keptPages(group).length;
   const flagged = group.review || !!group.reviewReasons?.length;
   const hints = [

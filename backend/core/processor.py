@@ -1,4 +1,5 @@
 import os
+from threading import BoundedSemaphore
 
 # Tesseract starts one OpenMP thread per core for every call. Parallel calls then compete
 # for the cores and run many times slower than with one thread each.
@@ -17,6 +18,11 @@ import math
 Image.MAX_IMAGE_PIXELS = None
 
 
+# Share the OCR budget across simultaneous analyses, title recognition and exports.
+OCR_WORKERS = min(4, os.cpu_count() or 1)
+OCR_SLOTS = BoundedSemaphore(OCR_WORKERS)
+
+
 # Resolution of the finished pages.
 DPI = 300
 
@@ -28,13 +34,15 @@ def pdf_page_to_image(page, dpi=DPI):
     return Image.frombytes("RGB", (pix.width, pix.height), pix.samples_mv)
 
 
-def without_unused_color(image_pil):
-    """A page without any color as a grayscale image: the same pixels in a third of the data."""
-    pixels = np.asarray(image_pil)
+def _grayscale_rgb(image):
+    pixels = np.asarray(image)
     red = pixels[..., 0]
-    if np.array_equal(red, pixels[..., 1]) and np.array_equal(red, pixels[..., 2]):
-        return image_pil.getchannel("R")
-    return image_pil
+    return np.array_equal(red, pixels[..., 1]) and np.array_equal(red, pixels[..., 2])
+
+
+def without_unused_color(image_pil):
+    """Keep the same pixels in a third of the data when a page has no color."""
+    return image_pil.getchannel("R") if _grayscale_rgb(image_pil) else image_pil
 
 
 def ocr_input(image):
@@ -140,7 +148,11 @@ def enhance_contrast(image_pil):
         stretched = (luminance - darkest) * _MAX_LUMINANCE // (lightest - darkest)
         return round((stretched / _MAX_LUMINANCE) ** _GAMMA * 255)
 
-    return gray.point([stretch(tone) for tone in range(256)])
+    curve = [stretch(tone) for tone in range(256)]
+    # Use one curve for all channels so coloured pencil marks remain visible.
+    if image_pil.mode == "RGB" and not _grayscale_rgb(image_pil):
+        return image_pil.point(curve * 3)
+    return gray.point(curve)
 
 
 def is_blank_page(image_pil, threshold=220, min_ink_pct=0.005):
@@ -261,7 +273,8 @@ def read_header_ocr(image_pil):
     _, thresh = cv2.threshold(cv_img, 150, 255, cv2.THRESH_BINARY)
     # psm 4: Assume a single column of text of variable sizes (oder 6 für uniform block).
     # Das ist extrem viel schneller als der standard (psm 3), der das ganze Bild analysiert.
-    return pytesseract.image_to_string(ocr_input(thresh), lang="eng+deu+ita+fra", config="--psm 4")
+    with OCR_SLOTS:
+        return pytesseract.image_to_string(ocr_input(thresh), lang="eng+deu+ita+fra", config="--psm 4", timeout=60)
 
 
 def extract_instrument_name_ocr(image_pil, target_language="English"):
@@ -321,8 +334,9 @@ def add_heading_text(page_pdf, image_pil):
     """Make title, credits and part label searchable. OCR of the staves takes most of the
     processing time and only yields stray letters."""
     heading = image_pil.crop((0, 0, image_pil.width, int(image_pil.height * _HEADING_SHARE)))
-    text = pytesseract.image_to_pdf_or_hocr(
-        ocr_input(heading), extension="pdf", lang="eng+deu+ita", config="-c textonly_pdf=1")
+    with OCR_SLOTS:
+        text = pytesseract.image_to_pdf_or_hocr(
+            ocr_input(heading), extension="pdf", lang="eng+deu+ita", config="-c textonly_pdf=1", timeout=60)
     with fitz.open(stream=text, filetype="pdf") as text_doc:
         page_pdf.show_pdf_page(fitz.Rect(0, 0, page_pdf.rect.width, heading.height * 72 / DPI), text_doc, 0)
 
@@ -348,6 +362,13 @@ def process_pdf_document_pct(
     with fitz.open(pdf_path) as pdf_document, fitz.open() as output_pdf:
         if preparation:
             preparation.apply(pdf_document)
+        if (output_format.casefold() == "as cropped" and (crop_x, crop_y, crop_w, crop_h) == (0, 0, 100, 100)
+                and not (base_rotation or do_split or auto_deskew_after or auto_contrast
+                         or remove_white_pages or auto_tight_crop)):
+            # The review still needs one rendered preview. Keep the actual pages and their text layers.
+            first_page = pdf_page_to_image(pdf_document[0])
+            return pdf_document.tobytes(garbage=3, deflate=True), first_page
+
         for page in pdf_document:
             sheet = rotate_page(without_unused_color(pdf_page_to_image(page, dpi=DPI)), base_rotation)
             for image in split_image_vertically(sheet) if do_split and is_landscape(sheet) else [sheet]:

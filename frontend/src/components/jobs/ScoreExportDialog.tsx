@@ -112,14 +112,15 @@ export default function ScoreExportDialog({
     }
   };
   const exportMutation = useMutation({
+    scope: { id: `job-results-${jobId}` },
     mutationFn: async (plan: { data: Preview; payload: Payload }) => {
       // Keep the corrections, review marks and selection behind this ZIP in the job,
       // so the review shows them again after a reload or for a later ZIP.
       await api.post(`${jobUrl}/results`, results);
       return api.post(`${jobUrl}/finalize`, { ...plan.payload, preview_id: plan.data.preview_id });
     },
-    onSuccess: async () => {
-      await keepDetails();
+    onSuccess: async ({ data }) => {
+      if (!data.detached) await keepDetails();
       setOpen(false);
       onComplete(results);
     },

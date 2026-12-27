@@ -11,6 +11,7 @@ import PagePreview from "../PagePreview";
 import { ReviewSummary, SuccessBadge, WarningBadge } from "../StatusBadges";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
 import { Label } from "../ui/label";
 import { Progress, ProgressLabel } from "../ui/progress";
 import {
@@ -20,7 +21,8 @@ import {
 import { queryClient } from "@/main";
 import { api, API_BASE_URL, serverMessage } from "@/lib/api";
 import {
-  assignmentName, copyTargets, isExported, isFurtherCopy, isOpenForReview, joinAsCopy, keptPages, pageRange, removeVoiceGroup,
+  assignmentName, copyTargets, groupsForSplit, hasInstrument, isExported, isFurtherCopy, isHiddenCopy, isOpenForReview,
+  joinAsCopy, keptPages, pageRange, removeVoiceGroup,
   splitVoiceGroup, toggleSkipped, toReviewGroups, type ReviewGroup,
 } from "@/lib/voiceReview";
 import type { VoiceAnalysis, VoiceAssignment, VoiceReviewDraft } from "@/lib/types";
@@ -44,15 +46,13 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
   const [groups, setGroups] = useState(initial.groups);
   const [preview, setPreview] = useState<{ group: ReviewGroup; start: number } | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const [saved, setSaved] = useState(initial);
-  // Copy sets shown as one card per copy; all others show only their first copy.
+  // Copy sets explicitly expanded by the reviewer.
   const [separateSets, setSeparateSets] = useState(initial.separateSets);
 
-  // A further copy hides behind the card of its first copy while that card exists.
-  const hidden = (g: ReviewGroup, all: ReviewGroup[]) =>
-    isFurtherCopy(g) && g.copySet !== undefined && !separateSets.has(g.copySet)
-    && all.some((h) => h.copySet === g.copySet && h.copy?.number === 1);
+  const hidden = (g: ReviewGroup, all: ReviewGroup[]) => isHiddenCopy(g, all, separateSets);
   // The group and the hidden copies behind its card, which follow its name and fields.
   const withHiddenCopies = (groupIdx: number, all: ReviewGroup[]) => {
     const group = all[groupIdx];
@@ -245,31 +245,35 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
     return { ok: true, message: "" };
   }, [groups, pageCount, t]);
 
-  const handleSplit = () => {
-    const payload = groups
-      .filter(isExported)
-      .map((g) => ({
-        name: g.name.trim() || "Voice",
-        pages: keptPages(g).map((p) => p.page),
-        // The server ignores an assignment without instrument; the export job then suggests one by OCR.
-        assignment: Object.fromEntries(
-          PART_ASSIGNMENT_FIELDS.map((field) => [field, g.assignment[field].trim()]),
-        ) as VoiceAssignment,
-      }));
+  const handleSplit = (acceptOpen = false) => {
+    const selected = groupsForSplit(groups, acceptOpen);
+    if (!selected) {
+      setConfirming(true);
+      return;
+    }
+    setConfirming(false);
+    const payload = selected.map((g) => ({
+      name: g.name.trim() || "Voice",
+      pages: keptPages(g).map((p) => p.page),
+      assignment: hasInstrument(g.assignment) ? Object.fromEntries(
+        PART_ASSIGNMENT_FIELDS.map((field) => [field, g.assignment[field].trim()]),
+      ) as VoiceAssignment : undefined,
+    }));
     split({ projectName: project, filename, groups: payload, sourceRevision });
   };
 
   const duplicates = groups.filter(isFurtherCopy).length;
   const parts = groups.filter(isExported).length;
-  const openGroups = groups.filter((group) => !hidden(group, groups) && isOpenForReview(group)).length;
+  const openGroups = groups.filter(isOpenForReview);
+  const splitDisabled = isSplitting || saveDraft.isPending || !validation.ok;
 
   return (
     <div className="space-y-3">
         {groups.length > 0 && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
             <ReviewSummary pages={pageCount} parts={parts} copies={duplicates} />
-            {openGroups > 0
-              ? <WarningBadge>{t("voiceSplit.openCount", { count: openGroups })}</WarningBadge>
+            {openGroups.length > 0
+              ? <WarningBadge>{t("voiceSplit.openCount", { count: openGroups.length })}</WarningBadge>
               : <SuccessBadge>{t("voiceSplit.noOpen")}</SuccessBadge>}
             <Label className="ml-auto font-normal">
               <Checkbox checked={showAll} onCheckedChange={(checked) => setShowAll(checked === true)} />
@@ -318,7 +322,7 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
                           ? `${t("voiceSplit.copies", { count: collapsedCopies.length + 1 })} · ${
                             t("voiceSplit.furtherCopyPages", { pages: collapsedCopies.map(pageRange).join(", ") })}`
                           : t("voiceSplit.copy", { number: group.copy.number, count: group.copy.count })}
-                        {firstCopy && (
+                        {firstCopy && group.copySet !== undefined && (collapsedCopies.length > 0 || separateSets.has(group.copySet)) && (
                           <Button variant="outline" size="sm" onClick={() => toggleSeparate(group.copySet)}>
                             {collapsedCopies.length > 0 ? t("voiceSplit.showCopies") : t("voiceSplit.joinCopies")}
                           </Button>
@@ -347,10 +351,35 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
             urls={preview.group.pages.map(({ page, turn }) => `${API_BASE_URL}${voiceFilePath(project, filename)}/voice-preview/${page}?region=page&revision=${sourceRevision}&turn=${turn ?? 0}`)} />
         )}
 
+        <Dialog open={confirming} onOpenChange={setConfirming}>
+          <DialogContent className="max-h-[90vh] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>{t("voiceSplit.confirmOpen", { count: openGroups.length })}</DialogTitle>
+              <DialogDescription>{t("voiceSplit.confirmHint")}</DialogDescription>
+            </DialogHeader>
+            <ul className="space-y-1 overflow-y-auto">
+              {openGroups.map((group) => {
+                const pages = keptPages(group).map(({ page }) => page + 1);
+                const { assignment } = group;
+                return (
+                  <li key={pages[0]} className="wrap-anywhere">
+                    {t("voiceSplit.pages", { count: pages.length, range: pages.join(", ") })} · {hasInstrument(assignment)
+                      ? [assignmentName(assignment), assignment.clef].filter(Boolean).join(" · ")
+                      : t("voiceSplit.noInstrument")}
+                  </li>
+                );
+              })}
+            </ul>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setConfirming(false)}>{t("voiceSplit.backToReview")}</Button>
+              <Button onClick={() => handleSplit(true)} disabled={splitDisabled}>{t("voiceSplit.acceptAndCreate")}</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
         <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t bg-background py-3">
           <p className="mr-auto text-sm text-muted-foreground" role="status">
             {t(saveDraft.isError ? "voiceSplit.notSaved" : hasChanges ? "voiceSplit.saving" : "voiceSplit.autosaved")}
-            {openGroups > 0 && <span className="block text-xs">{t("voiceSplit.openIsConfirmed")}</span>}
           </p>
           {saveDraft.isError && <>
             <Button variant="destructive" onClick={close} disabled={isSplitting}>{t("voiceSplit.closeUnsaved")}</Button>
@@ -359,10 +388,10 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
           <Button variant="outline" onClick={closeReview} disabled={isSplitting || saveDraft.isPending}>
             <ArrowLeft /> {t("voiceSplit.cancel")}
           </Button>
-          {openGroups > 0 && (
+          {openGroups.length > 0 && (
             <Button onClick={showNextOpen}><ArrowDown /> {t("voiceSplit.nextOpen")}</Button>
           )}
-          <Button variant={openGroups > 0 ? "outline" : "default"} onClick={handleSplit} disabled={isSplitting || saveDraft.isPending || !validation.ok}>
+          <Button variant={openGroups.length > 0 ? "outline" : "default"} onClick={() => handleSplit()} disabled={splitDisabled}>
             {isSplitting
               ? <><Loader2 className="animate-spin" /> {t("voiceSplit.splitting")}</>
               : <><Scissors /> {t("voiceSplit.split", { count: parts })}</>}

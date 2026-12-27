@@ -10,12 +10,14 @@ export function newestFirst(jobs: Job[]) {
 /** The newest result of each project. */
 export function newestByProject(jobs: Job[]) {
   const newest = new Map<string, Job>();
-  for (const job of newestFirst(jobs)) if (!newest.has(job.project)) newest.set(job.project, job);
+  for (const job of newestFirst(jobs)) {
+    if (!job.detached && !newest.has(job.project)) newest.set(job.project, job);
+  }
   return newest;
 }
 
 /** Downloads the ZIP under the name of the project. */
-export const zipUrl = (job: Job) => `/api/jobs/${job.id}/download`;
+export const zipUrl = (job: Job) => `/api/jobs/${job.id}/download${job.zip_outdated ? "?previous=true" : ""}`;
 
 /** The request that processes a project with its settings. */
 export function processingRequest(settings: ProjectSettings) {
