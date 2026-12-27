@@ -59,6 +59,22 @@ def parts(page, data):
     button(page, "Split by voices").click()
     part = page.get_by_label("Part", exact=True)
     expect(part).to_have_value("1", timeout=60000)
+    # Use the actual prepared-page endpoint, including both pages in comparison mode.
+    sheet = page.locator('img[src*="/voice-preview/"]')
+    expect(sheet).to_have_count(1)
+    page.wait_for_function("""() => document.querySelector('img[src*="/voice-preview/"]')?.naturalWidth > 700""")
+    button(page, "Compare pages").click()
+    expect(sheet).to_have_count(2)
+    button(page, "Zoom in").click()
+    expect(button(page, "125%")).to_be_visible()
+    button(page, "Compare pages").click()
+    button(page, "Enlarge page 1").click()
+    expect(page.get_by_role("dialog")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("dialog")).to_have_count(0)
+    part.focus()
+    part.press("ArrowRight")
+    expect(sheet).to_have_attribute("alt", "Page 1")
     part.fill("2")
     part.press("Tab")
     button(page, "To the overview").click()
@@ -85,6 +101,39 @@ def parts(page, data):
             with pymupdf.open(stream=archive.read(path)) as doc:
                 assert len(doc) == count and doc.metadata["title"] == "Testwerk"
     assert (data / "uploads/Testwerk/Set.pdf").read_bytes() == original
+
+
+def review_queue(page):
+    upload(page, "Queue", "One piece, many parts", {"Set.pdf": pdf("Horn 1 in F", "", "Oboe", "Trumpet 1 in Bb", "")})
+    page.get_by_role("tab", name="Parts", exact=True).click()
+    button(page, "Split by voices").click()
+    queue = page.get_by_role("navigation", name="Parts")
+    selected = queue.locator('[aria-current="true"]')
+    expect(selected).to_contain_text("Horn", timeout=60000)
+    button(queue, "Open only (2)").click()
+    expect(queue.locator("[aria-current]")).to_have_count(2)
+    page.keyboard.press("ArrowRight")
+    expect(button(page, "New part from page 2")).to_be_visible()
+    page.keyboard.press("ArrowDown")
+    expect(selected).to_contain_text("Trumpet")
+    page.keyboard.press("ArrowUp")
+    expect(selected).to_contain_text("Horn")
+    button(page, "Confirm and next").click()
+    expect(selected).to_contain_text("Trumpet")
+    expect(queue.locator("[aria-current]")).to_have_count(1)
+    page.keyboard.press("Enter")
+    expect(page.get_by_text("No open parts", exact=True)).to_be_visible()
+    expect(queue.locator("[aria-current]")).to_have_count(3)
+    expect(button(page, "Create 3 parts")).to_be_visible()
+    button(page, "Review again").click()
+    expect(button(page, "Confirm part")).to_be_visible()
+    for width, height in [(820, 1024), (390, 844), (320, 680)]:
+        page.set_viewport_size({"width": width, "height": height})
+        page.wait_for_timeout(250)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+    page.set_viewport_size({"width": 1280, "height": 720})
+    button(page, "To the overview").click()
+    expect(button(page, "Resume review")).to_be_visible()
 
 
 def pieces(page):
@@ -132,6 +181,8 @@ def main():
             try:
                 parts(page, Path(data))
                 print("One piece, many parts passed")
+                review_queue(page)
+                print("Review workspace passed")
                 pieces(page)
                 print("One part, many pieces passed")
             except Exception:

@@ -21,7 +21,7 @@ function PageLink({ to, label, icon: Icon }: (typeof PAGES)[number] | typeof ABO
   const { pathname } = useLocation();
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton isActive={pathname === to || pathname.startsWith(`${to}/`)} render={<Link to={to} />}>
+      <SidebarMenuButton className="h-10 gap-3 px-3 font-medium data-active:bg-primary/10 data-active:text-primary" isActive={pathname === to || pathname.startsWith(`${to}/`)} render={<Link to={to} />}>
         <Icon />
         <span>{t(label)}</span>
       </SidebarMenuButton>
@@ -38,7 +38,7 @@ export function AppSidebar() {
 
   return (
     <Sidebar>
-      <SidebarHeader className="h-16 justify-center px-4">
+      <SidebarHeader className="h-14 justify-center px-4">
         <Link to="/projects" className="flex items-center gap-3 text-lg font-semibold">
           <span className="flex size-9 items-center justify-center rounded-lg bg-teal-600 text-white">
             <FileMusic className="size-5" aria-hidden="true" />

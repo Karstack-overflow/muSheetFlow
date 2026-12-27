@@ -74,10 +74,10 @@ function RouteComponent() {
 
   return (
     <div className="flex flex-col gap-2">
-      <h1 className="text-2xl font-semibold">{project}</h1>
+      <h1 className={reviewFile && tab === "parts" ? "sr-only" : "text-2xl font-semibold wrap-anywhere"}>{project}</h1>
       <Tabs
         value={files.length > 0 ? tab : "upload"}
-        className="gap-4"
+        className="gap-3"
         onValueChange={(v) => updateSettings({ tab: v })}
       >
         <JobTabs hasFiles={files.length > 0} />

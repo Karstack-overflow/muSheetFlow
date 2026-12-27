@@ -13,10 +13,10 @@ export const JobTabs = ({ hasFiles, pieces = false }: { hasFiles: boolean; piece
   const { t } = useTranslation();
   return (
     <div className="overflow-x-auto border-b">
-      <TabsList variant="line" className="h-10! gap-4">
+      <TabsList variant="line" className="h-10! w-full justify-start gap-0 sm:w-fit sm:gap-4">
         {STEPS.map(({ value, label }, index) => (
           <TabsTrigger key={value} value={value} disabled={index > 0 && !hasFiles} className="group/step after:bg-primary">
-            <span className="flex size-5 items-center justify-center rounded-full bg-muted text-xs tabular-nums group-data-active/step:bg-primary group-data-active/step:text-primary-foreground"
+            <span className="hidden size-5 sm:flex items-center justify-center rounded-full bg-muted text-xs tabular-nums group-data-active/step:bg-primary group-data-active/step:text-primary-foreground"
               aria-hidden="true">
               {index + 1}
             </span>

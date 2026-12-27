@@ -1,18 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useIsMutating, useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { ArrowDown, ArrowLeft, Copy, Loader2, Scissors } from "lucide-react";
+import { ArrowDown, ArrowLeft, Check, Copy, Loader2, Scissors } from "lucide-react";
 
+import VoiceQueue from "./VoiceQueue";
 import VoiceGroupCard from "./VoiceGroupCard";
 import { useAssignmentOptions } from "./useAssignmentOptions";
 import { PART_ASSIGNMENT_FIELDS } from "@/lib/constants";
 import PagePreview from "../PagePreview";
 import { ReviewSummary, SuccessBadge, WarningBadge } from "../StatusBadges";
 import { Button } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
-import { Label } from "../ui/label";
 import { Progress, ProgressLabel } from "../ui/progress";
 import {
   forgetVoiceAnalyses, splitVoicesMutationOptions, voiceAnalysisIdOptions, voiceAnalysisProgressOptions,
@@ -22,7 +21,7 @@ import { queryClient } from "@/main";
 import { api, API_BASE_URL, serverMessage } from "@/lib/api";
 import {
   assignmentName, copyTargets, groupsForSplit, hasInstrument, isExported, isFurtherCopy, isHiddenCopy, isOpenForReview,
-  joinAsCopy, keptPages, pageRange, removeVoiceGroup,
+  joinAsCopy, keptPages, pageRange, removeVoiceGroup, reviewQueue,
   splitVoiceGroup, toggleSkipped, toReviewGroups, type ReviewGroup,
 } from "@/lib/voiceReview";
 import type { VoiceAnalysis, VoiceAssignment, VoiceReviewDraft } from "@/lib/types";
@@ -44,10 +43,13 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
     : { groups: toReviewGroups(analysis.groups), separateSets: new Set<number>() });
   const { page_count: pageCount, source_revision: sourceRevision } = "draft" in analysis ? analysis.draft : analysis;
   const [groups, setGroups] = useState(initial.groups);
-  const [preview, setPreview] = useState<{ group: ReviewGroup; start: number } | null>(null);
-  const [showAll, setShowAll] = useState(false);
+  const [preview, setPreview] = useState<number | null>(null);
+  const [selected, setSelected] = useState(() => reviewQueue(initial.groups, initial.separateSets, -1, false).active);
+  const [page, setPage] = useState(0);
+  const [onlyOpen, setOnlyOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const list = useRef<HTMLDivElement>(null);
+  const workspace = useRef<HTMLDivElement>(null);
+  useEffect(() => { workspace.current?.focus({ preventScroll: true }); }, []);
   const [saved, setSaved] = useState(initial);
   // Copy sets explicitly expanded by the reviewer.
   const [separateSets, setSeparateSets] = useState(initial.separateSets);
@@ -152,11 +154,37 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
   };
   const assignmentOptions = useAssignmentOptions(targetLanguage);
 
-  /** Scroll to the next open part below, or to the first one again. */
-  const showNextOpen = () => {
-    const open = [...list.current?.querySelectorAll("[data-open]") ?? []];
-    const next = open.find((card) => card.getBoundingClientRect().top > 100) ?? open[0];
-    next?.scrollIntoView({ block: "start", behavior: "smooth" });
+  const { active, rows, filtered, next, open } = reviewQueue(groups, separateSets, selected, onlyOpen);
+  const group = groups[active];
+  const pageIndex = Math.max(0, Math.min(page, (group?.pages.length ?? 0) - 1));
+  const select = (index: number) => {
+    setSelected(index);
+    setPage(0);
+    workspace.current?.focus({ preventScroll: true });
+  };
+  const canConfirm = group && isOpenForReview(group) && hasInstrument(group.assignment);
+  const confirmPart = () => {
+    if (!canConfirm || isSplitting) return;
+    updateGroup(active, { reviewed: true });
+    if (next === undefined) setOnlyOpen(false);
+    select(next ?? active);
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (preview !== null || confirming || isSplitting || event.defaultPrevented || event.altKey || event.metaKey ||
+        event.ctrlKey || event.shiftKey || event.nativeEvent.isComposing || !(event.target instanceof HTMLElement) ||
+        event.target.closest("input, textarea, select, [contenteditable], [role=combobox], [role=dialog]")) return;
+    if (event.key === "Enter" && event.target === workspace.current && !event.repeat && canConfirm) {
+      event.preventDefault();
+      confirmPart();
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const neighbor = rows[rows.indexOf(active) + (event.key === "ArrowDown" ? 1 : -1)];
+      if (neighbor !== undefined) select(neighbor);
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      const target = pageIndex + (event.key === "ArrowRight" ? 1 : -1);
+      if (group?.pages[target]) setPage(target);
+    }
   };
 
   const movePage = (groupIdx: number, pageIdx: number, direction: -1 | 1) => {
@@ -201,7 +229,7 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
         const assignment = { ...g.assignment, [field]: value };
         // Keep a generated name in step with the fields; a custom name stays as typed.
         const followsFields = g.name === assignmentName(g.assignment) || g.name === "Unknown" || !g.name.trim();
-        return { ...g, reviewed: false, assignment, name: followsFields ? assignmentName(assignment) || g.name : g.name };
+        return { ...g, review: g.review || isOpenForReview(g), reviewed: false, assignment, name: followsFields ? assignmentName(assignment) || g.name : g.name };
       });
     });
   };
@@ -218,6 +246,7 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
     setGroups(next);
     const [page] = groups[groupIdx].pages;
     const target = page && next.find((group) => group.pages.includes(page));
+    select(target ? next.indexOf(target) : Math.max(0, groupIdx - 1));
     if (target) {
       toast.info(t("voiceSplit.merged", { range: pageRange(groups[groupIdx]), name: target.name }), {
         // Undo only while nothing else changed.
@@ -264,139 +293,146 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
 
   const duplicates = groups.filter(isFurtherCopy).length;
   const parts = groups.filter(isExported).length;
-  const openGroups = groups.filter(isOpenForReview);
+  const openGroups = open.map((i) => groups[i]);
   const splitDisabled = isSplitting || saveDraft.isPending || !validation.ok;
 
+  const firstCopy = group?.copy?.number === 1;
+  const collapsedCopies = firstCopy && group.copySet !== undefined && !separateSets.has(group.copySet)
+    ? groups.filter((g) => g.copySet === group.copySet && hidden(g, groups)) : [];
+  const urls = group?.pages.map(({ page, turn }) =>
+    `${API_BASE_URL}${voiceFilePath(project, filename)}/voice-preview/${page}?region=page&revision=${sourceRevision}&turn=${turn ?? 0}`) ?? [];
+  const ready = parts - open.length;
+
   return (
-    <div className="space-y-3">
-        {groups.length > 0 && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-            <ReviewSummary pages={pageCount} parts={parts} copies={duplicates} />
-            {openGroups.length > 0
-              ? <WarningBadge>{t("voiceSplit.openCount", { count: openGroups.length })}</WarningBadge>
-              : <SuccessBadge>{t("voiceSplit.noOpen")}</SuccessBadge>}
-            <Label className="ml-auto font-normal">
-              <Checkbox checked={showAll} onCheckedChange={(checked) => setShowAll(checked === true)} />
-              {t("voiceSplit.showAll")}
-            </Label>
-          </div>
-        )}
-          {groups.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              {t("voiceSplit.noGroups")}
-            </p>
-          ) : (
-            <div ref={list} className="flex flex-col gap-2">
-              {groups.map((group, gIdx) => {
-                if (hidden(group, groups)) return null;
-                const collapsedCopies = group.copy?.number === 1 && group.copySet !== undefined
-                  && !separateSets.has(group.copySet)
-                  ? groups.filter((g) => g.copySet === group.copySet && hidden(g, groups))
-                  : [];
-                const firstCopy = group.copy?.number === 1;
-                return (
-                  <VoiceGroupCard key={group.pages[0]?.page ?? `empty-${gIdx}`} group={group} options={assignmentOptions} targetLanguage={targetLanguage}
-                    showAll={showAll}
-                    canMoveBack={visibleNeighbour(gIdx, -1) >= 0} canMoveOn={visibleNeighbour(gIdx, 1) >= 0}
-                    onRename={(name) => renameGroup(gIdx, name)}
-                    onAssign={(field, value) => assignField(gIdx, field, value)}
-                    onUpdate={(changes) => updateGroup(gIdx, changes)}
-                    onRemove={() => removeGroup(gIdx)}
-                    onPreview={(start) => setPreview({ group, start })}
-                    onMovePage={(pageIdx, direction) => movePage(gIdx, pageIdx, direction)}
-                    onSkipPage={(pageIdx) =>
-                      setGroups((prev) => toggleSkipped(prev, gIdx, pageIdx, withHiddenCopies(gIdx, prev)))}
-                    // A split would leave the copies behind this card as they are.
-                    onSplit={collapsedCopies.length ? undefined
-                      : (pageIdx) => setGroups(splitVoiceGroup(groups, gIdx, pageIdx))}
-                    joinActions={copyTargets(groups, gIdx).map((target) => (
-                      <Button key={target} variant="outline" size="sm"
-                        onClick={() => setGroups(joinAsCopy(groups, gIdx, target))}>
-                        <Copy /> {t("voiceSplit.joinAsCopy", { range: pageRange(groups[target]) })}
-                      </Button>
-                    ))}
-                    copyActions={group.copy && (
-                      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                        <Copy className="size-4" aria-hidden="true" />
-                        {collapsedCopies.length > 0
-                          ? `${t("voiceSplit.copies", { count: collapsedCopies.length + 1 })} · ${
-                            t("voiceSplit.furtherCopyPages", { pages: collapsedCopies.map(pageRange).join(", ") })}`
-                          : t("voiceSplit.copy", { number: group.copy.number, count: group.copy.count })}
-                        {firstCopy && group.copySet !== undefined && (collapsedCopies.length > 0 || separateSets.has(group.copySet)) && (
-                          <Button variant="outline" size="sm" onClick={() => toggleSeparate(group.copySet)}>
-                            {collapsedCopies.length > 0 ? t("voiceSplit.showCopies") : t("voiceSplit.joinCopies")}
-                          </Button>
-                        )}
-                        {firstCopy && (
-                          <Button variant="outline" size="sm" onClick={() => toggleCopies(group.copySet)}>
-                            {groups.some((g) => g.copySet === group.copySet && g.excluded)
-                              ? t("voiceSplit.exportAllCopies")
-                              : t("voiceSplit.exportOneCopy")}
-                          </Button>
-                        )}
-                      </div>
-                    )} />
-                );
-              })}
-            </div>
-          )}
-
-        {!validation.ok && groups.length > 0 && (
-          <p className="text-xs text-destructive">{validation.message}</p>
-        )}
-
-        {preview && (
-          <PagePreview title={preview.group.name || filename} start={preview.start} onClose={() => setPreview(null)}
-            description={t("voiceSplit.pages", { count: preview.group.pages.length, range: pageRange(preview.group) })}
-            urls={preview.group.pages.map(({ page, turn }) => `${API_BASE_URL}${voiceFilePath(project, filename)}/voice-preview/${page}?region=page&revision=${sourceRevision}&turn=${turn ?? 0}`)} />
-        )}
-
-        <Dialog open={confirming} onOpenChange={setConfirming}>
-          <DialogContent className="max-h-[90vh] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-lg">
-            <DialogHeader>
-              <DialogTitle>{t("voiceSplit.confirmOpen", { count: openGroups.length })}</DialogTitle>
-              <DialogDescription>{t("voiceSplit.confirmHint")}</DialogDescription>
-            </DialogHeader>
-            <ul className="space-y-1 overflow-y-auto">
-              {openGroups.map((group) => {
-                const pages = keptPages(group).map(({ page }) => page + 1);
-                const { assignment } = group;
-                return (
-                  <li key={pages[0]} className="wrap-anywhere">
-                    {t("voiceSplit.pages", { count: pages.length, range: pages.join(", ") })} · {hasInstrument(assignment)
-                      ? [assignmentName(assignment), assignment.clef].filter(Boolean).join(" · ")
-                      : t("voiceSplit.noInstrument")}
-                  </li>
-                );
-              })}
-            </ul>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setConfirming(false)}>{t("voiceSplit.backToReview")}</Button>
-              <Button onClick={() => handleSplit(true)} disabled={splitDisabled}>{t("voiceSplit.acceptAndCreate")}</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t bg-background py-3">
-          <p className="mr-auto text-sm text-muted-foreground" role="status">
-            {t(saveDraft.isError ? "voiceSplit.notSaved" : hasChanges ? "voiceSplit.saving" : "voiceSplit.autosaved")}
-          </p>
-          {saveDraft.isError && <>
-            <Button variant="destructive" onClick={close} disabled={isSplitting}>{t("voiceSplit.closeUnsaved")}</Button>
-            <Button variant="outline" onClick={() => saveReview(false)} disabled={isSplitting}>{t("voiceSplit.saveDraft")}</Button>
-          </>}
-          <Button variant="outline" onClick={closeReview} disabled={isSplitting || saveDraft.isPending}>
-            <ArrowLeft /> {t("voiceSplit.cancel")}
-          </Button>
-          {openGroups.length > 0 && (
-            <Button onClick={showNextOpen}><ArrowDown /> {t("voiceSplit.nextOpen")}</Button>
-          )}
-          <Button variant={openGroups.length > 0 ? "outline" : "default"} onClick={() => handleSplit()} disabled={splitDisabled}>
-            {isSplitting
-              ? <><Loader2 className="animate-spin" /> {t("voiceSplit.splitting")}</>
-              : <><Scissors /> {t("voiceSplit.split", { count: parts })}</>}
-          </Button>
+    <div ref={workspace} tabIndex={-1} onKeyDown={onKeyDown} className="@container space-y-3 outline-none">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0 flex-1 basis-56">
+          <h2 className="truncate text-lg font-semibold" title={filename}>{t("voiceSplit.title", { filename })}</h2>
+          <div className="text-muted-foreground"><ReviewSummary pages={pageCount} parts={parts} copies={duplicates} /></div>
         </div>
+        {parts > 0 && <Progress value={100 * ready / parts} className="w-full gap-1.5 @lg:w-60">
+          <ProgressLabel>{t("voiceSplit.readyCount", { ready, parts })}</ProgressLabel>
+          <span className="ml-auto">
+            {open.length ? <WarningBadge>{t("voiceSplit.openCount", { count: open.length })}</WarningBadge>
+              : <SuccessBadge>{t("voiceSplit.noOpen")}</SuccessBadge>}
+          </span>
+        </Progress>}
+      </header>
+      {!group ? <p className="py-8 text-center text-muted-foreground">{t("voiceSplit.noGroups")}</p> : (
+        <div className="grid gap-3 @3xl:grid-cols-[clamp(14rem,25%,20rem)_minmax(0,1fr)]">
+          <VoiceQueue groups={groups} rows={rows} active={active} filtered={filtered} openCount={open.length}
+            onFilter={() => {
+              setOnlyOpen(!filtered);
+              select(!filtered && !open.includes(active) ? open[0] : active);
+            }} onSelect={select} />
+          <VoiceGroupCard key={active} group={group} options={assignmentOptions} targetLanguage={targetLanguage}
+            urls={urls} index={pageIndex} onSelect={setPage}
+            canMoveBack={visibleNeighbour(active, -1) >= 0} canMoveOn={visibleNeighbour(active, 1) >= 0}
+            onRename={(name) => renameGroup(active, name)}
+            onAssign={(field, value) => assignField(active, field, value)}
+            onUpdate={(changes) => updateGroup(active, changes)}
+            onRemove={() => removeGroup(active)}
+            onPreview={setPreview}
+            onMovePage={(pageIdx, direction) => movePage(active, pageIdx, direction)}
+            onSkipPage={(pageIdx) =>
+              setGroups((prev) => toggleSkipped(prev, active, pageIdx, withHiddenCopies(active, prev)))}
+            onSplit={collapsedCopies.length ? undefined : (pageIdx) => {
+              setGroups(splitVoiceGroup(groups, active, pageIdx));
+              select(active + 1);
+            }}
+            joinActions={copyTargets(groups, active).map((target) => (
+              <Button key={target} variant="outline" size="sm"
+                onClick={() => { setGroups(joinAsCopy(groups, active, target)); select(target); }}>
+                <Copy /> {t("voiceSplit.joinAsCopy", { range: pageRange(groups[target]) })}
+              </Button>
+            ))}
+            copyActions={group.copy && (
+              <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                <Copy className="size-4" aria-hidden="true" />
+                {collapsedCopies.length > 0
+                  ? `${t("voiceSplit.copies", { count: collapsedCopies.length + 1 })} · ${
+                    t("voiceSplit.furtherCopyPages", { pages: collapsedCopies.map(pageRange).join(", ") })}`
+                  : t("voiceSplit.copy", { number: group.copy.number, count: group.copy.count })}
+                {firstCopy && group.copySet !== undefined && (collapsedCopies.length > 0 || separateSets.has(group.copySet)) && (
+                  <Button variant="outline" size="sm" onClick={() => toggleSeparate(group.copySet)}>
+                    {collapsedCopies.length > 0 ? t("voiceSplit.showCopies") : t("voiceSplit.joinCopies")}
+                  </Button>
+                )}
+                {firstCopy && (
+                  <Button variant="outline" size="sm" onClick={() => toggleCopies(group.copySet)}>
+                    {groups.some((g) => g.copySet === group.copySet && g.excluded)
+                      ? t("voiceSplit.exportAllCopies")
+                      : t("voiceSplit.exportOneCopy")}
+                  </Button>
+                )}
+              </div>
+            )} />
+        </div>
+      )}
+
+      {!validation.ok && groups.length > 0 && (
+        <p className="text-xs text-destructive">{validation.message}</p>
+      )}
+
+      {preview !== null && group && (
+        <PagePreview title={group.name || filename} start={preview} onClose={() => setPreview(null)}
+          description={t("voiceSplit.pages", { count: group.pages.length, range: pageRange(group) })} urls={urls} />
+      )}
+
+      <Dialog open={confirming} onOpenChange={setConfirming}>
+        <DialogContent className="max-h-[90vh] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{t("voiceSplit.confirmOpen", { count: openGroups.length })}</DialogTitle>
+            <DialogDescription>{t("voiceSplit.confirmHint")}</DialogDescription>
+          </DialogHeader>
+          <ul className="space-y-1 overflow-y-auto">
+            {openGroups.map((group) => {
+              const pages = keptPages(group).map(({ page }) => page + 1);
+              const { assignment } = group;
+              return (
+                <li key={pages[0]} className="wrap-anywhere">
+                  {t("voiceSplit.pages", { count: pages.length, range: pages.join(", ") })} · {hasInstrument(assignment)
+                    ? [assignmentName(assignment), assignment.clef].filter(Boolean).join(" · ")
+                    : t("voiceSplit.noInstrument")}
+                </li>
+              );
+            })}
+          </ul>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirming(false)}>{t("voiceSplit.backToReview")}</Button>
+            <Button onClick={() => handleSplit(true)} disabled={splitDisabled}>{t("voiceSplit.acceptAndCreate")}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t bg-background py-2">
+        <p className="mr-auto text-xs text-muted-foreground" role="status">
+          {t(saveDraft.isError ? "voiceSplit.notSaved" : hasChanges ? "voiceSplit.saving" : "voiceSplit.autosaved")}
+        </p>
+        {saveDraft.isError && <>
+          <Button variant="destructive" onClick={close} disabled={isSplitting}>{t("voiceSplit.closeUnsaved")}</Button>
+          <Button variant="outline" onClick={() => saveReview(false)} disabled={isSplitting}>{t("voiceSplit.saveDraft")}</Button>
+        </>}
+        <Button variant="outline" onClick={closeReview} disabled={isSplitting || saveDraft.isPending}>
+          <ArrowLeft /> {t("voiceSplit.cancel")}
+        </Button>
+        {next !== undefined && (
+          <Button variant="outline" onClick={() => select(next)} disabled={isSplitting}
+            aria-label={t("voiceSplit.nextOpen")} title={t("voiceSplit.nextOpen")}>
+            <ArrowDown /> {!canConfirm && t("voiceSplit.nextOpen")}
+          </Button>
+        )}
+        {group && isOpenForReview(group) && (
+          <Button onClick={confirmPart} disabled={!canConfirm || isSplitting} title={t("voiceSplit.shortcuts")}>
+            <Check />{t(next !== undefined ? "voiceSplit.confirmNext" : "voiceSplit.confirmPart")}
+          </Button>
+        )}
+        <Button variant={openGroups.length > 0 ? "outline" : "default"} onClick={() => handleSplit()} disabled={splitDisabled}>
+          {isSplitting
+            ? <><Loader2 className="animate-spin" /> {t("voiceSplit.splitting")}</>
+            : <><Scissors /> {t("voiceSplit.split", { count: parts })}</>}
+        </Button>
+      </div>
     </div>
   );
 }
@@ -432,23 +468,21 @@ export default function VoiceReview(props: ReviewProps) {
   const { data, error, refetch, isFetching } = useQuery({
     ...voiceAnalysisQueryOptions(project, filename, targetLanguage), enabled: !preparing,
   });
+  if (data && !preparing) return <Review {...props} analysis={data} />;
   return (
     <div className="space-y-3">
       <div>
         <h2 className="text-lg font-semibold wrap-anywhere">{t("voiceSplit.title", { filename })}</h2>
         <p className="text-sm text-muted-foreground">{t("voiceSplit.description")}</p>
       </div>
-      {data && !preparing ? <Review {...props} analysis={data} /> : (
-        <>
-          {error && !isFetching
-            ? <p role="alert">{serverMessage(error)}</p>
-            : <AnalysisProgress project={project} filename={filename} targetLanguage={targetLanguage} />}
-          <div className="flex justify-center gap-2">
-            <Button variant="outline" onClick={onClose}><ArrowLeft /> {t("voiceSplit.cancel")}</Button>
-            {error && !isFetching && <Button onClick={() => refetch()}>{t("voiceSplit.retry")}</Button>}
-          </div>
-        </>
-      )}
+
+      {error && !isFetching
+        ? <p role="alert">{serverMessage(error)}</p>
+        : <AnalysisProgress project={project} filename={filename} targetLanguage={targetLanguage} />}
+      <div className="flex justify-center gap-2">
+        <Button variant="outline" onClick={onClose}><ArrowLeft /> {t("voiceSplit.cancel")}</Button>
+        {error && !isFetching && <Button onClick={() => refetch()}>{t("voiceSplit.retry")}</Button>}
+      </div>
     </div>
   );
 }

@@ -8,11 +8,11 @@ export const BaseLayout = ({ children }: { children: ReactNode }) => (
   <>
     <SidebarProvider>
       <AppSidebar />
-      <SidebarInset>
+      <SidebarInset className="min-w-0">
         <Header />
-        <main className="flex flex-col p-4">
-          <div className="container mx-auto">{children}</div>
-        </main>
+        <div className="flex flex-col p-3 sm:p-4">
+          <div className="mx-auto w-full max-w-[100rem]">{children}</div>
+        </div>
       </SidebarInset>
     </SidebarProvider>
     {/* The corners hold the theme button and the close buttons of the dialogs. */}

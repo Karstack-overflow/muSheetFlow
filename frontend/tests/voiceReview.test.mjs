@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   copyTargets, groupsForSplit, isExported, isHiddenCopy, isOpenForReview, joinAsCopy, keptPages, matchingOptions,
-  needsReview, removeVoiceGroup, splitVoiceGroup, toReviewGroups, toggleSkipped,
+  needsReview, removeVoiceGroup, reviewQueue, splitVoiceGroup, toReviewGroups, toggleSkipped,
 } from "../src/lib/voiceReview.ts";
 
 const group = (page) => ({ pages: [{ page }], reviewed: true });
@@ -179,4 +179,35 @@ test("covers and blank pages are not exported, unknown parts start without an in
   const [cover, blank, part] = toReviewGroups([found("cover"), found("blank"), found("part")]);
   assert.deepEqual([cover, blank, part].map(isExported), [false, false, true]);
   assert.equal(part.assignment.instrument, "");
+});
+
+test("the queue starts on an open part, wraps and stays usable after the last confirmation", () => {
+  const part = (page, review = false) => ({
+    ...group(page), review, reviewed: false, assignment: { instrument: "Horn" },
+  });
+  const groups = [part(0), part(1, true), { ...part(2, true), excluded: true }, part(3, true)];
+  const queue = (index, filter = false) => reviewQueue(groups, new Set(), index, filter);
+  assert.equal(queue(-1).active, 1);
+  assert.equal(queue(1).next, 3);
+  assert.equal(queue(3).next, 1);
+  assert.deepEqual(queue(0, true).rows, [1, 3]);
+  groups[1].reviewed = true;
+  assert.equal(queue(1, true).active, 3);
+  assert.equal(queue(3).next, undefined);
+  groups[3].reviewed = true;
+  assert.equal(queue(3, true).filtered, false);
+  assert.deepEqual(queue(3, true).rows, [0, 1, 2, 3]);
+  assert.equal(reviewQueue([], new Set(), 5, true).active, -1);
+});
+
+test("hidden copies never take focus and independent open copies can be reviewed", () => {
+  const parts = [1, 2].map((number) => ({
+    ...group(number), name: "Horn", copy: { number, count: 2 }, copySet: 0,
+    assignment: { instrument: "Horn", voice: "", key: "" },
+  }));
+  assert.deepEqual(reviewQueue(parts, new Set(), 1, false).rows, [0]);
+  assert.deepEqual(reviewQueue(parts, new Set([0]), 1, false).rows, [0, 1]);
+  parts[1].reviewed = false;
+  parts[1].review = true;
+  assert.equal(reviewQueue(parts, new Set(), 0, true).active, 1);
 });
