@@ -359,7 +359,7 @@ Keep real score PDFs and their evaluation files outside the repository.
 
 ## Local container check
 
-With Docker Compose 2.24.4 or newer on Linux, build a local image and check
+With Python 3.12+ and Docker Compose 2.24.4+ on Linux, build a local image and check
 the production service without starting a second service or using live data.
 
 ```bash
@@ -369,4 +369,4 @@ MUSHEETFLOW_IMAGE=musheetflow:check python3 e2e/compose_smoke.py
 
 The check uses a private temporary directory, an ephemeral loopback port and
 UID 10001. It exercises the API and frontend probe, the four Tesseract languages,
-a clean stop and restoring one saved preference. Test a complete backup separately.
+a clean stop and restoring the test data directory with a saved preference and a synthetic PDF. Test a backup of your installation separately.

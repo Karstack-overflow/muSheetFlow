@@ -55,19 +55,31 @@ services:
                           data=json.dumps(options).encode())
         with http.open(request, timeout=10) as response:
             assert response.status == 200
+        # Generate the fixture with the installed PyMuPDF. Keep the host independent of the app.
+        fixture = compose_run("exec", "-T", "app", "python", "-c",
+                              "import pymupdf as p; d=p.open(); d.new_page(); print(d.tobytes().hex())")
+        project = data / "uploads" / "Example"
+        project.mkdir()
+        (project / "Horn.pdf").write_bytes(bytes.fromhex(fixture))
         compose_run("stop")
         assert json.loads(subprocess.check_output(["docker", "inspect", name]))[0]["State"]["ExitCode"] == 0
-        # Simulate the restore of one setting while stopped, keeping the backup separate.
-        source = data / "part_options.json"
-        backup = directory / "backup.json"
-        shutil.copyfile(source, backup)
-        assert json.loads(backup.read_bytes()) == options
-        source.rename(directory / "saved.json")
-        shutil.copyfile(backup, source)
-        source.chmod(0o644)
-        with http.open(start(), timeout=10) as response:
+        # The stopped container keeps its original source path. Restore to that path.
+        archive = shutil.make_archive(str(directory / "backup"), "gztar", directory, "data")
+        data.rename(directory / "before")
+        shutil.unpack_archive(archive, directory, filter="data")
+        for folder in (data, data / "uploads", data / "exports"):
+            folder.chmod(0o777)
+        (data / "part_options.json").chmod(0o644)
+        project.chmod(0o755)
+        (project / "Horn.pdf").chmod(0o644)
+        url = start()
+        with http.open(url, timeout=10) as response:
             assert json.load(response) == options
-        print("Healthy, UID 10001, four OCR languages, clean stop and restored settings verified.")
+        with http.open(url.replace("part-options", "projects/Example/files"), timeout=10) as response:
+            part, = json.load(response)
+            assert part["filename"] == "Horn.pdf" and part["page_count"] == 1
+        assert (project / "Horn.pdf").read_bytes() == bytes.fromhex(fixture)
+        print("Healthy, UID 10001, four OCR languages, clean stop, settings and PDF restore verified.")
     except Exception:
         print(compose_run("logs", "--tail=30"))
         raise
