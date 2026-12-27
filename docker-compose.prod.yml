@@ -4,7 +4,28 @@ services:
     image: ${MUSHEETFLOW_IMAGE:-ghcr.io/karstack-overflow/musheetflow:latest}
     container_name: muSheetFlow
     ports:
-      - "3000:8000"
+      - "${MUSHEETFLOW_BIND:-127.0.0.1}:3000:8000"
+    # Set this to the numeric owner of ./data. Empty keeps the image user for existing mounts.
+    user: "${MUSHEETFLOW_USER:-}"
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 90s
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          from urllib.request import build_opener, ProxyHandler
+          http = build_opener(ProxyHandler({}))
+          for path, mime in [('/api/part-options', 'application/json'), ('/', 'text/html')]:
+              with http.open('http://127.0.0.1:8000' + path, timeout=4) as response:
+                  if response.headers.get_content_type() != mime:
+                      raise SystemExit(1)
+      interval: 30s
+      timeout: 10s
+      start_period: 20s
+      retries: 3
     volumes:
       - ./data:/app/data
     environment:

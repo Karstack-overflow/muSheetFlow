@@ -178,6 +178,10 @@ Alles liegt im Datenverzeichnis `data` auf deinem Server. Eine Datenbank gibt es
 
 ## Sicherung und Wiederherstellung mit Docker Compose
 
+Die Produktivkonfiguration bindet Port 3000 standardmässig an `127.0.0.1`. Für den bisherigen Zugriff aus dem Vereinsnetz vor dem Update in `.env` die geschützte LAN-Adresse des Servers als `MUSHEETFLOW_BIND` eintragen. Die App hat keine Anmeldung. Über das Internet nur mit vorgeschalteter Anmeldung und HTTPS für **alle** Pfade betreiben. Der [Installationsabschnitt](../README.md#run-with-docker-production) erklärt den Betrieb mit einem eigenen Benutzer.
+
+Die folgenden Befehle gelten für den Ordner `./data` der Produktionsdatei. Prüfe bei bisherigen Installationen vorher den tatsächlichen Speicherort. Ein benanntes Docker-Volume musst du separat sichern und beim Wechsel wieder einbinden. Notiere für die Rückkehr zur vorherigen Version den Image-Digest und sichere die Konfiguration einschliesslich `.env` getrennt.
+
 Vor einem Update laufende Verarbeitungen abwarten und das **gesamte** Datenverzeichnis sichern, auch die versteckten Ordner. Die Sicherung enthält deine Noten. Beschränke den Zugriff und bewahre eine Kopie auf einem anderen Gerät auf.
 
 ```bash
@@ -187,4 +191,19 @@ tar -czf "../musheetflow-$(date +%Y%m%d-%H%M%S).tar.gz" data
 docker compose -f docker-compose.prod.yml start
 ```
 
-Zum Wiederherstellen den Dienst stoppen, das vorhandene Verzeichnis `data` umbenennen und die Sicherung im Installationsverzeichnis entpacken. Den Dienst starten und ein Projekt, einen Entwurf und ein ZIP kontrollieren. Die umbenannte Kopie erst danach löschen.
+Für ein Update nach der Sicherung im selben Verzeichnis `docker compose -f docker-compose.prod.yml pull` und dann `docker compose -f docker-compose.prod.yml up -d --wait` ausführen. Für einen festen Stand `MUSHEETFLOW_IMAGE` auf das Image mit Digest setzen. Bei ARM64 das native Image wählen.
+
+Zum Wiederherstellen die Konfiguration und den passenden Image-Stand bereitlegen. Zuerst eine Probe mit einer Kopie auf einem getrennten System machen. Den Sicherungsnamen anpassen und den Ablauf bei einem Fehler abbrechen.
+
+```bash
+set -e
+backup=../musheetflow-JJJJMMTT-HHMMSS.tar.gz
+tar -tzf "$backup" >/dev/null
+docker compose -f docker-compose.prod.yml stop
+if [ -d data ]; then mv data "data-vor-restore-$(date +%Y%m%d-%H%M%S)"; fi
+tar -xzf "$backup"
+docker compose -f docker-compose.prod.yml up -d --wait
+docker compose -f docker-compose.prod.yml ps
+```
+
+Prüfe die Schreibrechte des Dienstbenutzers, ein Original, einen Entwurf und einen ZIP-Download. Erst danach die umbenannte Kopie aufräumen. Ein unterbrochener Job kann einen Neustart der Verarbeitung benötigen. Der Healthcheck prüft die Weboberfläche und die API, keine OCR oder Datenintegrität.
