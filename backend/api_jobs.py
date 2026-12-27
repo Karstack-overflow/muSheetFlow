@@ -46,7 +46,7 @@ class PiecesExportRequest(ExportJobRequest):
     process_pages: bool = False
 
 # Raise when the processing draws pages differently, so that older pages are not reused.
-_RENDERING = 2
+_RENDERING = 3
 
 jobs_db = {}
 DATA_DIR = os.getenv("DATA_DIR", "../data")

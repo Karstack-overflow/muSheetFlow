@@ -34,13 +34,15 @@ def pdf_page_to_image(page, dpi=DPI):
     return Image.frombytes("RGB", (pix.width, pix.height), pix.samples_mv)
 
 
-def without_unused_color(image_pil):
-    """A page without any color as a grayscale image: the same pixels in a third of the data."""
-    pixels = np.asarray(image_pil)
+def _grayscale_rgb(image):
+    pixels = np.asarray(image)
     red = pixels[..., 0]
-    if np.array_equal(red, pixels[..., 1]) and np.array_equal(red, pixels[..., 2]):
-        return image_pil.getchannel("R")
-    return image_pil
+    return np.array_equal(red, pixels[..., 1]) and np.array_equal(red, pixels[..., 2])
+
+
+def without_unused_color(image_pil):
+    """Keep the same pixels in a third of the data when a page has no color."""
+    return image_pil.getchannel("R") if _grayscale_rgb(image_pil) else image_pil
 
 
 def ocr_input(image):
@@ -146,7 +148,11 @@ def enhance_contrast(image_pil):
         stretched = (luminance - darkest) * _MAX_LUMINANCE // (lightest - darkest)
         return round((stretched / _MAX_LUMINANCE) ** _GAMMA * 255)
 
-    return gray.point([stretch(tone) for tone in range(256)])
+    curve = [stretch(tone) for tone in range(256)]
+    # Use one curve for all channels so coloured pencil marks remain visible.
+    if image_pil.mode == "RGB" and not _grayscale_rgb(image_pil):
+        return image_pil.point(curve * 3)
+    return gray.point(curve)
 
 
 def is_blank_page(image_pil, threshold=220, min_ink_pct=0.005):
@@ -356,6 +362,13 @@ def process_pdf_document_pct(
     with fitz.open(pdf_path) as pdf_document, fitz.open() as output_pdf:
         if preparation:
             preparation.apply(pdf_document)
+        if (output_format.casefold() == "as cropped" and (crop_x, crop_y, crop_w, crop_h) == (0, 0, 100, 100)
+                and not (base_rotation or do_split or auto_deskew_after or auto_contrast
+                         or remove_white_pages or auto_tight_crop)):
+            # The review still needs one rendered preview. Keep the actual pages and their text layers.
+            first_page = pdf_page_to_image(pdf_document[0])
+            return pdf_document.tobytes(garbage=3, deflate=True), first_page
+
         for page in pdf_document:
             sheet = rotate_page(without_unused_color(pdf_page_to_image(page, dpi=DPI)), base_rotation)
             for image in split_image_vertically(sheet) if do_split and is_landscape(sheet) else [sheet]:

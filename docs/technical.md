@@ -5,10 +5,18 @@ The guide for librarians is [notenwart.md](notenwart.md) (German).
 
 ## Page processing
 
+With *As cropped*, full legacy crop and no image operations, the score export keeps
+the prepared PDF pages including vectors, colours, annotations and existing text.
+Only the preview of the first page is rendered. Image-only scans get no new text
+layer in this path. PDF preparation may use a CropBox, which hides content without
+erasing it. Only distribute trusted documents. This is not redaction or sanitization.
+
+With image processing enabled, the pipeline is as follows.
+
 1. Render each visible page at 300 DPI. Pages of a split PDF use the layout of the **Prepare** step.
 2. Turn and straighten the page.
 3. Fit it to the paper of the prepared page (*Automatic*: A3 to A6 in its own orientation), always to A4 portrait or landscape, or keep its own size (*As cropped*).
-4. Raise the contrast.
+4. Raise the contrast with a common tone curve for all colour channels.
 5. Read the instrument from the header of parts nobody has confirmed. The text of the header
    also becomes the searchable text layer.
 6. Write the pages as images into a new PDF. The original is never changed.
