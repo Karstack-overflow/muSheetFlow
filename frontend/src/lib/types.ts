@@ -3,6 +3,7 @@ export type Job = {
   project: string
   /** Missing in jobs of older versions. */
   created_at?: string
+  detached?: boolean
   status: string
   progress: number
   total: number

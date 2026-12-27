@@ -103,6 +103,8 @@ Die Seitengrösse musst du nicht noch einmal einstellen. **Automatisch (wie vorb
 Unter **Darstellung der Noten** stellst du bei Bedarf Seitengrösse, Kontrast und Qualität ein. **Immer A4 hoch** oder **Immer A4 quer** vergrössert kleine Noten auf A4. **Genau wie zugeschnitten** übernimmt den Ausschnitt ohne Anpassung. Projekte aus früheren Versionen behalten ihre bisherige Einstellung. Mit **Neu verarbeiten** werden die Stimmen neu berechnet.
 
 **Fertige Noten** listet die Ergebnisse aller Projekte. Dort lädst du frühere ZIPs wieder herunter.
+Wenn du ein Projekt löschst und die Ergebnisse behältst, bleiben sie hier erhalten. Ein neues Projekt
+mit demselben Namen startet ohne die bisherigen Zuordnungen und Ausschlüsse.
 
 ### Ordner, Dateinamen und Auswahllisten
 

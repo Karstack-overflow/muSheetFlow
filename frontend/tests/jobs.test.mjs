@@ -15,6 +15,14 @@ test("a project shows its newest job", () => {
   assert.deepEqual([...newestByProject(jobs)].map(([project, { id }]) => [project, id]), [["Suite", "second"], ["March", "first"]]);
 });
 
+test("kept jobs remain in the history but never become results of a new project", () => {
+  const active = { ...first, project: "Suite" };
+  const kept = { ...second, project: "Suite", detached: true };
+  assert.deepEqual(newestFirst([active, kept]), [kept, active]);
+  assert.equal(newestByProject([active, kept]).get("Suite"), active);
+  assert.equal(newestByProject([kept]).size, 0);
+});
+
 test("pages are outdated only after a setting that changes them", () => {
   const settings = {
     rotation: 0, do_split: false, crop_x: 0, crop_y: 0, crop_w: 100, crop_h: 100, target_language: "Deutsch",

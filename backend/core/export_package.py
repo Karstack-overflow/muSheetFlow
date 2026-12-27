@@ -42,6 +42,8 @@ class WorkDetails(BaseModel):
 
 
 def load_work_details(project_dir) -> WorkDetails:
+    if project_dir is None:
+        return WorkDetails()
     try:
         return WorkDetails.model_validate_json((Path(project_dir) / "settings.json").read_bytes())
     except (OSError, ValueError):
@@ -129,7 +131,7 @@ def _local_pdf(directory, filename):
 
 def _is_filename_title(title, project_dir):
     """Scanners embed the file name as the title; parts split from that file start with it."""
-    if not Path(project_dir).is_dir():
+    if project_dir is None or not Path(project_dir).is_dir():
         return False
     title = _key(title.removesuffix(".pdf"))
     stems = (_key(path.stem) for path in Path(project_dir).iterdir() if pdf_filename(path.name))
@@ -258,6 +260,8 @@ def build_export_plan(project_title, job_dir, project_dir, request):
 
     original = None
     if options.original_filename:
+        if project_dir is None:
+            raise ValueError("The original project no longer exists")
         original_file = _local_pdf(project_dir, options.original_filename)
         # Keep ancillary files at the root. Register folders contain only voices.
         original_path = safe_component(original_file.stem, "Original") + " - Original.pdf"

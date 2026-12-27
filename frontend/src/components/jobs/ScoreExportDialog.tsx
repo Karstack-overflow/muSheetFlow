@@ -119,8 +119,8 @@ export default function ScoreExportDialog({
       await api.post(`${jobUrl}/results`, results);
       return api.post(`${jobUrl}/finalize`, { ...plan.payload, preview_id: plan.data.preview_id });
     },
-    onSuccess: async () => {
-      await keepDetails();
+    onSuccess: async ({ data }) => {
+      if (!data.detached) await keepDetails();
       setOpen(false);
       onComplete(results);
     },

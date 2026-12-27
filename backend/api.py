@@ -167,6 +167,12 @@ async def create_project(project: ProjectCreate):
         if project.workflow != _workflow(project.name):
             raise HTTPException(409, "A project with this name already exists")
     else:
+        # Older versions also let users keep jobs after deleting a project. Detach
+        # those jobs before a new directory can give the same name a different meaning.
+        for job_id, job in list(jobs_db.items()):
+            if job.get("project") == project.name and not job.get("detached"):
+                write_job_json(Path(OUTPUT_DIR) / job_id / "job_meta.json", {**job, "detached": True})
+                job["detached"] = True
         os.makedirs(project_path, exist_ok=True)
         if project.workflow != "parts":
             write_job_json(_settings_path(project.name), ProjectSettings(workflow=project.workflow).model_dump())
@@ -580,7 +586,7 @@ def _new_job(project_name: str, req: ExportJobRequest, **details) -> str:
     jobs_db[job_id] = {
         "id": job_id,
         "project": project_name,
-        "created_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "created_at": datetime.now().astimezone().isoformat(timespec="milliseconds"),
         "status": "pending",
         "progress": 0,
         "total": 0,
@@ -597,6 +603,10 @@ def _new_job(project_name: str, req: ExportJobRequest, **details) -> str:
 async def start_export(
     project_name: str, req: ExportJobRequest, background_tasks: BackgroundTasks
 ):
+    if not os.path.isdir(os.path.join(UPLOAD_DIR, project_name)):
+        raise HTTPException(404, "Project not found")
+    if _workflow(project_name) != "parts":
+        raise HTTPException(409, "This project exports multiple pieces")
     if req.automatic:  # Two open windows must not start the same work twice.
         running = latest_job(project_name)
         if running and running["status"] in {"pending", "processing"}:
@@ -613,6 +623,8 @@ def project_processing(project_name: str):
     if not os.path.isdir(project_path):
         raise HTTPException(404, "Project not found")
     job = latest_job(project_name)
+    if job and job.get("workflow", "parts") != _workflow(project_name):
+        job = None  # A project recreated before this version could still have jobs in the other mode.
     ready = job and job["status"] in {"awaiting_assignment", "completed"}
     return {"job": job, "outdated_files": outdated_inputs(job, project_path) if ready else []}
 
@@ -770,7 +782,8 @@ def delete_project(project_name: str, delete_jobs: bool = False):
                 project_path = os.path.join(UPLOAD_DIR, d)
                 break
     if os.path.isdir(project_path):
-        jobs = [job for job in list(jobs_db.values()) if job["project"].strip() == project_name.strip()]
+        jobs = [job for job in list(jobs_db.values())
+                if not job.get("detached") and job["project"].strip() == project_name.strip()]
         if any(job["status"] in {"processing", "pending"} for job in jobs):
             raise HTTPException(409, "Wait for the project's job to finish before deleting it")
         try:
@@ -861,7 +874,8 @@ def _job_package_paths(job_id):
     if job_id not in jobs_db:
         raise HTTPException(404, "Job not found")
     job = jobs_db[job_id]
-    return job, Path(OUTPUT_DIR) / job_id, Path(UPLOAD_DIR) / job["project"]
+    project_dir = None if job.get("detached") else Path(UPLOAD_DIR) / job["project"]
+    return job, Path(OUTPUT_DIR) / job_id, project_dir
 
 
 @app.get("/jobs/{job_id}/export-defaults")
@@ -874,10 +888,10 @@ def job_export_defaults(job_id: str):
         ({"filename": path.name, "split_source": split_source_marker(project_dir, path.name).is_file()}
          for path in project_dir.iterdir() if pdf_filename(path.name) and path.is_file()),
         key=lambda file: (not file["split_source"], file["filename"]),
-    ) if project_dir.is_dir() else []
+    ) if project_dir and project_dir.is_dir() else []
     return {"metadata": metadata, "archive_id": load_work_details(project_dir).archive_id,
             "metadata_conflicts": conflicts, "originals": originals,
-            "outdated_files": outdated_inputs(job, project_dir)}
+            "outdated_files": outdated_inputs(job, project_dir) if project_dir else []}
 
 
 def _plan_job_package(job_id, request):
@@ -916,7 +930,7 @@ def finalize_job(job_id: str, request: PackageRequest):
     job["result_file"] = zip_name
     job.pop("zip_outdated", None)
     save_job_meta(job_id)
-    return {"status": "success", "file": zip_name}
+    return {"status": "success", "file": zip_name, "detached": bool(job.get("detached"))}
 
 
 @app.delete("/jobs/{job_id}")

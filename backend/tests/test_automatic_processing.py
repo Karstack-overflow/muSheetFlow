@@ -144,6 +144,30 @@ class AutomaticProcessingTests(unittest.TestCase):
         record = json.loads((self.project / ".voice-assignments" / "a.pdf.json").read_text())
         self.assertEqual(record["assignment"], HORN)
 
+    @patch("core.processor.add_heading_text", lambda *args: None)
+    @patch("core.processor.extract_instrument_name_ocr", lambda *args, **kwargs: (HORN, ""))
+    def test_kept_review_cannot_read_or_change_a_new_project_of_the_same_name(self):
+        results, _ = self.run_job()
+        old = self.job_id
+        pdf = (self.project / "a.pdf").read_bytes()
+        self.client.delete("/projects/Suite")
+        self.client.post("/projects/", json={"name": "Suite"})
+        self.client.put("/projects/Suite/settings", json={"title": "Other title"})
+        (self.project / "a.pdf").write_bytes(pdf)
+        self.assign("a.pdf", voice="2")
+        defaults = self.client.get(f"/jobs/{old}/export-defaults").json()
+        self.assertEqual(defaults["metadata"]["title"], "Suite")
+        self.assertEqual(defaults["originals"], [])
+        request = {"assignments": {results["a.pdf"]["temp_file"]: HORN}, "options": {"original_filename": "a.pdf"}}
+        self.assertEqual(self.client.post(f"/jobs/{old}/export-preview", json=request).status_code, 422)
+        results["a.pdf"].update(voice="3", reviewed=True, excluded=True)
+        self.assertEqual(self.client.post(f"/jobs/{old}/results", json=list(results.values())).status_code, 200)
+        current, drawn = self.run_job()
+        self.assertEqual(drawn, ["a.pdf"])
+        self.assertEqual(current["a.pdf"]["voice"], "2")
+        self.assertFalse(current["a.pdf"].get("excluded"))
+        self.assertIn(old, self.jobs)  # Not removed by the cleanup of automatic runs.
+
     def test_replaces_only_automatic_runs_without_a_zip(self):
         self.run_job(automatic=False)
         manual = self.job_id

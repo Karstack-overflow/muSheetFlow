@@ -194,6 +194,13 @@ The explicit action applies to future analyses across projects. A duplicate
 term for a different instrument is rejected. Edit aliases in the mapping
 table. No correction history, additional service or database is required.
 
+## Job history
+
+Reusing a deleted project name marks its retained jobs as `detached` in `job_meta.json` before
+creating the new project directory. They stay in the job history, independent of the new project's
+files, settings, automatic processing and deletion. The newest job is determined by its timestamp
+including the UTC offset and milliseconds. Older timestamps without fractional seconds remain valid.
+
 ## ZIP export
 
 Changing an included assignment or selection marks the last ZIP as outdated. The default

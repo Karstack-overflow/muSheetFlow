@@ -5,6 +5,7 @@ import shutil
 import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -100,9 +101,16 @@ def load_jobs():
 
 def latest_job(project_name, *, finished=False, before=None):
     """The newest job of a project. Jobs of older versions without a date count as oldest."""
-    jobs = [job for job_id, job in jobs_db.items() if job.get("project") == project_name and job_id != before
-            and (not finished or job["status"] in {"awaiting_assignment", "completed"})]
-    return max(jobs, key=lambda job: job.get("created_at") or "", default=None)
+    def started(job):
+        try:
+            return datetime.fromisoformat(job["created_at"]).timestamp()
+        except (KeyError, ValueError, TypeError):
+            return 0
+
+    jobs = (job for job_id, job in list(jobs_db.items())
+            if job.get("project") == project_name and not job.get("detached") and job_id != before
+            and (not finished or job["status"] in {"awaiting_assignment", "completed"}))
+    return max(jobs, key=started, default=None)
 
 
 def load_results(job):
@@ -387,7 +395,8 @@ def background_export_task(job_id: str, project_name: str, req: ExportJobRequest
         write_job_json(Path(job_dir) / "results.json", results)
         jobs_db[job_id]["status"] = "awaiting_assignment"
         for other, job in list(jobs_db.items()):
-            if (job.get("project") == project_name and other != job_id and job.get("automatic")
+            if (job.get("project") == project_name and not job.get("detached")
+                    and other != job_id and job.get("automatic")
                     and job["status"] in {"awaiting_assignment", "failed"} and not job.get("result_file")):
                 delete_job_files(job, OUTPUT_DIR)
                 del jobs_db[other]
