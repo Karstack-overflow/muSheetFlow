@@ -56,8 +56,7 @@ def _entries(archive):
 def _stage_zip(upload, staging, reserved, budget):
     with ZipFile(upload.file) as archive:
         for entry, path in _entries(archive):
-            budget -= entry.file_size
-            if budget < 0 or len(path.name.encode()) > 220:
+            if entry.file_size > budget or len(path.name.encode()) > 220:
                 raise ValueError("ZIP size or filename limit exceeded")
             name = path.name
             number = 1
@@ -67,7 +66,7 @@ def _stage_zip(upload, staging, reserved, budget):
             reserved.add(name.casefold())
             target = staging / name
             with archive.open(entry) as stream:
-                save_uploaded_pdf(stream, target)
+                budget -= save_uploaded_pdf(stream, target, limit=budget)
             record = {"archive": upload.filename, "path": str(path), "digest": file_digest(target)}
             sidecar = source_path(staging, name)
             sidecar.parent.mkdir(exist_ok=True)
@@ -87,7 +86,9 @@ def import_files(project, uploads):
                 if name.casefold() in reserved:
                     raise FileExistsError(name)
                 reserved.add(name.casefold())
-                save_uploaded_pdf(upload.file, staging / name)
+                if len(name.encode()) > 220:
+                    raise ValueError("PDF filename limit exceeded")
+                budget -= save_uploaded_pdf(upload.file, staging / name, limit=budget)
             elif name.lower().endswith(".zip"):
                 try:
                     budget = _stage_zip(upload, staging, reserved, budget)

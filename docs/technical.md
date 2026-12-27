@@ -186,7 +186,10 @@ PDFs and checksum-bound origin records in `.zip-sources/`. Archive directory
 names are used as evidence only. A colliding basename gets a numeric suffix.
 
 The import stages all files first. Each ZIP can have up to 2,000 entries. The
-combined size of uncompressed PDF members per request is limited to 512 MiB.
+combined size of individual PDFs and uncompressed PDF members per request is
+limited to 512 MiB. The importer counts bytes while staging and accepts PDF
+basenames up to 220 UTF-8 bytes. FastAPI parses multipart bodies before staging.
+Also limit HTTP request sizes at the proxy and monitor temporary space.
 Only stored and deflated PDF members are supported. Encrypted members, unsafe
 paths and invalid PDFs abort the upload. Other file types are skipped.
 

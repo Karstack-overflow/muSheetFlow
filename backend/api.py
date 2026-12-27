@@ -180,7 +180,7 @@ async def create_project(project: ProjectCreate):
 
 
 @app.post("/projects/{project_name}/upload")
-async def upload_files(project_name: str, files: List[UploadFile] = File(...)):
+def upload_files(project_name: str, files: List[UploadFile] = File(...)):
     project_path = os.path.join(UPLOAD_DIR, project_name)
     if not os.path.exists(project_path):
         raise HTTPException(404, "Project not found")
