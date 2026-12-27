@@ -62,6 +62,11 @@ or log in on the server first with a token that may read packages:
 
 ### Docker on ARM64
 
+Use `sha-<short-commit>` on AMD64 and `arm64-<short-commit>` on ARM64 to
+select a tested build. Pin a digest for immutable deployments. Manually publishing
+a feature build on ARM64 updates only its commit tag. The rolling tag follows
+the default branch.
+
 The native ARM64 image is published as `ghcr.io/karstack-overflow/musheetflow:arm64`.
 To use it with production Compose, set `MUSHEETFLOW_IMAGE=ghcr.io/karstack-overflow/musheetflow:arm64`
 in the `.env` file next to the compose file. Then pull the image and recreate the container in
