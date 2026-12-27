@@ -19,6 +19,8 @@ import { queryClient } from "@/main";
 
 export const Route = createFileRoute("/projects/$project")({
   component: RouteComponent,
+  validateSearch: (search): { resume?: string } =>
+    typeof search.resume === "string" ? { resume: search.resume } : {},
   loader: async ({ params, context: { queryClient } }) => {
     const project = decodeURIComponent(params.project);
     await Promise.all([
@@ -42,7 +44,10 @@ function RouteComponent() {
   );
 
   const [prepareFile, setPrepareFile] = useState<string | null>(null);
-  const [reviewFile, setReviewFile] = useState<string | null>(null);
+  const { resume } = Route.useSearch();
+  const [reviewFile, setReviewFile] = useState<string | null>(() =>
+    files.find((file) => file.draft && file.filename === resume)?.filename ?? null);
+  const [resuming, setResuming] = useState(!!reviewFile);
   const settingsMutation = useMutation(projectSettingsMutationOptions());
 
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(null);
@@ -70,7 +75,7 @@ function RouteComponent() {
   }
 
   // Older versions had separate steps for rotation and crop.
-  const tab = settings.tab === "rotate" || settings.tab === "crop" ? "prepare" : settings.tab;
+  const tab = resuming ? "parts" : settings.tab === "rotate" || settings.tab === "crop" ? "prepare" : settings.tab;
 
   return (
     <div className="flex flex-col gap-2">
@@ -78,7 +83,10 @@ function RouteComponent() {
       <Tabs
         value={files.length > 0 ? tab : "upload"}
         className="gap-3"
-        onValueChange={(v) => updateSettings({ tab: v })}
+        onValueChange={(v) => {
+          setResuming(false);
+          updateSettings({ tab: v });
+        }}
       >
         <JobTabs hasFiles={files.length > 0} />
 
@@ -108,7 +116,10 @@ function RouteComponent() {
             targetLanguage={settings.target_language}
             reviewing={reviewFile}
             onReview={setReviewFile}
-            onContinue={() => updateSettings({ tab: "settings" })}
+            onContinue={() => {
+              setResuming(false);
+              updateSettings({ tab: "settings" });
+            }}
           />
         </TabsContent>
         <TabsContent value="settings">

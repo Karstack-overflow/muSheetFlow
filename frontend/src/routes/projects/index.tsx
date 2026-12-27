@@ -2,9 +2,9 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Files, Loader2, Music, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, Download, Files, Loader2, Music, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { JobStatus } from "@/components/StatusBadges";
+import { JobStatus, NeutralBadge, SuccessBadge, WarningBadge } from "@/components/StatusBadges";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -12,11 +12,11 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { newestByProject } from "@/lib/jobs";
+import { newestByProject, zipUrl } from "@/lib/jobs";
 import {
   isJobRunning, jobsQueryOptions, projectCreateMutationOptions, projectDeleteMutationOptions, projectsQueryOptions,
 } from "@/lib/queries";
-import type { Project, Workflow } from "@/lib/types";
+import type { Job, Project, Workflow } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { queryClient } from "@/main";
 
@@ -29,7 +29,50 @@ export const Route = createFileRoute("/projects/")({
   loader: ({ context: { queryClient } }) => queryClient.ensureQueryData(projectsQueryOptions()),
 });
 
+function ProjectCard({ project, job, onDelete }: { project: Project; job?: Job; onDelete: () => void }) {
+  const { t } = useTranslation();
+  const { name, review, part_count: parts } = project;
+  const Icon = project.workflow === "pieces" ? Files : Music;
+  const running = isJobRunning(job);
+  const zip = !review && job?.status === "completed" && job.result_file && !job.zip_outdated;
+  const resume = review && !running;
+  const count = review?.parts ?? parts;
+  return (
+    <li className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs transition-colors focus-within:border-primary hover:border-primary/50">
+      <div className="flex items-center gap-2">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"
+          title={t(`projects.workflows.${project.workflow}.title`)}><Icon className="size-5" aria-hidden="true" /></span>
+        <h3 className="min-w-0 flex-1 text-base font-semibold wrap-anywhere">
+          <Link to="/projects/$project" params={{ project: name }} className="hover:text-primary">{name}</Link>
+        </h3>
+        <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive"
+          aria-label={t("projects.deleteTitle", { name })} title={t("projects.delete")} onClick={onDelete}>
+          <Trash2 />
+        </Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        {resume ? <WarningBadge>{t("parts.draft")}</WarningBadge>
+          : job ? <JobStatus job={job} />
+          : parts ? <SuccessBadge>{t("projects.split")}</SuccessBadge>
+          : <NeutralBadge>{t(project.file_count ? "projects.preparing" : "projects.new")}</NeutralBadge>}
+        <span>{count !== undefined ? t("review.partCount", { count }) : t("projects.file", { count: project.file_count })}</span>
+        {review && <span>· {t("voiceSplit.openCount", { count: review.open })}</span>}
+      </div>
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+        <Link to="/projects/$project" params={{ project: name }} search={resume ? { resume: review.filename } : {}}
+          className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+          {t(resume ? "parts.resume" : zip ? "projects.view" : "projects.continue")}<ArrowRight className="size-4" aria-hidden="true" />
+        </Link>
+        {zip && <Button variant="outline" nativeButton={false} size="sm" render={<a href={zipUrl(job)} download />}>
+          <Download />{t("projects.lastZip")}
+        </Button>}
+      </div>
+    </li>
+  );
+}
+
 function RouteComponent() {
+  const [creating, setCreating] = useState(false);
   const [newProjectName, setNewProjectName] = useState("");
   const [workflow, setWorkflow] = useState<Workflow>("parts");
   const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
@@ -76,14 +119,21 @@ function RouteComponent() {
   });
 
   return (
-    <div className="space-y-8">
-      <form className="card-highlight mx-auto max-w-2xl space-y-4 rounded-2xl p-6 sm:p-8"
+    <div className="mx-auto max-w-6xl space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">{t("projects.continueProject")}</h1>
+        {projects.length > 0 && <Button size="lg" variant={creating ? "outline" : "default"}
+          aria-expanded={creating} onClick={() => setCreating(!creating)}>
+          {!creating && <Plus />}{t(creating ? "projects.cancel" : "projects.newProject")}
+        </Button>}
+      </header>
+      {(creating || projects.length === 0) && <form className="card-highlight space-y-4 rounded-2xl p-5 sm:p-6"
         onSubmit={(event) => {
           event.preventDefault();
           if (name && !newProjectMutation.isPending) newProjectMutation.mutate({ name, workflow });
         }}>
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold">{t("projects.newProject")}</h1>
+          <h2 className="text-lg font-semibold">{t("projects.newProject")}</h2>
           <p className="text-muted-foreground">{t("projects.newProjectDesc")}</p>
         </div>
         <fieldset className="grid gap-2 sm:grid-cols-2">
@@ -110,47 +160,20 @@ function RouteComponent() {
             {t("projects.startProject")}
           </Button>
         </div>
-      </form>
+      </form>}
 
       <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">{t("projects.continueProject")}</h2>
-          {projects.length >= SEARCH_FROM && (
-            <Input type="search" className="max-w-64" value={search} onChange={(event) => setSearch(event.target.value)}
-              aria-label={t("projects.search")} placeholder={t("projects.search")} />
-          )}
-        </div>
-        {projects.length === 0 && <p className="text-muted-foreground">{t("projects.empty")}</p>}
-        <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {projects.length >= SEARCH_FROM && (
+          <Input type="search" className="max-w-80" value={search} onChange={(event) => setSearch(event.target.value)}
+            aria-label={t("projects.search")} placeholder={t("projects.search")} />
+        )}
+        {shown.length === 0 && projects.length > 0 && <p className="text-muted-foreground">{t("projects.noResults")}</p>}
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {shown.map((project) => (
-            <li key={project.name}
-              className="relative flex items-center gap-3 rounded-xl border bg-card p-4 transition-colors focus-within:border-primary hover:border-primary">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
-                title={t(`projects.workflows.${project.workflow}.title`)}>
-                {project.workflow === "pieces" ? <Files className="size-5" aria-hidden="true" />
-                  : <Music className="size-5" aria-hidden="true" />}
-              </span>
-              <div className="min-w-0 grow">
-                {/* The link covers the card, so all of it opens the project. */}
-                <Link to="/projects/$project" params={{ project: project.name }}
-                  className="block truncate font-medium outline-none after:absolute after:inset-0">
-                  {project.name}
-                </Link>
-                <div className="mt-0.5 flex h-5 items-center gap-2 text-sm text-muted-foreground">
-                  {newestJob.has(project.name)
-                    ? <JobStatus job={newestJob.get(project.name)!} />
-                    : t("projects.file", { count: project.file_count })}
-                </div>
-              </div>
-              <Button variant="ghost" size="icon" className="relative text-muted-foreground hover:text-destructive"
-                aria-label={t("projects.deleteTitle", { name: project.name })} title={t("projects.delete")}
-                onClick={() => {
-                  setDeleteJobs(false);
-                  setProjectToDelete(project);
-                }}>
-                <Trash2 />
-              </Button>
-            </li>
+            <ProjectCard key={project.name} project={project} job={newestJob.get(project.name)} onDelete={() => {
+              setDeleteJobs(false);
+              setProjectToDelete(project);
+            }} />
           ))}
         </ul>
       </section>

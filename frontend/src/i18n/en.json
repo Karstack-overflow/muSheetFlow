@@ -34,6 +34,13 @@
     }
   },
   "projects": {
+    "split": "Split",
+    "preparing": "Preparing",
+    "new": "New",
+    "continue": "Continue",
+    "view": "Open project",
+    "lastZip": "Last ZIP",
+    "noResults": "No matching projects.",
     "newProject": "New Score Project",
     "newProjectDesc": "Choose what you want to do and name the project. Then upload the sheet music.",
     "startProject": "Create project",

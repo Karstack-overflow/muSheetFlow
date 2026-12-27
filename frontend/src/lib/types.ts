@@ -56,6 +56,8 @@ export type Workflow = "parts" | "pieces"
 export type Project = {
   name: string
   file_count: number
+  part_count?: number
+  review?: { filename: string; parts: number; open: number } | null
   workflow: Workflow
 }
 
