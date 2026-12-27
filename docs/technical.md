@@ -75,14 +75,12 @@ page, and labels that occur on more than one print are flagged for review. So is
 without a number when other parts of the instrument in the same key have one, because OCR
 loses a small roman numeral more easily than the instrument. Percussion is exempt.
 
-Sets often contain several printed copies of a part. Groups with the same label
-and page count are compared page by page: after aligning the scans, the ink of
-each page must lie on the ink of the other. Scans of one print match closely,
-pencil marks included, while parts that differ only in their clef do not. The
-review shows the copies of a print as one card, such as *3 copies (same
-print)* with the pages of the further copies, exports only the first copy by
-default and offers to export all of them. Name and fields of the card apply to
-every copy, and *Show copies separately* opens one card per copy.
+For repeated labels the analysis compares every page, including colour and visible
+annotations. Only identical 300 DPI renderings with the same clef form a copy set.
+The review then shows one card and selects the first copy by default. **Show copies
+separately** opens the individual cards. After alignment, similar scans may still
+appear as `same_print` candidates in the benchmark. They stay separate and selected
+for review because a small difference can be a changed note or a pencil mark.
 
 The clef of each part is read from the start of its first staff: a treble clef
 reaches well above and below the staff, a bass clef sits in its upper half. The

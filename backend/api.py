@@ -394,7 +394,7 @@ def analyze_voices(  # Sync, so the slow analysis runs in the thread pool, not t
 
 def _page_image(page, bounds):
     scale = 1800 / max(bounds.width, bounds.height)
-    image = page.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=bounds, alpha=False, annots=False)
+    image = page.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=bounds, alpha=False, annots=True)
     return Response(
         image.tobytes("jpeg", jpg_quality=92),
         media_type="image/jpeg",

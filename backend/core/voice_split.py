@@ -415,8 +415,10 @@ def _compatible(identity, group):
 
 
 def _page_fingerprint(page):
-    pixmap = page.get_pixmap(dpi=72, colorspace=fitz.csGRAY, annots=False)
-    return (pixmap.width, pixmap.height, sha256(pixmap.samples).digest())
+    # Only a match at output resolution, including colour and visible annotations,
+    # may hide a page. Comparing aligned ink alone misses small musical changes.
+    pixmap = page.get_pixmap(dpi=_OCR_DPI, colorspace=fitz.csRGB, annots=True)
+    return pixmap.width, pixmap.height, sha256(pixmap.samples_mv).digest()
 
 
 def _label(group):
@@ -442,6 +444,8 @@ def _same_print(ink, other):
         return False
     (dx, dy), _ = cv2.phaseCorrelate(ink.astype(np.float32), other.astype(np.float32))
     ink = cv2.warpAffine(ink, np.float32([[1, 0, dx], [0, 1, dy]]), (width, height))
+    if not ink.any():
+        return False
     kernel = np.ones((5, 5), np.uint8)
 
     def covered(first, second):
@@ -453,47 +457,41 @@ def _same_print(ink, other):
 def _copies(doc, groups, report=_ignore_progress):
     """Find parts that occur as several copies of one print.
 
-    Returns ({group index: {"of": first copy, "number": n, "count": copies}}, candidates):
-    the copies of every print that occurs more than once, and the pairs of copies.
+    Return exact copy sets and candidate pairs (including merely similar prints).
     """
     labels = Counter(_label(group) for group in groups if group["kind"] == "part")
     inks = {}
-    fingerprints = {}
 
-    def same(first, second):
-        for a, b in zip(groups[first]["pages"], groups[second]["pages"]):
-            for page in (a, b):
-                if page not in fingerprints:
-                    fingerprints[page] = _page_fingerprint(doc[page])
-            if fingerprints[a] == fingerprints[b]:
-                continue
-            for page in (a, b):
-                if page not in inks:
-                    inks[page] = _page_ink(doc[page])
-            if not _same_print(inks[a], inks[b]):
-                return False
-        return True
+    def ink(index):
+        if index not in inks:
+            inks[index] = _page_ink(doc[index])
+        return inks[index]
 
-    prints = []  # [first index, [member indices]]
+    # Only identical renderings share a card. Keep near matches as separate prints,
+    # so a later exact copy of either version can still join the right one.
+    prints = defaultdict(dict)
     candidates = []
     for index, group in enumerate(groups):
         report("copies", index, len(groups))
         if group["kind"] != "part" or labels[_label(group)] < 2:
             continue
-        for first, members in prints:
-            if (_label(groups[first]) == _label(group)
-                    and len(groups[first]["pages"]) == len(group["pages"]) and same(first, index)):
-                members.append(index)
-                identical = all(fingerprints[a] == fingerprints[b]
-                                for a, b in zip(groups[first]["pages"], group["pages"]))
-                candidates.append({"groups": [first, index],
-                                   "reason": "identical_rendering" if identical else "same_print"})
+        pages = group["pages"]
+        versions = prints[(_label(group), len(pages), group["clef"])]
+        signature = tuple(_page_fingerprint(doc[page]) for page in pages)
+        if signature in versions:
+            members = versions[signature]
+            members.append(index)
+            candidates.append({"groups": [members[0], index], "reason": "identical_rendering"})
+            continue
+        for members in versions.values():
+            first = members[0]
+            if all(_same_print(ink(a), ink(b)) for a, b in zip(groups[first]["pages"], pages)):
+                candidates.append({"groups": [first, index], "reason": "same_print"})
                 break
-        else:
-            prints.append((index, [index]))
+        versions[signature] = [index]
     copies = {
-        member: {"of": first, "number": number, "count": len(members)}
-        for first, members in prints if len(members) > 1
+        member: {"of": members[0], "number": number, "count": len(members)}
+        for versions in prints.values() for members in versions.values() if len(members) > 1
         for number, member in enumerate(members, 1)
     }
     report("copies", len(groups), len(groups))
@@ -633,9 +631,6 @@ def analyze_pdf_voices(
                 group["clef"] = clef_names[clef] if clef else ""
             report("clefs", done, len(groups))
         copies, candidates = _copies(doc, groups, report)
-        for index, copy in copies.items():
-            # Copies of one print share its clef, even where a scan hides it.
-            groups[index]["clef"] = groups[copy["of"]]["clef"] or groups[index]["clef"]
         # The same label on different prints is a misread part number or a version that
         # differs in what OCR cannot see. Copies of one print are fine, and so are versions
         # whose clefs were all read and all differ.

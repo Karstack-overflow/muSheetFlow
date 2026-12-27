@@ -63,7 +63,7 @@ Stimmen die Seiten nicht, helfen diese Knöpfe:
 | Stimme soll gar nicht erstellt werden | **PDF erstellen** abwählen |
 | Exemplar nicht als gleicher Druck erkannt | **Weiteres Exemplar von S. …**, vorher die Noten vergleichen |
 
-Leere Seiten, Titelblätter, Instrumentenlisten und Werbung werden erkannt und nicht erstellt. Gedruckte Mehrfachexemplare erscheinen als eine Stimme.
+Leere Seiten, Titelblätter, Instrumentenlisten und Werbung werden erkannt und nicht erstellt. Nur bei gleichem Notenschlüssel und identischem Seitenbild erscheinen mehrere Exemplare als eine Stimme. Ähnliche Scans bleiben einzeln ausgewählt. Vergleiche bei gleicher Beschriftung auch kleine Unterschiede und handschriftliche Einträge in der grossen Vorschau. In alten Entwürfen bleibt die frühere Auswahl erhalten. Prüfe dort die weiteren Exemplare einzeln.
 
 Die Prüfung wird laufend als Entwurf gespeichert. **Prüfung fortsetzen** öffnet ihn wieder. Bearbeite einen Satz nicht in mehreren Fenstern gleichzeitig.
 

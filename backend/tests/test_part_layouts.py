@@ -282,16 +282,36 @@ class ScannedSetTests(unittest.TestCase):
             for image in turned:
                 self.assertGreater(np.corrcoef(upright.ravel(), image.ravel())[0, 1], 0.9)
 
-    def test_scans_of_one_print_are_copies(self):
+    def test_shifted_scans_are_suggestions_only(self):
         part = {"layer": "scan", **first("Trombone 1", "Festival March")}
         result = analyze([part, {**part, "shift": (3, -2)}, {**part, "notes": 5}])
-        self.assertEqual([g["copy"] for g in result["groups"]], [
-            {"of": 0, "number": 1, "count": 2},
-            {"of": 0, "number": 2, "count": 2},
-            None,
-        ])
+        self.assertEqual([g["copy"] for g in result["groups"]], [None] * 3)
         self.assertEqual(result["duplicate_candidates"], [{"groups": [0, 1], "reason": "same_print"}])
         self.assertEqual([g["needs_review"] for g in result["groups"]], [True, True, True])
+
+    def test_small_changes_and_annotations_keep_both_versions_for_review(self):
+        for mark in ("extra note", "ink"):
+            with self.subTest(mark=mark), TemporaryDirectory() as directory:
+                path = Path(directory) / "prints.pdf"
+                with fitz.open() as doc:
+                    for variant in (False, True, True):
+                        page = doc.new_page()
+                        draw(page, **first("Clarinet 1"))
+                        if variant and mark == "ink":
+                            page.add_ink_annot([[(110, 130), (123, 148), (137, 130)]])
+                        elif variant:
+                            page.draw_circle((90, 136), 4, fill=(0, 0, 0))
+                    doc.save(path)
+                result = analyze_pdf_voices(str(path), "English", include_thumbnails=False)
+                a, b, c = result["groups"]
+                self.assertIsNone(a["copy"])
+                self.assertEqual(b["copy"], {"of": 1, "number": 1, "count": 2})
+                self.assertEqual(c["copy"]["of"], 1)
+                self.assertTrue(a["needs_review"] and b["needs_review"])
+                self.assertEqual(result["duplicate_candidates"], [
+                    {"groups": [0, 1], "reason": "same_print"},
+                    {"groups": [1, 2], "reason": "identical_rendering"},
+                ])
 
     def test_reads_the_clef_of_parts_with_one_label(self):
         result = analyze([
