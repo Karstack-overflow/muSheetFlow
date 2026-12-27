@@ -92,6 +92,8 @@ class ExportPackageTests(unittest.TestCase):
             self.make_pdf(self.job / filename)
             assignments[filename] = VoiceAssignment(instrument=name, key=key, clef=clef)
         plan = build_export_plan("Suite", self.job, self.project, PackageRequest(assignments=assignments))
+        self.assertEqual(plan["renamed_sources"], ["0.pdf", "1.pdf", "2.pdf", "3.pdf"])
+        self.assertNotIn("renamed_sources", plan["manifest"])
         self.assertEqual([voice["path"] for voice in plan["manifest"]["voices"]], [
             "Unassigned/Suite - Horn F Treble.pdf",
             "Unassigned/Suite - horn Eb.pdf",

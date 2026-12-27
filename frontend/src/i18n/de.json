@@ -169,6 +169,16 @@
     "uploaded_other": "{{count}} PDFs hochgeladen"
   },
   "scoreExport": {
+    "back": "Zurück zur Auswahl",
+    "find": "Ordner oder PDF suchen",
+    "renamed": "Zusatz",
+    "noResults": "Keine passenden Dateien.",
+    "folders_one": "1 Register",
+    "folders_other": "{{count}} Register",
+    "pdfCount_one": "1 PDF",
+    "pdfCount_other": "{{count}} PDFs",
+    "adjusted_one": "Ein Dateiname wurde zur Unterscheidung ergänzt.",
+    "adjusted_other": "{{count}} Dateinamen wurden zur Unterscheidung ergänzt.",
     "outdated": "Das Projekt hat sich seither geändert ({{count}} PDF: {{files}}). Dieses ZIP enthält den Stand von damals. Öffne im Projekt den Schritt „ZIP“, um die aktuelle Fassung zu erhalten.",
     "open": "ZIP erstellen",
     "description": "Angaben zum Werk prüfen, Inhalt ansehen, ZIP erstellen.",

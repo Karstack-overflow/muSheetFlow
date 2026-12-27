@@ -960,7 +960,15 @@ def _plan_job_package(job_id, request):
 
 @app.post("/jobs/{job_id}/export-preview")
 def preview_job_export(job_id: str, request: PackageRequest):
-    return _plan_job_package(job_id, request)[3]
+    _, _, project_dir, preview = _plan_job_package(job_id, request)
+    original = preview["manifest"]["original"]
+    if original:
+        path = project_dir / original["source"]
+        try:
+            preview["original_pages"] = _page_count(path, path.stat().st_mtime_ns)
+        except OSError as exc:
+            raise HTTPException(409, "Original file changed during preview") from exc
+    return preview
 
 
 @app.post("/jobs/{job_id}/finalize", dependencies=[Depends(_editing_job, scope="function")])

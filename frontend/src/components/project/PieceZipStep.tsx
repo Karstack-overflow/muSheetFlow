@@ -3,10 +3,11 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { FileArchive, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { api, serverMessage } from "@/lib/api";
+import ExportTree from "../ExportTree";
+import { api, API_BASE_URL, serverMessage } from "@/lib/api";
 import { processingRequest, zipOutdated } from "@/lib/jobs";
 import { isUncertain } from "@/lib/pieces";
-import { isJobRunning, piecesQueryOptions, projectProcessingQueryOptions } from "@/lib/queries";
+import { isJobRunning, piecesQueryOptions, projectProcessingQueryOptions, voiceFilePath } from "@/lib/queries";
 import type { ProjectSettings } from "@/lib/types";
 import { queryClient } from "@/main";
 import JobView from "../jobs/JobView";
@@ -79,9 +80,12 @@ export default function PieceZipStep({ project, settings, onSettingsChange, onRe
       </section>
       <details className="rounded-xl border px-4 py-3 text-sm">
         <summary className="cursor-pointer font-medium">{t("pieces.contents", { count: pieces.length })}</summary>
-        <ul className="mt-2 max-h-80 space-y-1 overflow-y-auto text-muted-foreground">
-          {pieces.map((piece) => <li key={piece.filename} className="wrap-anywhere">{piece.export_name}</li>)}
-        </ul>
+        <div className="mt-3 max-h-96 overflow-auto">
+          <ExportTree files={pieces.map((piece) => ({
+            path: piece.export_name, source: piece.filename, pages: piece.page_count,
+            url: (page) => `${API_BASE_URL}${voiceFilePath(project, piece.filename)}/voice-preview/${page}?region=page`,
+          }))} />
+        </div>
       </details>
       {outdated && <p className="rounded-lg border border-amber-500 p-3 text-sm">{t("pieces.outdated")}</p>}
       <Button variant={job?.status === "completed" && !outdated ? "outline" : "default"}

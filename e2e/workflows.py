@@ -97,6 +97,17 @@ def parts(page, data):
     button(page, "Create ZIP").click()
     button(dialog, "Continue to contents").click()
     expect(dialog).to_contain_text("Testwerk - Horn 2.pdf")
+    expect(dialog).to_contain_text("2 folders")
+    # Inspect the processed PDF, return to the same plan and verify the actual ZIP.
+    dialog.get_by_role("button", name="Testwerk - Horn 2.pdf").click()
+    enlarged = page.get_by_role("dialog", name="4 Trumpet-Horn/Testwerk - Horn 2.pdf")
+    expect(enlarged).to_be_visible()
+    button(enlarged, "Next page").click()
+    expect(enlarged.get_by_role("img", name="Page 2 of 2")).to_be_visible()
+    page.keyboard.press("Escape")
+    button(dialog, "Back to selection").click()
+    button(dialog, "Continue to contents").click()
+    expect(dialog).to_contain_text("Testwerk - Horn 2.pdf")
     button(dialog, "Create ZIP").click()
     with download(page) as archive:
         paths = {part["path"] for part in json.loads(archive.read("manifest.json"))["voices"]}
@@ -120,6 +131,8 @@ def review_queue(page):
     expect(queue.locator("[aria-current]")).to_have_count(2)
     page.keyboard.press("ArrowRight")
     expect(button(page, "New part from page 2")).to_be_visible()
+    button(page, "Leave out page 2").click()
+    button(page, "Take back page 2").click()
     page.keyboard.press("ArrowDown")
     expect(selected).to_contain_text("Page 4–5")
     page.keyboard.press("ArrowUp")

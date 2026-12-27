@@ -1,13 +1,14 @@
 import { Fragment, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, Folder, ListTree, Loader2, Package, Pencil } from "lucide-react";
+import { ArrowLeft, ExternalLink, ListTree, Loader2, Package, Pencil } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "@tanstack/react-router";
-import { api, serverMessage } from "@/lib/api";
+import ExportTree from "../ExportTree";
+import { api, API_BASE_URL, serverMessage } from "@/lib/api";
 import { completeRegisters } from "@/lib/exportFolders";
 import { exportSettingsQueryOptions, resolveExportSettings } from "@/lib/exportSettings";
 import type { ExportSettings } from "@/lib/exportSettingsFile";
-import { mappingsQueryOptions, projectSettingsMutationOptions, projectSettingsQueryOptions } from "@/lib/queries";
+import { mappingsQueryOptions, projectSettingsMutationOptions, projectSettingsQueryOptions, voiceFilePath } from "@/lib/queries";
 import type { JobResult } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -39,17 +40,10 @@ type Payload = {
 type Preview = {
   preview_id: string;
   metadata_conflicts: (keyof Metadata)[];
-  manifest: { voices: { path: string; source: string }[]; original: { path: string } | null };
+  renamed_sources?: string[];
+  original_pages?: number;
+  manifest: { voices: { path: string; source: string }[]; original: { path: string; source: string } | null };
 };
-
-function groupByFolder<Entry extends { path: string }>(entries: Entry[]) {
-  const folders = new Map<string, Entry[]>();
-  for (const entry of entries) {
-    const folder = entry.path.slice(0, entry.path.lastIndexOf("/"));
-    folders.set(folder, [...(folders.get(folder) ?? []), entry]);
-  }
-  return [...folders].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
-}
 
 export default function ScoreExportDialog({
   jobId, project, results, openCount, hasZip, onComplete, onInclude,
@@ -140,8 +134,10 @@ export default function ScoreExportDialog({
     { value: "", label: t("scoreExport.noOriginal") },
     ...(defaults.data?.originals ?? []).map(({ filename }) => ({ value: filename, label: filename })),
   ];
-  const folders = groupByFolder(preview?.data.manifest.voices ?? []);
-  const names = new Map(results.map((result) => [result.temp_file, result.original_filename]));
+  const bySource = new Map(results.map((result) => [result.temp_file, result]));
+  const renamed = new Set(preview?.data.renamed_sources);
+  const originalFile = preview?.data.manifest.original;
+  const contents = preview && !preview.data.metadata_conflicts.length;
 
   function clearPreview() {
     setPreview(null);
@@ -174,7 +170,7 @@ export default function ScoreExportDialog({
           <DialogTitle>{t("scoreExport.open")}</DialogTitle>
           <DialogDescription>{t("scoreExport.description")}</DialogDescription>
         </DialogHeader>
-        <div className="-mx-4 grid min-h-0 gap-4 overflow-y-auto px-4 py-1">
+        <div key={contents ? "preview" : "settings"} className="-mx-4 grid min-h-0 grid-cols-1 gap-4 overflow-y-auto px-4 py-1">
         {!!defaults.data?.outdated_files?.length && (
           <p role="alert" className="rounded-lg bg-amber-500/10 p-3 text-sm">
             {t("scoreExport.outdated", {
@@ -186,7 +182,7 @@ export default function ScoreExportDialog({
         {openCount > 0 && (
           <p role="status" className="rounded-lg bg-amber-500/10 p-3 text-sm">{t("scoreExport.openParts", { count: openCount })}</p>
         )}
-        <fieldset disabled={busy} className="grid gap-4">
+        {!contents && <fieldset disabled={busy} className="grid min-w-0 gap-4">
           {!showFields && defaults.data && (
             <section aria-labelledby="export-details" className="rounded-xl border px-4 py-3 text-sm">
               <div className="flex items-center justify-between gap-2">
@@ -265,42 +261,30 @@ export default function ScoreExportDialog({
               </Label>
             ))}
           </details>
-        </fieldset>
+        </fieldset>}
         {/* A new tab keeps what was entered here. */}
-        <Link to="/mapping" search={{ tab: "folders" }} target="_blank" onClick={clearPreview}
+        {!contents && <Link to="/mapping" search={{ tab: "folders" }} target="_blank" onClick={clearPreview}
           className="inline-flex w-fit items-center gap-1.5 text-sm text-primary underline-offset-4 hover:underline">
           <ExternalLink className="size-4" aria-hidden="true" /> {t("scoreExport.editFolders")}
-        </Link>
+        </Link>}
         {(error || defaults.isError) && <p role="alert" className="text-sm text-destructive">{error || t("scoreExport.error")}</p>}
-        {preview && (
-          <section className="space-y-2" ref={(node) => node?.scrollIntoView({ block: "nearest" })}>
-            <h3 className="font-medium">{t("scoreExport.contents")}</h3>
-            <div className="space-y-3 rounded-xl border bg-muted/30 p-3 text-sm">
-              {folders.map(([folder, voices]) => (
-                <div key={folder}>
-                  <p className="flex items-center gap-2 font-medium">
-                    <Folder className="size-4 text-primary" aria-hidden="true" />
-                    <span className="break-all">{folder}</span>
-                    <span className="font-normal text-muted-foreground">{voices.length}</span>
-                  </p>
-                  <ul className="ml-2 border-l pl-4">
-                    {voices.map((voice) => (
-                      <li key={voice.path} className="break-all" title={names.get(voice.source)}>
-                        {voice.path.slice(folder.length + 1)}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-              {preview.data.manifest.original && <p className="break-all">{preview.data.manifest.original.path}</p>}
-              <p className="text-muted-foreground">manifest.json · {t("scoreExport.manifest")}</p>
-            </div>
-          </section>
-        )}
+        {contents && <ExportTree manifest files={[
+          ...preview.data.manifest.voices.map(({ source, path }) => ({
+            path, source: bySource.get(source)?.original_filename ?? source,
+            pages: bySource.get(source)?.page_count, renamed: renamed.has(source),
+            url: (page: number) => `${API_BASE_URL}${jobUrl}/files/${encodeURIComponent(source)}/pages/${page}`,
+          })),
+          ...(originalFile ? [{
+            ...originalFile, pages: preview.data.original_pages,
+            url: (page: number) => `${API_BASE_URL}${voiceFilePath(project, originalFile.source)}/voice-preview/${page}?region=original`,
+          }] : []),
+        ]} />}
         </div>
         <DialogFooter>
-          {/* The ZIP is written from the paths shown, so they come first. */}
-          {preview ? (
+          {contents && <Button variant="outline" onClick={clearPreview} disabled={busy}>
+            <ArrowLeft />{t("scoreExport.back")}
+          </Button>}
+          {contents ? (
             <Button onClick={() => exportMutation.mutate(preview)} disabled={busy || metadataConflicts.length > 0}>
               {exportMutation.isPending ? <Loader2 className="animate-spin" /> : <Package />}
               {t("scoreExport.create")}

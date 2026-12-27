@@ -169,6 +169,16 @@
     "uploaded_other": "{{count}} PDFs uploaded"
   },
   "scoreExport": {
+    "back": "Back to selection",
+    "find": "Find a folder or PDF",
+    "renamed": "Adjusted",
+    "noResults": "No matching files.",
+    "folders_one": "1 folder",
+    "folders_other": "{{count}} folders",
+    "pdfCount_one": "1 PDF",
+    "pdfCount_other": "{{count}} PDFs",
+    "adjusted_one": "One file name was adjusted to prevent a collision.",
+    "adjusted_other": "{{count}} file names were adjusted to prevent collisions.",
     "outdated": "The project has changed since ({{count}} PDF: {{files}}). This ZIP contains the former state. Open the “ZIP” step of the project to get the current version.",
     "open": "Create ZIP",
     "description": "Check the details of the work, look at the contents, create the ZIP.",
