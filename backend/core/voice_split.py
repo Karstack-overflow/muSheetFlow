@@ -694,6 +694,11 @@ def analyze_pdf_voices(
                 # OCR loses a small roman numeral more easily than the instrument.
                 group["needs_review"] = True
                 group["review_reasons"].append("number_missing")
+            # These headings often include a second name or a transposition on a damaged line.
+            if group["instrument"] in {"Althorn", "Alto Horn", "Bassflügelhorn", "Bass Flugelhorn",
+                                       "Basstrompete", "Bass Trumpet"} and not group["key"]:
+                group["needs_review"] = True
+                group["review_reasons"].append("key_missing")
             clefs = prints[_label(group)] if group["kind"] == "part" else []
             if len(clefs) > 1 and not (all(clefs) and len(set(clefs)) == len(clefs)):
                 group["needs_review"] = True

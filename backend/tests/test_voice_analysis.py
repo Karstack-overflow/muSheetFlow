@@ -35,6 +35,20 @@ class VoiceAnalysisTests(unittest.TestCase):
         for heading in ("Flute I / Piccolo II", "Flute / Oboe", "Tenorhorn in B / Bariton in C"):
             self.assertEqual(_header_identity(heading, "English", DEFAULT_MAPPING)[0], "unknown")
 
+    def test_incomplete_low_brass_headings_stay_open_without_inventing_a_key(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "synthetic.pdf"
+            with fitz.open() as pdf:
+                for heading in ("Althorn mer Es", "Bassflügelhorn", "Basstrompete B"):
+                    pdf.new_page().insert_text((45, 50), heading)
+                pdf.save(path)
+            groups = analyze_pdf_voices(str(path), target_language="Deutsch", include_thumbnails=False)["groups"]
+            self.assertEqual([g["key"] for g in groups], ["", "", "Bb"])
+            for group in groups[:2]:
+                self.assertTrue(group["needs_review"])
+                self.assertIn("key_missing", group["review_reasons"])
+            self.assertNotIn("key_missing", groups[2]["review_reasons"])
+
     def test_groups_numbered_continuations_and_finds_only_matching_copies(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "synthetic.pdf"

@@ -106,7 +106,8 @@ no longer flagged as the same label occurring twice.
 
 Explicit flute/piccolo and tenorhorn/baritone pairs on one line become one proposed
 assignment when their numbers and keys agree or are complementary. These proposals
-always require review. The strict single-label parser for ZIP imports is unchanged.
+always require review. Also check the transposition of an alto horn, bass
+flugelhorn or bass trumpet when no clear key was found. The strict single-label parser for ZIP imports is unchanged.
 The preset places them in the flute and low brass folders respectively.
 
 The recognized instruments come from the instrument mapping. The saved
