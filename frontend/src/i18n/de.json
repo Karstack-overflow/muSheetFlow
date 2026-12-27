@@ -379,11 +379,13 @@
     "deleteConfirm": "Auch das ZIP wird gelöscht. Die Noten im Projekt bleiben erhalten.",
     "deleted": "Fertige Noten „{{name}}“ gelöscht",
     "description": "Die Ergebnisse aller Projekte, das neueste zuerst.",
+    "previousZip": "Früheres ZIP",
     "zip": "ZIP"
   },
   "jobDetail": {
     "outputLanguageDesc": "In dieser Sprache werden die Instrumente für Dateinamen ausgegeben.",
     "save": "Erneut speichern",
+    "changedZip": "Die Stimmen haben sich geändert. Erstelle das ZIP neu, damit es deine Korrekturen enthält.",
     "downloadZip": "ZIP herunterladen",
     "finalized": "ZIP erstellt. Du kannst es jetzt herunterladen.",
     "downloadSingleVoice": "Einzelne Stimme herunterladen",
@@ -413,6 +415,7 @@
   "status": {
     "processing": "In Arbeit",
     "waitingAssignment": "Bereit zum Prüfen",
+    "zipOutdated": "ZIP veraltet",
     "completed": "ZIP erstellt",
     "failed": "Fehlgeschlagen"
   },

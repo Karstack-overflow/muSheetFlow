@@ -16,7 +16,8 @@ from core.project_files import pdf_filename, project_voice_lock, split_source_ma
 from core.pdf_preparation import ReviewSource
 from core.piece_export import plan_state, prepared_pdf, write_pieces_zip
 from core.voice_assignments import (
-    ConfirmedAssignment, load_confirmed_assignment, load_voice_record, normalize_assignment, update_confirmed_assignment,
+    ASSIGNMENT_FIELDS, ConfirmedAssignment, load_confirmed_assignment, load_voice_record, normalize_assignment,
+    update_confirmed_assignment,
 )
 from core.score_import import read_source, suggest_part
 
@@ -150,6 +151,19 @@ def reviewed_results(job, edits):
     return results
 
 
+def store_review(job, results):
+    """Review flags alone do not change a ZIP. Selections and labels do."""
+    def included(rows):
+        return {row["temp_file"]: tuple(row.get(field) or "" for field in ASSIGNMENT_FIELDS)
+                for row in rows if not row.get("excluded")}
+
+    if job.get("result_file") and included(load_results(job)) != included(results):
+        # Record this first. A failed save must not advertise the old ZIP as current.
+        job["zip_outdated"] = True
+        save_job_meta(job["id"])
+    write_job_json(Path(OUTPUT_DIR) / job["id"] / "results.json", results)
+
+
 def delete_job_files(job, output_dir):
     job_id = job["id"]
     job_dir = Path(output_dir) / job_id
@@ -163,6 +177,9 @@ def delete_job_files(job, output_dir):
 def confirm_reviewed_parts(job, results, project_path):
     """Keep parts reviewed in the newest job with the project, so that the next run knows them."""
     inputs = job.get("inputs")
+    assignments = job.get("assignments")
+    if not isinstance(assignments, dict):
+        return  # Older jobs have no baseline for detecting a more recent correction.
     if latest_job(job["project"]) is not job or not isinstance(inputs, dict) or not os.path.isdir(project_path):
         return
     reviewed = {}
@@ -174,11 +191,11 @@ def confirm_reviewed_parts(job, results, project_path):
         for name, fields in reviewed.items():
             path = Path(project_path) / name
             if (not path.is_file() or ReviewSource.load(path).revision != inputs[name]
-                    or load_confirmed_assignment(project_path, name) == fields):
+                    or assignments.get(name) == fields
+                    or load_confirmed_assignment(project_path, name) != assignments.get(name)):
                 continue
             update_confirmed_assignment(project_path, name, fields)
-            if isinstance(job.get("assignments"), dict):
-                job["assignments"][name] = fields
+            assignments[name] = fields
     save_job_meta(job["id"])
 
 

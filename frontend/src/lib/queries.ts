@@ -79,10 +79,7 @@ export const jobLanguageMutationOptions = () => {
   return mutationOptions({
     mutationFn: ({ newLang, jobId }: { newLang: string; jobId: string }) =>
       api.post(`/jobs/${jobId}/language`, { language: newLang }),
-    onSuccess: (_, { jobId }) => queryClient.invalidateQueries({
-      queryKey: ["jobs", jobId],
-      refetchType: "all",
-    }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["jobs"] }),
   })
 }
 
@@ -92,6 +89,9 @@ export const jobResultsMutationOptions = () => {
       api.post(`/jobs/${jobId}/results`, results),
     onSuccess: (_, { jobId, results }) => {
       queryClient.setQueryData(jobResultsQueryOptions(jobId).queryKey, results);
+      // A changed selection or label can invalidate a previously finished ZIP.
+      queryClient.invalidateQueries({ queryKey: ["jobs", jobId], exact: true });
+      queryClient.invalidateQueries({ queryKey: ["jobs"], exact: true });
       // Reviewed parts are also kept with the project.
       queryClient.invalidateQueries({ queryKey: ["project-files"] });
     },

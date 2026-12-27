@@ -92,6 +92,8 @@ Beim Öffnen des Schritts **ZIP** werden die fertigen Stimmen berechnet. Unverä
 3. **ZIP erstellen** wählen, die Angaben zum Werk kontrollieren (**Ändern** korrigiert sie) und mit **Weiter zum Inhalt** Ordner und Dateinamen ansehen. Auf Wunsch kommt das unveränderte Original mit hinein.
 4. **ZIP herunterladen**.
 
+Änderst du danach eine Zuordnung oder die Auswahl, erstelle das ZIP neu. Die bisherige Datei ist in der Auftragsliste als **Früheres ZIP** gekennzeichnet. Das neue ZIP ersetzt sie erst nach erfolgreicher Erstellung.
+
 Vorsortierte Stimmen aus einem ZIP bestätigt die App nur, wenn zwei Quellen übereinstimmen und eine davon aus dem PDF selbst stammt. Ordner und Dateiname allein sind nur ein Vorschlag.
 
 Fehlt beim Speichern eine Stimme in der Liste oder passt ein PDF nicht zur Stimme, bleibt der bisherige Stand erhalten. Notiere deine letzten Änderungen, öffne den Schritt **ZIP** erneut und prüfe die Liste. Nach einem Update kann die erste neue Verarbeitung länger dauern, weil ältere Ergebnisse einmal neu berechnet werden.

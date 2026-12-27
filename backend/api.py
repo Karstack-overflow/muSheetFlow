@@ -18,7 +18,8 @@ from pydantic import BaseModel, field_validator
 
 from api_jobs import (
     ExportJobRequest, PiecesExportRequest, background_export_task, confirm_reviewed_parts, delete_job_files, jobs_db,
-    ReviewEdit, latest_job, load_jobs, outdated_inputs, pieces_export_task, reviewed_results, save_job_meta, write_job_json,
+    ReviewEdit, latest_job, load_jobs, load_results, outdated_inputs, pieces_export_task, reviewed_results, save_job_meta,
+    store_review, write_job_json,
 )
 from core.export_package import (
     PackageRequest, WorkDetails, build_export_plan, check_templates, load_work_details, metadata_defaults,
@@ -629,12 +630,16 @@ async def get_job_status(job_id: str):
 
 
 @app.get("/jobs/{job_id}/download")
-def download_job(job_id: str):
+def download_job(job_id: str, previous: bool = False):
     job = jobs_db.get(job_id)
+    if job and job.get("zip_outdated") and not previous:
+        raise HTTPException(409, "Parts changed after export. Create a new ZIP.")
     path = os.path.join(OUTPUT_DIR, job["result_file"]) if job and job.get("result_file") else ""
     if not os.path.isfile(path):
         raise HTTPException(404, "ZIP not found")
-    return FileResponse(path, media_type="application/zip", filename=f"{job['project']}.zip")
+    suffix = " - previous" if job.get("zip_outdated") else ""
+    return FileResponse(path, media_type="application/zip", filename=f"{job['project']}{suffix}.zip",
+                        headers={"Cache-Control": "no-store"})
 
 
 @app.get("/jobs/{job_id}/files/{filename}/pages/{page_index}")
@@ -796,38 +801,34 @@ def list_projects():
     return projects
 
 
-@app.post("/jobs/{job_id}/language")
-def update_job_language(job_id: str, payload: dict = Body(...)):
-    # payload: {"language": "English"}
-    lang = payload.get("language", "Deutsch")
+def _editing_job(job_id: str):
+    """Keep saving a review, remapping its language and writing its ZIP mutually exclusive."""
     if job_id not in jobs_db:
-        return Response(status_code=404)
+        raise HTTPException(404, "Job not found")
+    try:
+        with project_voice_lock(Path(OUTPUT_DIR) / job_id, replacing=True):
+            yield
+    except BlockingIOError as exc:
+        raise HTTPException(409, "Another edit or export is still in progress") from exc
 
-    jobs_db[job_id]["target_language"] = lang
+
+@app.post("/jobs/{job_id}/language", dependencies=[Depends(_editing_job)])
+def update_job_language(job_id: str, payload: dict = Body(...)):
+    lang = payload.get("language", "Deutsch")
+    job = jobs_db[job_id]
+    results = load_results(job)
+    if results:
+        for row in results:
+            if row.get("raw_ocr") and row.get("assignment_source", "ocr") == "ocr" and not row.get("reviewed"):
+                info = standardize_name(row["raw_ocr"], target_language=lang)
+                row.update({field: info[field] for field in ("instrument", "voice", "key")})
+        store_review(job, results)
+    job["target_language"] = lang
     save_job_meta(job_id)
-
-    # re-map existing results!
-    res_path = os.path.join(OUTPUT_DIR, job_id, "results.json")
-    if os.path.exists(res_path):
-        with open(res_path, "r") as mf:
-            try:
-                results = json.load(mf)
-
-                # Only remap OCR suggestions. Confirmed assignments stay as confirmed.
-                for r in results:
-                    if r.get("raw_ocr") and r.get("assignment_source", "ocr") == "ocr" and not r.get("reviewed"):
-                        info = standardize_name(r["raw_ocr"], target_language=lang)
-                        r["instrument"] = info["instrument"]
-                        r["voice"] = info["voice"]
-                        r["key"] = info["key"]
-
-                write_job_json(res_path, results)
-            except Exception as e:
-                print("Failed to map", e)
     return {"status": "success", "language": lang}
 
 
-@app.post("/jobs/{job_id}/results")
+@app.post("/jobs/{job_id}/results", dependencies=[Depends(_editing_job)])
 def save_job_results(job_id: str, payload: List[ReviewEdit] = Body(...)):
     if job_id not in jobs_db:
         return Response(status_code=404)
@@ -840,8 +841,7 @@ def save_job_results(job_id: str, payload: List[ReviewEdit] = Body(...)):
         confirm_reviewed_parts(job, results, os.path.join(UPLOAD_DIR, job["project"]))
     except BlockingIOError:
         raise HTTPException(409, "Wait for the current export or split to finish")
-    res_path = os.path.join(OUTPUT_DIR, job_id, "results.json")
-    write_job_json(res_path, results)
+    store_review(job, results)
     return {"status": "success"}
 
 
@@ -894,7 +894,7 @@ def preview_job_export(job_id: str, request: PackageRequest):
     return _plan_job_package(job_id, request)[3]
 
 
-@app.post("/jobs/{job_id}/finalize")
+@app.post("/jobs/{job_id}/finalize", dependencies=[Depends(_editing_job)])
 def finalize_job(job_id: str, request: PackageRequest):
     job, job_dir, project_dir, preview = _plan_job_package(job_id, request)
     # The historical API accepted assignment strings without a preview.
@@ -914,6 +914,7 @@ def finalize_job(job_id: str, request: PackageRequest):
         raise HTTPException(409, str(exc)) from exc
     job["status"] = "completed"
     job["result_file"] = zip_name
+    job.pop("zip_outdated", None)
     save_job_meta(job_id)
     return {"status": "success", "file": zip_name}
 

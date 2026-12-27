@@ -196,6 +196,12 @@ table. No correction history, additional service or database is required.
 
 ## ZIP export
 
+Changing an included assignment or selection marks the last ZIP as outdated. The default
+download returns 409 until a successful rebuild. History links explicitly request the
+previous file with `?previous=true`. The review and ZIP writer take an exclusive job lock.
+A reviewed part only propagates to the project if its PDF, layout and previous assignment
+still match what the job saw.
+
 When processing finishes, `job_meta.json` records the generated PDF for each project PDF
 in `part_files`. Saving a review requires every pair exactly once, including excluded parts.
 Only the four assignment fields, `reviewed` and `excluded` can change. The server keeps

@@ -15,7 +15,7 @@ export function newestByProject(jobs: Job[]) {
 }
 
 /** Downloads the ZIP under the name of the project. */
-export const zipUrl = (job: Job) => `/api/jobs/${job.id}/download`;
+export const zipUrl = (job: Job) => `/api/jobs/${job.id}/download${job.zip_outdated ? "?previous=true" : ""}`;
 
 /** The request that processes a project with its settings. */
 export function processingRequest(settings: ProjectSettings) {

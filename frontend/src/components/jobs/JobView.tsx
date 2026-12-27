@@ -132,7 +132,7 @@ function JobEditor({ job, embedded }: { job: Job; embedded: boolean }) {
   const pages = results.reduce((total, part) => total + (part.page_count ?? 0), 0);
   const saveLanguage = useMutation(jobLanguageMutationOptions());
 
-  const hasZip = job.status === "completed" && !!job.result_file;
+  const hasZip = job.status === "completed" && !!job.result_file && !job.zip_outdated && !edits;
 
   const instruments = [...new Set(mappings.map((entry) => entry[job.target_language]).filter(Boolean))].sort();
   const options = partAssignmentOptions(instruments, partOptions, job.target_language);
@@ -246,7 +246,10 @@ function JobEditor({ job, embedded }: { job: Job; embedded: boolean }) {
         </div>
       </div>
 
-      {results.length > 0 && !openCount && (!hasZip || edits) && (
+      {job.zip_outdated && (
+        <p role="status" className="text-sm text-amber-800 dark:text-amber-300">{t("jobDetail.changedZip")}</p>
+      )}
+      {results.length > 0 && !openCount && !hasZip && (
         <p role="status" className="flex items-center gap-2 rounded-xl bg-green-600/10 p-4 font-medium text-green-800 dark:text-green-300">
           <CircleCheck className="size-5 shrink-0" aria-hidden="true" />
           {t("jobDetail.allChecked")}

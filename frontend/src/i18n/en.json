@@ -379,11 +379,13 @@
     "deleteConfirm": "The ZIP is deleted as well. The scores in the project stay.",
     "deleted": "Finished parts \"{{name}}\" deleted",
     "description": "The results of all projects, newest first.",
+    "previousZip": "Previous ZIP",
     "zip": "ZIP"
   },
   "jobDetail": {
     "outputLanguageDesc": "In this language, the instruments will be output for filenames.",
     "save": "Save again",
+    "changedZip": "The parts have changed. Create a new ZIP to include your corrections.",
     "downloadZip": "Download ZIP",
     "finalized": "ZIP created. You can download it now.",
     "downloadSingleVoice": "Download single voice",
@@ -413,6 +415,7 @@
   "status": {
     "processing": "Processing...",
     "waitingAssignment": "Ready for review",
+    "zipOutdated": "ZIP out of date",
     "completed": "ZIP created",
     "failed": "Failed"
   },

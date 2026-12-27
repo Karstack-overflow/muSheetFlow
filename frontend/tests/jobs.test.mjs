@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { newestByProject, newestFirst, processingRequest, settingsChanged, zipOutdated } from "../src/lib/jobs.ts";
+import { newestByProject, newestFirst, processingRequest, settingsChanged, zipOutdated, zipUrl } from "../src/lib/jobs.ts";
 
 const old = { id: "old" };
 const first = { id: "first", created_at: "2026-12-22T10:00:00+01:00" };
@@ -42,4 +42,9 @@ test("a ZIP is outdated when details or the look of its pages changed", () => {
   assert.equal(zipOutdated(job, { ...settings, process_pages: true }, "a"), true);
   const drawn = { ...job, page_settings: { ...page_settings, process_pages: true } };
   assert.equal(zipOutdated(drawn, { ...settings, process_pages: true, jpeg_quality: 50 }, "a"), true);
+});
+
+test("only an explicitly outdated ZIP uses the previous version download", () => {
+  assert.equal(zipUrl(first), "/api/jobs/first/download");
+  assert.equal(zipUrl({ ...first, zip_outdated: true }), "/api/jobs/first/download?previous=true");
 });

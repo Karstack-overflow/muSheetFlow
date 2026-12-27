@@ -64,6 +64,49 @@ class AutomaticProcessingTests(unittest.TestCase):
     def outdated(self):
         return self.client.get("/projects/Suite/processing").json()["outdated_files"]
 
+    def test_a_review_change_retires_the_zip_until_it_is_rebuilt(self):
+        self.assign("b.pdf", voice="4")
+        results, _ = self.run_job()
+        base = f"/jobs/{self.job_id}"
+        rows = list(results.values())
+
+        def finalize():
+            payload = {"assignments": {r["temp_file"]: r for r in rows if not r.get("excluded")}}
+            preview = self.client.post(base + "/export-preview", json=payload).json()
+            payload["preview_id"] = preview["preview_id"]
+            self.assertEqual(self.client.post(base + "/finalize", json=payload).status_code, 200)
+
+        def save():
+            self.assertEqual(self.client.post(base + "/results", json=rows).status_code, 200)
+
+        finalize()
+        original = self.client.get(base + "/download").content
+        results["a.pdf"]["reviewed"] = True
+        save()
+        self.assertEqual(self.client.get(base + "/download").status_code, 200)
+        results["a.pdf"]["voice"] = "2"
+        save()
+        self.jobs.clear()
+        api_jobs.load_jobs()
+        self.assertTrue(self.client.get(base).json()["zip_outdated"])
+        self.assertEqual(self.client.get(base + "/download").status_code, 409)
+        self.assertEqual(self.client.get(base + "/download?previous=true").content, original)
+        finalize()
+        self.assertFalse(self.client.get(base).json().get("zip_outdated"))
+        self.assertEqual(self.client.get(base + "/download").status_code, 200)
+        results["b.pdf"]["excluded"] = True
+        save()
+        self.assertEqual(self.client.get(base + "/download").status_code, 409)
+
+    def test_a_newer_project_assignment_survives_saving_a_stale_review(self):
+        results, _ = self.run_job()
+        self.assign("a.pdf", voice="3")
+        results["a.pdf"].update(voice="2", reviewed=True)
+        url = f"/jobs/{self.job_id}/results"
+        self.assertEqual(self.client.post(url, json=list(results.values())).status_code, 200)
+        self.assertEqual(self.outdated(), ["a.pdf"])
+        self.assertEqual(api_jobs.load_confirmed_assignment(self.project, "a.pdf")["voice"], "3")
+
     def test_draws_only_what_changed(self):
         self.assertIsNone(self.client.get("/projects/Suite/processing").json()["job"])
         self.assertEqual(self.run_job()[1], ["a.pdf", "b.pdf"])
