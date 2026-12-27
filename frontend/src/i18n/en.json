@@ -278,8 +278,8 @@
     "pdfName": "Name in the project",
     "split_one": "Create {{count}} part",
     "split_other": "Create {{count}} parts",
-    "success_one": "{{count}} part created. Its assignment is saved in the project.",
-    "success_other": "{{count}} parts created. Their assignments are saved in the project.",
+    "success_one": "{{count}} part created.",
+    "success_other": "{{count}} parts created.",
     "joinAsCopy": "Further copy of p. {{range}}",
     "splitHere": "New part from here",
     "splitFromPage": "New part from page {{n}}",
@@ -300,7 +300,12 @@
     "skippedCount_other": "{{count}} left out",
     "showAll": "Open all parts",
     "nextOpen": "Next open part",
-    "openIsConfirmed": "Creating the parts also confirms the open ones."
+    "confirmOpen_one": "Create {{count}} unchecked part?",
+    "confirmOpen_other": "Create {{count}} unchecked parts?",
+    "confirmHint": "This confirms the assignments below. If an instrument is missing, the ZIP step will suggest one.",
+    "noInstrument": "No instrument",
+    "backToReview": "Back to review",
+    "acceptAndCreate": "Confirm and create"
   },
   "review": {
     "include": "Include in ZIP",

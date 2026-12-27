@@ -135,7 +135,11 @@ confirmation. A successful split clears the draft. A damaged draft falls back to
 analysis. There is one draft per source, so review it in one window at a time.
 
 Each group in the review has fields for instrument, part number, key and
-clef. Splitting confirms these fields for the generated PDF. The processing job
+clef. Before splitting, the UI lists the pages and assignments of any open parts
+selected for export and asks for explicit confirmation. Excluded parts and parts
+with all pages skipped are omitted. Open or separately edited copies remain visible
+when copies are grouped. Confirmation applies only to the current split request.
+Splitting confirms these fields for the generated PDF. The processing job
 then uses the confirmed fields, including intentionally empty ones, and runs no
 instrument OCR for that PDF. The job review marks them as confirmed, and you can
 still edit them there. A group without an instrument is not confirmed, so the

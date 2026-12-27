@@ -278,8 +278,8 @@
     "pdfName": "Name im Projekt",
     "split_one": "{{count}} Stimme erstellen",
     "split_other": "{{count}} Stimmen erstellen",
-    "success_one": "{{count}} Stimme erstellt. Zuordnung im Projekt gespeichert.",
-    "success_other": "{{count}} Stimmen erstellt. Zuordnungen im Projekt gespeichert.",
+    "success_one": "{{count}} Stimme erstellt.",
+    "success_other": "{{count}} Stimmen erstellt.",
     "joinAsCopy": "Weiteres Exemplar von S. {{range}}",
     "splitHere": "Neue Stimme ab hier",
     "splitFromPage": "Neue Stimme ab Seite {{n}}",
@@ -300,7 +300,12 @@
     "skippedCount_other": "{{count}} weggelassen",
     "showAll": "Alle Stimmen aufklappen",
     "nextOpen": "Nächste offene Stimme",
-    "openIsConfirmed": "Beim Erstellen gelten auch die offenen Stimmen als geprüft."
+    "confirmOpen_one": "{{count}} offene Stimme erstellen?",
+    "confirmOpen_other": "{{count}} offene Stimmen erstellen?",
+    "confirmHint": "Du bestätigst die folgenden Zuordnungen. Fehlt das Instrument, schlägt die App im Schritt ZIP eines vor.",
+    "noInstrument": "Ohne Instrument",
+    "backToReview": "Zurück zur Prüfung",
+    "acceptAndCreate": "Bestätigen und erstellen"
   },
   "review": {
     "include": "Ins ZIP aufnehmen",

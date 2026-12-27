@@ -13,8 +13,14 @@ export function isExported(group: ReviewGroup) {
 
 export function isOpenForReview(group: ReviewGroup) {
   return isExported(group) &&
-    (!group.assignment.instrument.trim() ||
+    (!hasInstrument(group.assignment) ||
       (!group.reviewed && (group.review || !!group.reviewReasons?.length)));
+}
+
+/** Every included assignment with an instrument becomes confirmed on the server. */
+export function groupsForSplit(groups: ReviewGroup[], acceptOpen = false) {
+  const parts = groups.filter(isExported);
+  return !acceptOpen && parts.some(isOpenForReview) ? null : parts;
 }
 
 export function assignmentName(a: Partial<VoiceAssignment>) {
@@ -33,6 +39,17 @@ export function matchingOptions(options: string[], typed: string) {
 
 export function isFurtherCopy(group: ReviewGroup) {
   return (group.copy?.number ?? 1) > 1;
+}
+
+/** Open or independently edited copies need their own cards, also when resuming a draft. */
+export function isHiddenCopy(group: ReviewGroup, all: ReviewGroup[], separateSets: Set<number>) {
+  if (!isFurtherCopy(group) || group.copySet === undefined || separateSets.has(group.copySet)
+      || isOpenForReview(group)) return false;
+  const first = all.find((part) => part.copySet === group.copySet && part.copy?.number === 1);
+  return !!first && (!isExported(group) || isExported(first))
+    && first.name === group.name && label(first) === label(group) && first.assignment.clef === group.assignment.clef
+    && first.pages.length === group.pages.length
+    && first.pages.every((page, index) => !!page.skipped === !!group.pages[index].skipped);
 }
 
 /** Pages of a group as "4" or "4–6", one-based. */
@@ -170,7 +187,7 @@ export function removeVoiceGroup(
 export const isUnknown = (name: string | undefined) =>
   ["unknown", "unknown_instrument"].includes((name ?? "").trim().toLowerCase());
 
-export function hasInstrument(result: JobResult) {
+export function hasInstrument(result: Pick<JobResult, "instrument">) {
   return !!result.instrument.trim() && !isUnknown(result.instrument);
 }
 

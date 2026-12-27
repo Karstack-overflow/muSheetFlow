@@ -52,7 +52,7 @@ Sicher erkannte Stimmen sind zugeklappt, offene sind aufgeklappt und nennen den 
 1. Seitenbilder und Angaben vergleichen. Ein Klick auf ein Bild zeigt die ganze Seite gross. Mit den Pfeilen blätterst du weiter.
 2. **Instrument**, **Stimme**, **Stimmung** und **Notenschlüssel** korrigieren. Du kannst aus der Liste wählen oder eigene Werte tippen. Was nicht auf den Noten steht, bleibt leer.
 3. **Als geprüft markieren**. Die Stimme klappt zu.
-4. **… Stimmen erstellen**. Damit gelten auch die noch offenen Stimmen als geprüft.
+4. **… Stimmen erstellen**. Sind noch Stimmen offen, zeigt die App die betroffenen Seiten und Zuordnungen. Wähle **Zurück zur Prüfung** für Korrekturen oder **Bestätigen und erstellen**, wenn die Liste stimmt. Eine Stimme ohne Instrument bleibt unbestätigt. Im Schritt **ZIP** erhältst du dafür einen Vorschlag.
 
 Prüfe bei einer Warnung auch die Folgeseiten. Steht etwa auf Blatt 1 „Horn I & III“ und auf Blatt 2 „Horn I & II“, vergleiche die Überschriften vor dem Bestätigen.
 
