@@ -435,6 +435,27 @@ class ConfirmedAssignmentFlowTests(unittest.TestCase):
         self.assertEqual(pdf.read_bytes(), original)
         self.assertEqual(load_confirmed_assignment(self.project, pdf.name)["voice"], "1")
 
+    def test_project_list_counts_included_draft_parts_and_ignores_stale_sources(self):
+        self.upload("set.pdf", ["Horn", "Oboe", "Cover", "Unknown", "Tuba"])
+        path = "/projects/Serenade/files/set.pdf"
+        draft = {
+            "source_revision": api.ReviewSource.load(self.project / "set.pdf").revision,
+            "page_count": 5, "separate_sets": [],
+            "groups": [{"name": "Part", "assignment": {"instrument": name}, "review": True,
+                        "reviewed": i in (0, 3), "excluded": i == 2, "pages": [{"page": i, "skipped": i == 4}]}
+                       for i, name in enumerate(["Horn", "Oboe", "Cover", "Unknown", "Tuba"])],
+        }
+        def summary():
+            return next(p for p in self.client.get("/projects").json() if p["name"] == "Serenade")["review"]
+
+        self.assertEqual(self.client.put(path + "/voice-draft", json=draft).status_code, 200)
+        self.assertEqual(summary(), {"filename": "set.pdf", "parts": 3, "open": 2})
+        draft["groups"][1]["reviewed"] = True
+        self.assertEqual(self.client.put(path + "/voice-draft", json=draft).status_code, 200)
+        self.assertEqual(summary()["open"], 1)
+        make_score(self.project / "set.pdf", ["Other"])
+        self.assertIsNone(summary())
+
     def test_review_draft_resumes_without_analysis_and_is_bound_to_source(self):
         self.upload("set.pdf", ["Horn"])
         path = "/projects/Serenade/files/set.pdf"

@@ -17,15 +17,15 @@ export function AppBreadcrumb() {
     return text ? [{ id: match.id, to: match.pathname, text }] : [];
   });
   return (
-    <Breadcrumb>
-      <BreadcrumbList>
+    <Breadcrumb className="min-w-0">
+      <BreadcrumbList className="flex-nowrap">
         {crumbs.map(({ id, to, text }, index) => index < crumbs.length - 1 ? (
           <Fragment key={id}>
             <BreadcrumbItem><BreadcrumbLink render={<Link to={to} />}>{text}</BreadcrumbLink></BreadcrumbItem>
             <BreadcrumbSeparator>/</BreadcrumbSeparator>
           </Fragment>
         ) : (
-          <BreadcrumbItem key={id}><BreadcrumbPage>{text}</BreadcrumbPage></BreadcrumbItem>
+          <BreadcrumbItem className="min-w-0" key={id}><BreadcrumbPage className="truncate">{text}</BreadcrumbPage></BreadcrumbItem>
         ))}
       </BreadcrumbList>
     </Breadcrumb>

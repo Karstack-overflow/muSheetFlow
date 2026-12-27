@@ -254,7 +254,9 @@ def build_export_plan(project_title, job_dir, project_dir, request):
             "stem": _render(filename_parts, fields, "Voice"),
         })
     # File names must be unique across the full export, including different registers.
+    requested = {entry["source"]: entry["stem"] for entry in entries}
     unique_stems(entries, ("key", "clef"))
+    renamed = [e["source"] for e in entries if e["stem"] != requested[e["source"]]]
     for entry in entries:
         entry["path"] = f"{entry.pop('folder')}/{entry.pop('stem')}.pdf"
 
@@ -279,6 +281,7 @@ def build_export_plan(project_title, job_dir, project_dir, request):
     }
     payload = json.dumps(manifest, ensure_ascii=False, sort_keys=True).encode("utf-8")
     return {
+        "renamed_sources": renamed,
         "manifest": manifest, "preview_id": sha256(payload).hexdigest(),
         "metadata_conflicts": [key for key in conflicts if getattr(options, key) is None],
     }

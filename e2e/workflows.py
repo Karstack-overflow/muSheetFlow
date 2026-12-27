@@ -36,6 +36,10 @@ def button(page, name):
 
 def upload(page, project, workflow, files):
     page.goto(URL + "/projects")
+    new_project = button(page, "New Score Project")
+    page.get_by_role("heading", level=1).first.wait_for()
+    if new_project.is_visible():
+        new_project.click()
     page.get_by_text(workflow, exact=True).click()
     page.get_by_label("Name of the project").fill(project)
     button(page, "Create project").click()
@@ -59,10 +63,31 @@ def parts(page, data):
     button(page, "Split by voices").click()
     part = page.get_by_label("Part", exact=True)
     expect(part).to_have_value("1", timeout=60000)
+    # Use the actual prepared-page endpoint, including both pages in comparison mode.
+    sheet = page.locator('img[src*="/voice-preview/"]')
+    expect(sheet).to_have_count(1)
+    page.wait_for_function("""() => document.querySelector('img[src*="/voice-preview/"]')?.naturalWidth > 700""")
+    button(page, "Compare pages").click()
+    expect(sheet).to_have_count(2)
+    button(page, "Page 2").click()
+    expect(button(page, "New part from page 2")).to_be_visible()
+    button(page, "Page 1").click()
+    button(page, "Zoom in").click()
+    expect(button(page, "125%")).to_be_visible()
+    button(page, "Compare pages").click()
+    button(page, "Enlarge page 1").click()
+    expect(page.get_by_role("dialog")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("dialog")).to_have_count(0)
+    part.focus()
+    part.press("ArrowRight")
+    expect(sheet).to_have_attribute("alt", "Page 1")
     part.fill("2")
     part.press("Tab")
     button(page, "To the overview").click()
-    button(page, "Resume review").click()
+    expect(button(page, "Resume review")).to_be_visible()
+    page.goto(URL + "/projects")
+    page.get_by_role("link", name="Resume review").click()
     expect(part).to_have_value("2")
     button(page, "Create 2 parts").click()
     dialog = page.get_by_role("dialog")
@@ -75,6 +100,17 @@ def parts(page, data):
     button(page, "Create ZIP").click()
     button(dialog, "Continue to contents").click()
     expect(dialog).to_contain_text("Testwerk - Horn 2.pdf")
+    expect(dialog).to_contain_text("2 folders")
+    # Inspect the processed PDF, return to the same plan and verify the actual ZIP.
+    dialog.get_by_role("button", name="Testwerk - Horn 2.pdf").click()
+    enlarged = page.get_by_role("dialog", name="4 Trumpet-Horn/Testwerk - Horn 2.pdf")
+    expect(enlarged).to_be_visible()
+    button(enlarged, "Next page").click()
+    expect(enlarged.get_by_role("img", name="Page 2 of 2")).to_be_visible()
+    page.keyboard.press("Escape")
+    button(dialog, "Back to selection").click()
+    button(dialog, "Continue to contents").click()
+    expect(dialog).to_contain_text("Testwerk - Horn 2.pdf")
     button(dialog, "Create ZIP").click()
     with download(page) as archive:
         paths = {part["path"] for part in json.loads(archive.read("manifest.json"))["voices"]}
@@ -85,6 +121,42 @@ def parts(page, data):
             with pymupdf.open(stream=archive.read(path)) as doc:
                 assert len(doc) == count and doc.metadata["title"] == "Testwerk"
     assert (data / "uploads/Testwerk/Set.pdf").read_bytes() == original
+
+
+def review_queue(page):
+    upload(page, "Queue", "One piece, many parts", {"Set.pdf": pdf("Horn 1 in F", "", "Oboe", "Trumpet 1 in Bb", "")})
+    page.get_by_role("tab", name="Parts", exact=True).click()
+    button(page, "Split by voices").click()
+    queue = page.get_by_role("navigation", name="Parts")
+    selected = queue.locator('[aria-current="true"]')
+    expect(selected).to_contain_text("Horn", timeout=60000)
+    button(queue, "Open only (2)").click()
+    expect(queue.locator("[aria-current]")).to_have_count(2)
+    page.keyboard.press("ArrowRight")
+    expect(button(page, "New part from page 2")).to_be_visible()
+    button(page, "Leave out page 2").click()
+    button(page, "Take back page 2").click()
+    page.keyboard.press("ArrowDown")
+    expect(selected).to_contain_text("Page 4–5")
+    page.keyboard.press("ArrowUp")
+    expect(selected).to_contain_text("Horn")
+    button(page, "Confirm and next").click()
+    expect(selected).to_contain_text("Page 4–5")
+    expect(queue.locator("[aria-current]")).to_have_count(1)
+    page.keyboard.press("Enter")
+    expect(page.get_by_text("No open parts", exact=True)).to_be_visible()
+    expect(queue.locator("[aria-current]")).to_have_count(3)
+    expect(button(page, "Create 3 parts")).to_be_visible()
+    button(page, "Review again").click()
+    expect(button(page, "Confirm part")).to_be_visible()
+    for width, height in [(820, 1024), (390, 844), (320, 680)]:
+        page.set_viewport_size({"width": width, "height": height})
+        page.wait_for_timeout(250)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+        expect(selected).to_be_in_viewport()
+    page.set_viewport_size({"width": 1280, "height": 720})
+    button(page, "To the overview").click()
+    expect(button(page, "Resume review")).to_be_visible()
 
 
 def pieces(page):
@@ -132,6 +204,8 @@ def main():
             try:
                 parts(page, Path(data))
                 print("One piece, many parts passed")
+                review_queue(page)
+                print("Review workspace passed")
                 pieces(page)
                 print("One part, many pieces passed")
             except Exception:

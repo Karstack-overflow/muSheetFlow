@@ -207,3 +207,14 @@ export function needsReview(result: JobResult) {
   return !result.excluded && (!hasInstrument(result) ||
     !(result.reviewed ?? (result.assignment_source === "confirmed" || agreedByEvidence(result))));
 }
+
+/** Queue indices always refer to the unfiltered draft, including after a split or merge. */
+export function reviewQueue(groups: ReviewGroup[], separate: Set<number>, selected: number, onlyOpen: boolean) {
+  const visible = groups.flatMap((part, i) => isHiddenCopy(part, groups, separate) ? [] : [i]);
+  const open = visible.filter((i) => isOpenForReview(groups[i]));
+  const filtered = onlyOpen && open.length > 0;
+  const rows = filtered ? open : visible;
+  const active = rows.includes(selected) ? selected : (open[0] ?? rows[0] ?? -1);
+  const next = open.find((i) => i > active) ?? open.find((i) => i !== active);
+  return { rows, active, next, filtered, open };
+}

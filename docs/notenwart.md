@@ -7,6 +7,12 @@ Beim Anlegen eines Projekts wählst du, was du vorhast:
 
 Die Wahl gilt für das ganze Projekt und lässt sich später nicht ändern. Projekte aus früheren Versionen gehören zum ersten Weg.
 
+## Projekte öffnen und fortsetzen
+
+**Deine Projekte** zeigt den Bearbeitungsstand. Mit **Neues Notenprojekt** legst du ein weiteres Werk an. **Prüfung fortsetzen** führt zum gespeicherten Entwurf. Die Zahlen auf der Karte beziehen sich auf alle gespeicherten Entwürfe des Projekts. Ausgeschlossene Stimmen und Gruppen ohne verwendete Seiten zählen dabei nicht mit. Bei mehreren Entwürfen öffnet sich zuerst einer mit offenen Fällen.
+
+**Letztes ZIP** lädt die zuletzt erstellte Datei herunter. Wenn du die Noten seitdem geändert hast, öffne das Projekt und prüfe den Schritt **ZIP**, bevor du die Stimmen verteilst.
+
 ## Ein Stück, viele Stimmen
 
 1. **Projekt anlegen.** Ein Projekt pro Werk.
@@ -47,12 +53,14 @@ Beim Satz **Nach Stimmen trennen** wählen. Während der Erkennung kannst du in 
 
 Bei Scans liest die App schon während der Vorschau die Kopfzeilen. Gleiche Kopf- und Fusszeilen werden innerhalb dieses Durchgangs nur einmal gelesen. Die Seiten bleiben einzeln prüfbar.
 
-Sicher erkannte Stimmen sind zugeklappt, offene sind aufgeklappt und nennen den Grund. **Nächste offene Stimme** springt weiter.
+In der Stimmenliste wählst du eine Gruppe aus. Auf schmalen Bildschirmen kannst du die Liste über der Vorschau seitwärts wischen. **Nur offene** filtert die Liste. Der Fortschrittsbalken zählt alle für das Aufteilen bereiten Stimmen, auch die sicher erkannten.
 
-1. Seitenbilder und Angaben vergleichen. Ein Klick auf ein Bild zeigt die ganze Seite gross. Mit den Pfeilen blätterst du weiter.
+1. Vergleiche die Kopfzeile mit den Angaben. Mit **+** und **−** zoomst du, ein Klick auf die Prozentzahl stellt die Seitenbreite wieder her. Blättere bei mehrseitigen Stimmen oder wähle **Seiten vergleichen**. Der farbige Rahmen zeigt die aktive Seite. Die Aktionen darunter gelten für diese Seite. Das Symbol unten rechts öffnet die Grossansicht.
 2. **Instrument**, **Stimme**, **Stimmung** und **Notenschlüssel** korrigieren. Du kannst aus der Liste wählen oder eigene Werte tippen. Was nicht auf den Noten steht, bleibt leer.
-3. **Als geprüft markieren**. Die Stimme klappt zu.
+3. **Bestätigen & weiter** prüft genau diese Zuordnung und springt zur nächsten offenen Stimme. Die letzte bestätigst du mit **Stimme bestätigen**. Ohne Instrument bleibt die Zuordnung offen. Mit **Erneut prüfen** kannst du eine Bestätigung zurücknehmen.
 4. **… Stimmen erstellen**. Sind noch Stimmen offen, zeigt die App die betroffenen Seiten und Zuordnungen. Wähle **Zurück zur Prüfung** für Korrekturen oder **Bestätigen und erstellen**, wenn die Liste stimmt. Eine Stimme ohne Instrument bleibt unbestätigt. Im Schritt **ZIP** erhältst du dafür einen Vorschlag.
+
+Nach der Auswahl in der Liste wechselst du mit **↑** und **↓** die Stimme und mit **←** und **→** die Seite. **Enter** bestätigt die aktive offene Stimme, wenn ein Instrument eingetragen ist und der Prüfbereich den Tastaturfokus hat. In Eingabefeldern und Auswahllisten dienen die Tasten weiterhin der Eingabe. Das Aufteilen löst du immer separat aus.
 
 Prüfe bei einer Warnung auch die Folgeseiten. Steht etwa auf Blatt 1 „Horn I & III“ und auf Blatt 2 „Horn I & II“, vergleiche die Überschriften vor dem Bestätigen.
 
@@ -90,7 +98,8 @@ Beim Öffnen des Schritts **ZIP** werden die fertigen Stimmen berechnet. Unverä
 1. Offene Stimmen stehen oben. Vorschau vergleichen, korrigieren und **Als geprüft markieren**. Ein Klick auf das Bild zeigt alle Seiten.
 2. Was nicht ins ZIP soll, bei **Ins ZIP aufnehmen** abwählen.
 3. **ZIP erstellen** wählen, die Angaben zum Werk kontrollieren (**Ändern** korrigiert sie) und mit **Weiter zum Inhalt** Ordner und Dateinamen ansehen. Auf Wunsch kommt das unveränderte Original mit hinein.
-4. **ZIP herunterladen**.
+4. Öffne im Inhalt ein Register und klicke auf einen Dateinamen, um das verarbeitete PDF zu prüfen. Bei mehr als sechs PDFs kannst du nach Ordnern oder Dateinamen suchen. Die Suche ändert die Auswahl nicht. **Zusatz** markiert Dateinamen, die die App bei einem Namenskonflikt ergänzt hat. Über **Zurück zur Auswahl** änderst du die Zusammenstellung.
+5. **ZIP erstellen** und **ZIP herunterladen**.
 
 Änderst du danach eine Zuordnung oder die Auswahl, erstelle das ZIP neu. Die bisherige Datei ist in der Auftragsliste als **Früheres ZIP** gekennzeichnet. Das neue ZIP ersetzt sie erst nach erfolgreicher Erstellung.
 

@@ -806,6 +806,45 @@ def delete_project(project_name: str, delete_jobs: bool = False):
     return Response(status_code=404)
 
 
+@lru_cache(maxsize=256)
+def _draft_counts(pdf: Path, version: tuple):
+    """Cache two counts only, never the draft's embedded thumbnails."""
+    draft = load_voice_draft(pdf, ReviewSource.load(pdf).revision)
+    if not draft:
+        return None
+    included = [g for g in draft["groups"] if not g.get("excluded")
+                and any(not page.get("skipped") for page in g["pages"])]
+    # Same review criteria as isOpenForReview, regardless of which copies are expanded.
+    pending = sum(1 for g in included if not normalize_assignment(g["assignment"])
+                  or (not g.get("reviewed") and (g.get("review") or g.get("reviewReasons"))))
+    return len(included), pending
+
+
+def _project_review(directory: Path, files: list[str]):
+    """Summarise active drafts and link to an unfinished one first."""
+    drafts = []
+    for name in sorted(files):
+        pdf = directory / name
+        draft = voice_draft_path(pdf)
+        if not draft.is_file():
+            continue
+        try:
+            prep = preparation_path(pdf)
+            version = (pdf.stat().st_ctime_ns, draft.stat().st_ctime_ns, prep.stat().st_ctime_ns if prep.exists() else None)
+            counts = _draft_counts(pdf, version)
+        except (OSError, ValueError, KeyError, TypeError):
+            continue  # Concurrent edits or a damaged preparation must not hide other projects.
+        if counts:
+            drafts.append((name, *counts))
+    if not drafts:
+        return None
+    return {
+        "filename": next((name for name, _, pending in drafts if pending), drafts[0][0]),
+        "parts": sum(total for _, total, _ in drafts),
+        "open": sum(pending for _, _, pending in drafts),
+    }
+
+
 @app.get("/projects")
 def list_projects():
     if not os.path.exists(UPLOAD_DIR):
@@ -815,8 +854,15 @@ def list_projects():
     for d in os.listdir(UPLOAD_DIR):
         d_path = os.path.join(UPLOAD_DIR, d)
         if os.path.isdir(d_path):
-            file_count = len([f for f in os.listdir(d_path) if pdf_filename(f)])
-            projects.append({"name": d, "file_count": file_count, "workflow": _workflow(d)})
+            files = [f for f in os.listdir(d_path) if pdf_filename(f)]
+            workflow = _workflow(d)
+            item = {"name": d, "file_count": len(files), "workflow": workflow}
+            if workflow == "parts":
+                item["review"] = _project_review(Path(d_path), files)
+                sources = sum(split_source_marker(d_path, f).is_file() for f in files)
+                if sources:
+                    item["part_count"] = len(files) - sources
+            projects.append(item)
     projects.sort(key=lambda x: x["name"])
     return projects
 
@@ -914,7 +960,15 @@ def _plan_job_package(job_id, request):
 
 @app.post("/jobs/{job_id}/export-preview")
 def preview_job_export(job_id: str, request: PackageRequest):
-    return _plan_job_package(job_id, request)[3]
+    _, _, project_dir, preview = _plan_job_package(job_id, request)
+    original = preview["manifest"]["original"]
+    if original:
+        path = project_dir / original["source"]
+        try:
+            preview["original_pages"] = _page_count(path, path.stat().st_mtime_ns)
+        except OSError as exc:
+            raise HTTPException(409, "Original file changed during preview") from exc
+    return preview
 
 
 @app.post("/jobs/{job_id}/finalize", dependencies=[Depends(_editing_job, scope="function")])

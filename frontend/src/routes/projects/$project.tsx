@@ -19,6 +19,8 @@ import { queryClient } from "@/main";
 
 export const Route = createFileRoute("/projects/$project")({
   component: RouteComponent,
+  validateSearch: (search): { resume?: string } =>
+    typeof search.resume === "string" ? { resume: search.resume } : {},
   loader: async ({ params, context: { queryClient } }) => {
     const project = decodeURIComponent(params.project);
     await Promise.all([
@@ -42,7 +44,15 @@ function RouteComponent() {
   );
 
   const [prepareFile, setPrepareFile] = useState<string | null>(null);
-  const [reviewFile, setReviewFile] = useState<string | null>(null);
+  const { resume } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const [reviewFile, setReviewFile] = useState<string | null>(() =>
+    files.find((file) => file.draft && file.filename === resume)?.filename ?? null);
+  const [resuming, setResuming] = useState(!!reviewFile);
+  const endResume = () => {
+    setResuming(false);
+    if (resume) void navigate({ search: {}, replace: true });
+  };
   const settingsMutation = useMutation(projectSettingsMutationOptions());
 
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(null);
@@ -70,15 +80,18 @@ function RouteComponent() {
   }
 
   // Older versions had separate steps for rotation and crop.
-  const tab = settings.tab === "rotate" || settings.tab === "crop" ? "prepare" : settings.tab;
+  const tab = resuming ? "parts" : settings.tab === "rotate" || settings.tab === "crop" ? "prepare" : settings.tab;
 
   return (
     <div className="flex flex-col gap-2">
-      <h1 className="text-2xl font-semibold">{project}</h1>
+      <h1 className={reviewFile && tab === "parts" ? "sr-only" : "text-2xl font-semibold wrap-anywhere"}>{project}</h1>
       <Tabs
         value={files.length > 0 ? tab : "upload"}
-        className="gap-4"
-        onValueChange={(v) => updateSettings({ tab: v })}
+        className="gap-3"
+        onValueChange={(v) => {
+          endResume();
+          updateSettings({ tab: v });
+        }}
       >
         <JobTabs hasFiles={files.length > 0} />
 
@@ -107,8 +120,17 @@ function RouteComponent() {
             files={files}
             targetLanguage={settings.target_language}
             reviewing={reviewFile}
-            onReview={setReviewFile}
-            onContinue={() => updateSettings({ tab: "settings" })}
+            onReview={(file) => {
+              setReviewFile(file);
+              if (!file && resume) {
+                endResume();
+                updateSettings({ tab: "parts" });
+              }
+            }}
+            onContinue={() => {
+              endResume();
+              updateSettings({ tab: "settings" });
+            }}
           />
         </TabsContent>
         <TabsContent value="settings">

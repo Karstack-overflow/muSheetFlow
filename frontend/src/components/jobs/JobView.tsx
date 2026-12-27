@@ -202,7 +202,7 @@ function JobEditor({ job, embedded }: { job: Job; embedded: boolean }) {
         </div>
       )}
 
-      <div className="-mx-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-background px-4 py-3 md:sticky md:top-16 md:z-10">
+      <div className="-mx-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-background px-3 py-3 sm:-mx-4 sm:px-4 md:sticky md:top-14 md:z-10">
         <ReviewSummary pages={pages} parts={results.length} copies={duplicates} />
         {openCount > 0
           ? <WarningBadge>{t("voiceSplit.openCount", { count: openCount })}</WarningBadge>
