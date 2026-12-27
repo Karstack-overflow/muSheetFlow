@@ -196,6 +196,13 @@ table. No correction history, additional service or database is required.
 
 ## ZIP export
 
+When processing finishes, `job_meta.json` records the generated PDF for each project PDF
+in `part_files`. Saving a review requires every pair exactly once, including excluded parts.
+Only the four assignment fields, `reviewed` and `excluded` can change. The server keeps
+the original order and evidence. A mismatched list returns HTTP 409 before any confirmation.
+Older jobs without `part_files` can still be reviewed. On the first new run their pages
+are rendered again, preserving exclusions for unchanged inputs.
+
 **Part list** in the ZIP step downloads the assignments shown there as a CSV
 table (UTF-8, semicolons): instrument, part, transposition, clef, page count,
 whether the part goes into the ZIP, and the project file.

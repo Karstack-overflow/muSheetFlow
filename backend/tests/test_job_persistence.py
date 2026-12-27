@@ -27,9 +27,11 @@ class JobPersistenceTests(unittest.TestCase):
             project.mkdir()
             (project / "part.pdf").touch()
             api_jobs.jobs_db["job"] = {"status": "pending"}
-            with patch.object(api_jobs, "_process_single_file", return_value={"instrument": "Horn"}):
+            part = {"instrument": "Horn", "original_filename": "part.pdf", "temp_file": "generated.pdf"}
+            with patch.object(api_jobs, "_process_single_file", return_value=part):
                 api_jobs.background_export_task("job", "scores", api_jobs.ExportJobRequest(crop={}))
             api_jobs.jobs_db.clear()
             api_jobs.load_jobs()
             self.assertEqual(api_jobs.jobs_db["job"]["status"], "awaiting_assignment")
+            self.assertEqual(api_jobs.jobs_db["job"]["part_files"], {"part.pdf": "generated.pdf"})
             self.assertEqual(api_jobs.jobs_db["job"]["progress"], 1)

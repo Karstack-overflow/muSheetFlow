@@ -94,6 +94,8 @@ Beim Öffnen des Schritts **ZIP** werden die fertigen Stimmen berechnet. Unverä
 
 Vorsortierte Stimmen aus einem ZIP bestätigt die App nur, wenn zwei Quellen übereinstimmen und eine davon aus dem PDF selbst stammt. Ordner und Dateiname allein sind nur ein Vorschlag.
 
+Fehlt beim Speichern eine Stimme in der Liste oder passt ein PDF nicht zur Stimme, bleibt der bisherige Stand erhalten. Notiere deine letzten Änderungen, öffne den Schritt **ZIP** erneut und prüfe die Liste. Nach einem Update kann die erste neue Verarbeitung länger dauern, weil ältere Ergebnisse einmal neu berechnet werden.
+
 Die Seitengrösse musst du nicht noch einmal einstellen. **Automatisch (wie vorbereitet)** übernimmt sie aus dem Schritt **Vorbereiten**: Ein halbes A3 wird A4, ein halbes A4 wird A5 quer. Etwas grössere Noten wie Konzertformat kommen auf A4.
 
 Unter **Darstellung der Noten** stellst du bei Bedarf Seitengrösse, Kontrast und Qualität ein. **Immer A4 hoch** oder **Immer A4 quer** vergrössert kleine Noten auf A4. **Genau wie zugeschnitten** übernimmt den Ausschnitt ohne Anpassung. Projekte aus früheren Versionen behalten ihre bisherige Einstellung. Mit **Neu verarbeiten** werden die Stimmen neu berechnet.

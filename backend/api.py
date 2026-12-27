@@ -18,7 +18,7 @@ from pydantic import BaseModel, field_validator
 
 from api_jobs import (
     ExportJobRequest, PiecesExportRequest, background_export_task, confirm_reviewed_parts, delete_job_files, jobs_db,
-    latest_job, load_jobs, outdated_inputs, pieces_export_task, save_job_meta, write_job_json,
+    ReviewEdit, latest_job, load_jobs, outdated_inputs, pieces_export_task, reviewed_results, save_job_meta, write_job_json,
 )
 from core.export_package import (
     PackageRequest, WorkDetails, build_export_plan, check_templates, load_work_details, metadata_defaults,
@@ -828,16 +828,20 @@ def update_job_language(job_id: str, payload: dict = Body(...)):
 
 
 @app.post("/jobs/{job_id}/results")
-def save_job_results(job_id: str, payload: List[dict] = Body(...)):
+def save_job_results(job_id: str, payload: List[ReviewEdit] = Body(...)):
     if job_id not in jobs_db:
         return Response(status_code=404)
     job = jobs_db[job_id]
     try:
-        confirm_reviewed_parts(job, payload, os.path.join(UPLOAD_DIR, job["project"]))
+        results = reviewed_results(job, payload)
+    except ValueError as exc:
+        raise HTTPException(409, f"{exc}. Reopen the review.") from exc
+    try:
+        confirm_reviewed_parts(job, results, os.path.join(UPLOAD_DIR, job["project"]))
     except BlockingIOError:
         raise HTTPException(409, "Wait for the current export or split to finish")
     res_path = os.path.join(OUTPUT_DIR, job_id, "results.json")
-    write_job_json(res_path, payload)
+    write_job_json(res_path, results)
     return {"status": "success"}
 
 

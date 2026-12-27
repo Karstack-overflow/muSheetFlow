@@ -9,14 +9,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pymupdf as fitz
-from pydantic import BaseModel
+from pydantic import BaseModel, StrictBool
 
 from core import processor
 from core.project_files import pdf_filename, project_voice_lock, split_source_marker
 from core.pdf_preparation import ReviewSource
 from core.piece_export import plan_state, prepared_pdf, write_pieces_zip
 from core.voice_assignments import (
-    load_confirmed_assignment, load_voice_record, normalize_assignment, update_confirmed_assignment,
+    ConfirmedAssignment, load_confirmed_assignment, load_voice_record, normalize_assignment, update_confirmed_assignment,
 )
 from core.score_import import read_source, suggest_part
 
@@ -104,12 +104,50 @@ def latest_job(project_name, *, finished=False, before=None):
     return max(jobs, key=lambda job: job.get("created_at") or "", default=None)
 
 
-def load_results(job_id):
+def load_results(job):
+    """Only accept a complete, one-to-one list of project PDFs and generated files."""
     try:
-        results = json.loads((Path(OUTPUT_DIR) / job_id / "results.json").read_bytes())
+        results = json.loads((Path(OUTPUT_DIR) / job["id"] / "results.json").read_bytes())
     except (OSError, ValueError):
         return []
-    return results if isinstance(results, list) else []
+    if not isinstance(results, list):
+        return []
+    files = {}
+    for row in results:
+        if not isinstance(row, dict):
+            return []
+        name, temp = row.get("original_filename"), row.get("temp_file")
+        if not all(isinstance(f, str) and pdf_filename(f) for f in (name, temp)):
+            return []
+        files[name] = temp
+    if len(files) != len(results) or len(set(files.values())) != len(results):
+        return []
+    if "part_files" in job and files != job["part_files"]:
+        return []
+    if isinstance(job.get("inputs"), dict) and files.keys() != job["inputs"].keys():
+        return []
+    return results
+
+
+class ReviewEdit(ConfirmedAssignment):
+    original_filename: str
+    temp_file: str
+    reviewed: StrictBool = False
+    excluded: StrictBool = False
+
+
+def reviewed_results(job, edits):
+    """Apply only editable fields, preserving the server's evidence, page counts and score order."""
+    results = load_results(job)
+    by_name = {edit.original_filename: edit for edit in edits}
+    if not results or len(results) != len(edits) or len(by_name) != len(results):
+        raise ValueError("The review must contain every part exactly once")
+    for row in results:
+        edit = by_name.get(row["original_filename"])
+        if edit is None or edit.temp_file != row["temp_file"]:
+            raise ValueError("The review does not match the processed PDFs")
+        row.update(edit.model_dump(exclude_unset=True, exclude={"original_filename", "temp_file"}))
+    return results
 
 
 def delete_job_files(job, output_dir):
@@ -149,9 +187,11 @@ def _reuse_finished_part(previous_dir, previous, confirmed, job_dir):
     source = Path(previous_dir) / previous["temp_file"]
     uid = uuid.uuid4().hex
     try:
+        if source.is_symlink() or not source.is_file():
+            return None
         shutil.copyfile(source, Path(job_dir) / f"{uid}.pdf")
         thumbnail = source.with_name(f"{source.stem}_thumb.jpg")
-        if thumbnail.is_file():
+        if not thumbnail.is_symlink() and thumbnail.is_file():
             shutil.copyfile(thumbnail, Path(job_dir) / f"{uid}_thumb.jpg")
     except OSError:
         return None
@@ -288,10 +328,11 @@ def background_export_task(job_id: str, project_name: str, req: ExportJobRequest
             last = latest_job(project_name, finished=True, before=job_id)
             same = {}
             if last and isinstance(last.get("inputs"), dict):
-                same = {result["original_filename"]: result for result in load_results(last["id"])
-                        if result.get("temp_file") and result.get("original_filename") in inputs
-                        and last["inputs"].get(result["original_filename"]) == inputs[result["original_filename"]]}
-            reusable = same if last and last.get("page_settings") == req.page_settings() else {}
+                same = {row["original_filename"]: row for row in load_results(last)
+                        if last["inputs"][row["original_filename"]] == inputs.get(row["original_filename"])}
+            # Older jobs can carry exclusions forward, but lack an independent record of the page files.
+            can_reuse = last and last.get("part_files") and last.get("page_settings") == req.page_settings()
+            reusable = same if can_reuse else {}
             jobs_db[job_id]["total"] = len(pdf_files)
             jobs_db[job_id]["progress"] = 0
 
@@ -325,6 +366,7 @@ def background_export_task(job_id: str, project_name: str, req: ExportJobRequest
                     result["excluded"] = True
                 results.append(result)
 
+        jobs_db[job_id]["part_files"] = {row["original_filename"]: row["temp_file"] for row in results}
         write_job_json(Path(job_dir) / "results.json", results)
         jobs_db[job_id]["status"] = "awaiting_assignment"
         for other, job in list(jobs_db.items()):

@@ -118,6 +118,59 @@ class AutomaticProcessingTests(unittest.TestCase):
         response = self.client.post("/projects/Suite/export", json={"crop": {}, "automatic": True})
         self.assertEqual(response.json(), {"job_id": "busy"})
 
+    def use_original_pages(self):
+        """These checks exercise file identity and cache reuse, so skip rendering and OCR."""
+        self.enterContext(patch.object(api_jobs.processor, "process_pdf_document_pct",
+                                       side_effect=lambda path, **_: (Path(path).read_bytes(), None)))
+
+    def test_review_requires_the_complete_set_of_matching_parts_before_confirming_any(self):
+        self.use_original_pages()
+        results, _ = self.run_job()
+        url = f"/jobs/{self.job_id}/results"
+        first = {**results["a.pdf"], "voice": "3", "reviewed": True}
+        second = results["b.pdf"]
+        for edits in (
+            [first],
+            [first, first],
+            [first, {**second, "temp_file": "other.pdf"}],
+            [{**first, "temp_file": second["temp_file"]}, {**second, "temp_file": first["temp_file"]}],
+        ):
+            with self.subTest(files=[edit["temp_file"] for edit in edits]):
+                self.assertEqual(self.client.post(url, json=edits).status_code, 409)
+                self.assertEqual(self.client.get(url).json(), list(results.values()))
+                self.assertEqual(api_jobs.load_confirmed_assignment(self.project, "a.pdf"), HORN)
+
+    def test_review_keeps_server_order_and_evidence_in_older_jobs(self):
+        self.use_original_pages()
+        results, _ = self.run_job()
+        self.jobs[self.job_id].pop("part_files", None)
+        url = f"/jobs/{self.job_id}/results"
+        first, second = results.values()
+        edits = [{**second, "assignment_source": "confirmed", "page_count": 20}, {**first, "excluded": True}]
+        self.assertEqual(self.client.post(url, json=edits).status_code, 200)
+        self.assertEqual(self.client.get(url).json(), [{**first, "excluded": True}, second])
+        # The exclusion survives, but a legacy job has no independent record of the page files.
+        current, drawn = self.run_job()
+        self.assertEqual(drawn, ["a.pdf", "b.pdf"])
+        self.assertTrue(current["a.pdf"]["excluded"])
+
+    def test_repeated_run_redraws_pages_when_saved_file_links_do_not_match(self):
+        self.use_original_pages()
+        self.assign("b.pdf", voice="2")
+        results, _ = self.run_job()
+        first, second = results.values()
+        first["temp_file"], second["temp_file"] = second["temp_file"], first["temp_file"]
+        api_jobs.write_job_json(self.exports / self.job_id / "results.json", [first, second])
+        self.assertEqual(self.run_job()[1], ["a.pdf", "b.pdf"])
+
+    def test_never_reuses_a_link_in_place_of_a_generated_pdf(self):
+        self.use_original_pages()
+        results, _ = self.run_job()
+        path = self.exports / self.job_id / results["a.pdf"]["temp_file"]
+        path.unlink()
+        path.symlink_to(self.project / "b.pdf")
+        self.assertEqual(self.run_job()[1], ["a.pdf", "b.pdf"])
+
 
 if __name__ == "__main__":
     unittest.main()
