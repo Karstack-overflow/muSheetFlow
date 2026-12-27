@@ -69,7 +69,7 @@ export default function ExportTree({ files, manifest = false }: { files: ExportF
         {registers.map((folder) => {
           const entries = folders.get(folder)!;
           return entries.length > 0 && (
-            <details key={folder} open className="group">
+            <details key={folder + (query ? "/search" : "")} open className="group">
               <summary className="flex cursor-pointer list-none items-center gap-2 bg-muted/50 px-3 py-2.5 font-medium">
                 <ChevronRight className="size-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />
                 <Folder className="size-4 shrink-0 text-primary" aria-hidden="true" />

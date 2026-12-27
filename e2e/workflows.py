@@ -69,6 +69,9 @@ def parts(page, data):
     page.wait_for_function("""() => document.querySelector('img[src*="/voice-preview/"]')?.naturalWidth > 700""")
     button(page, "Compare pages").click()
     expect(sheet).to_have_count(2)
+    button(page, "Page 2").click()
+    expect(button(page, "New part from page 2")).to_be_visible()
+    button(page, "Page 1").click()
     button(page, "Zoom in").click()
     expect(button(page, "125%")).to_be_visible()
     button(page, "Compare pages").click()
@@ -150,6 +153,7 @@ def review_queue(page):
         page.set_viewport_size({"width": width, "height": height})
         page.wait_for_timeout(250)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+        expect(selected).to_be_in_viewport()
     page.set_viewport_size({"width": 1280, "height": 720})
     button(page, "To the overview").click()
     expect(button(page, "Resume review")).to_be_visible()

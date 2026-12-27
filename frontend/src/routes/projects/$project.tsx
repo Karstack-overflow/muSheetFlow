@@ -45,9 +45,14 @@ function RouteComponent() {
 
   const [prepareFile, setPrepareFile] = useState<string | null>(null);
   const { resume } = Route.useSearch();
+  const navigate = Route.useNavigate();
   const [reviewFile, setReviewFile] = useState<string | null>(() =>
     files.find((file) => file.draft && file.filename === resume)?.filename ?? null);
   const [resuming, setResuming] = useState(!!reviewFile);
+  const endResume = () => {
+    setResuming(false);
+    if (resume) void navigate({ search: {}, replace: true });
+  };
   const settingsMutation = useMutation(projectSettingsMutationOptions());
 
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(null);
@@ -84,7 +89,7 @@ function RouteComponent() {
         value={files.length > 0 ? tab : "upload"}
         className="gap-3"
         onValueChange={(v) => {
-          setResuming(false);
+          endResume();
           updateSettings({ tab: v });
         }}
       >
@@ -115,9 +120,15 @@ function RouteComponent() {
             files={files}
             targetLanguage={settings.target_language}
             reviewing={reviewFile}
-            onReview={setReviewFile}
+            onReview={(file) => {
+              setReviewFile(file);
+              if (!file && resume) {
+                endResume();
+                updateSettings({ tab: "parts" });
+              }
+            }}
             onContinue={() => {
-              setResuming(false);
+              endResume();
               updateSettings({ tab: "settings" });
             }}
           />

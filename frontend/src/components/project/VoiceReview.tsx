@@ -101,6 +101,7 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
     onSuccess: (data) => {
       forgetAnalysis();
       queryClient.invalidateQueries({ queryKey: ["project-files", project] });
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
       toast.success(t("voiceSplit.success", { count: data.created_files.length }));
       close();
     },
@@ -113,6 +114,7 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
       setSaved({ groups: draft.groups, separateSets: sets });
       queryClient.setQueryData(analysisKey, { draft });
       queryClient.invalidateQueries({ queryKey: ["project-files", project] });
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
       if (closing) close();
     },
     onError: () => {
@@ -164,7 +166,7 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
   };
   const canConfirm = group && isOpenForReview(group) && hasInstrument(group.assignment);
   const confirmPart = () => {
-    if (!canConfirm || isSplitting) return;
+    if (!canConfirm || isSplitting || (saveDraft.isPending && saveDraft.variables?.close)) return;
     updateGroup(active, { reviewed: true });
     if (next === undefined) setOnlyOpen(false);
     select(next ?? active);
@@ -319,7 +321,7 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
         </Progress>}
       </header>
       {!group ? <p className="py-8 text-center text-muted-foreground">{t("voiceSplit.noGroups")}</p> : (
-        <div className="grid gap-3 @3xl:grid-cols-[clamp(14rem,25%,20rem)_minmax(0,1fr)]">
+        <div inert={isSplitting || (saveDraft.isPending && saveDraft.variables?.close)} className="grid gap-3 @3xl:grid-cols-[clamp(14rem,25%,20rem)_minmax(0,1fr)]">
           <VoiceQueue groups={groups} rows={rows} active={active} filtered={filtered} openCount={open.length}
             onFilter={() => {
               setOnlyOpen(!filtered);
@@ -405,7 +407,7 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
         </DialogContent>
       </Dialog>
 
-      <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t bg-background py-2">
+      <div className="bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t bg-background py-2 @3xl:sticky">
         <p className="mr-auto text-xs text-muted-foreground" role="status">
           {t(saveDraft.isError ? "voiceSplit.notSaved" : hasChanges ? "voiceSplit.saving" : "voiceSplit.autosaved")}
         </p>

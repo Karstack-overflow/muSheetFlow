@@ -27,14 +27,18 @@ export default function VoiceQueue({ groups, rows, active, filtered, openCount, 
     const item = parent?.querySelector<HTMLElement>('[aria-current="true"]');
     if (!parent || !item) return;
     // Keep the selected row visible without moving the whole project page.
-    const box = parent.getBoundingClientRect();
-    const row = item.getBoundingClientRect();
-    if (parent.scrollWidth > parent.clientWidth) {
-      parent.scrollLeft += row.left - box.left - (box.width - row.width) / 2;
-    }
-    if (row.top < box.top) parent.scrollTop += row.top - box.top;
-    if (row.bottom > box.bottom) parent.scrollTop += row.bottom - box.bottom;
-
+    const reveal = () => {
+      const box = parent.getBoundingClientRect();
+      const row = item.getBoundingClientRect();
+      if (parent.scrollWidth > parent.clientWidth) {
+        parent.scrollLeft += row.left - box.left - (box.width - row.width) / 2;
+      }
+      if (row.top < box.top) parent.scrollTop += row.top - box.top;
+      if (row.bottom > box.bottom) parent.scrollTop += row.bottom - box.bottom;
+    };
+    const observer = new ResizeObserver(reveal);
+    observer.observe(parent);
+    return () => observer.disconnect();
   }, [active, filtered, rows.length]);
 
   return (
