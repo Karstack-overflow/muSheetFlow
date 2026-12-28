@@ -5,7 +5,7 @@ from pathlib import Path
 import threading
 
 from core.piece_details import UNREADABLE, load_piece_details, piece_source, save_piece_suggestion
-from core.project_files import pdf_filename, project_voice_lock
+from core.project_files import pdf_filename, project_voice_lock, split_source_marker
 from core.title_recognition import suggest_piece
 
 _WORKERS = min(4, os.cpu_count() or 1)  # Each one holds a 300 dpi page and runs Tesseract.
@@ -14,7 +14,8 @@ _starting = threading.Lock()
 
 
 def piece_pdfs(project):
-    return sorted(path for path in Path(project).iterdir() if pdf_filename(path.name) and path.is_file())
+    return sorted(path for path in Path(project).iterdir()
+                  if pdf_filename(path.name) and path.is_file() and not split_source_marker(project, path.name).exists())
 
 
 def is_recognized(path):
@@ -45,7 +46,8 @@ def _recognize(path):
             print(f"Title recognition failed for {path.name}: {exc}")
             suggestion = UNREADABLE
         with project_voice_lock(path.parent):  # The PDF may be deleted meanwhile.
-            save_piece_suggestion(path, source.revision, suggestion)
+            if piece_source(path).revision == source.revision and not split_source_marker(path.parent, path.name).exists():
+                save_piece_suggestion(path, source.revision, suggestion)
     except OSError:
         pass  # Deleted while it was read.
 

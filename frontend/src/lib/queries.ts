@@ -218,14 +218,16 @@ export const voiceAnalysisIdOptions = (project: string, filename: string, langua
     gcTime: Infinity,
   });
 
+// getRandomValues also works on HTTP when the app is opened on the local network.
+export const analysisId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),
+  (byte) => byte.toString(16).padStart(2, "0")).join("");
+
 /** An analysis takes minutes, so it goes on while another step or page is open. */
 export const voiceAnalysisQueryOptions = (project: string, filename: string, language: string) =>
   queryOptions({
     queryKey: voiceAnalysisKey(project, filename, language),
     queryFn: async () => {
-      // getRandomValues also works on HTTP when the app is opened on the local network.
-      const id = Array.from(crypto.getRandomValues(new Uint8Array(16)),
-        (byte) => byte.toString(16).padStart(2, "0")).join("");
+      const id = analysisId();
       queryClient.setQueryData(voiceAnalysisIdOptions(project, filename, language).queryKey, id);
       const res = await api.post<VoiceAnalysis | { draft: VoiceReviewDraft }>(
         `${voiceFilePath(project, filename)}/analyze-voices?target_language=${encodeURIComponent(language)}&resume_draft=true&progress_id=${id}`,

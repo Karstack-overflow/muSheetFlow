@@ -201,7 +201,7 @@ class _Reader:
 
     def __init__(self, mapping):
         self.mapping = mapping
-        self.instruments = vocabulary(mapping)
+        self.instruments = vocabulary(mapping) | {"euph", "baritontuba"}
         self.long_instruments = [name for name in self.instruments if len(name) >= 6]
 
     def is_part(self, text):

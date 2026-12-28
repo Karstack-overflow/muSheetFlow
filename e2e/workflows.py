@@ -183,6 +183,44 @@ def pieces(page):
                 assert doc[0].get_drawings()
 
 
+def book(page):
+    upload(page, "Book", "One part, many pieces", {"Book.pdf": pdf("Winter", "", "Summer")})
+    page.get_by_role("tab", name="Prepare", exact=True).click()
+    button(page, "Find pieces").click()
+    queue = page.get_by_role("navigation", name="Prepared pages")
+    expect(button(queue, "2 Continuation")).to_be_visible(timeout=60000)
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.set_viewport_size({"width": 1280, "height": 720})
+    button(queue, "3 New piece").click()
+    cut = page.get_by_role("checkbox", name="Another piece starts below")
+    cut.click()
+    expect(page.get_by_role("slider")).to_be_visible()
+    expect(button(page, "Create 3 pieces")).to_be_visible()
+    cut.click()
+    button(page, "Create 2 pieces").click()
+    expect(page.get_by_text("Book_001.pdf", exact=True)).to_be_visible()
+    expect(page.get_by_text("Book_002.pdf", exact=True)).to_be_visible()
+    expect(page.get_by_text("Book.pdf", exact=True)).to_have_count(0)
+    for i, title in enumerate(("Winter", "Summer"), 1):
+        row = page.get_by_role("listitem").filter(has_text=f"Book_{i:03}.pdf")
+        expect(button(row, "This is right")).to_be_enabled(timeout=60000)
+        field = row.get_by_label("Title", exact=True)
+        field.fill(title)
+        field.press("Enter")
+        button(row, "This is right").click()
+        expect(row.get_by_text("Checked", exact=True)).to_be_visible()
+    button(page, "Continue to the ZIP").click()
+    button(page, "Create ZIP").click()
+    with download(page) as archive:
+        assert sorted(archive.namelist()) == ["Summer.pdf", "Winter.pdf"]
+        with pymupdf.open(stream=archive.read("Winter.pdf")) as doc:
+            assert len(doc) == 2
+    page.get_by_role("tab", name="Prepare", exact=True).click()
+    button(page, "Review boundaries").click()
+    expect(button(queue, "2 Continuation")).to_be_visible()
+
+
 def main():
     static = ROOT / "frontend/dist"
     if not (static / "index.html").exists():
@@ -202,6 +240,8 @@ def main():
             page = browser.new_page(locale="en-US")
             page.set_default_timeout(60000)
             try:
+                book(page)
+                print("Part book passed")
                 parts(page, Path(data))
                 print("One piece, many parts passed")
                 review_queue(page)

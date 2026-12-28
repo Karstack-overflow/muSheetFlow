@@ -290,8 +290,24 @@ same manifest to preview paths and build the ZIP.
 A project chooses its workflow when it is created: `POST /projects/` accepts `workflow`,
 either `parts` (default) or `pieces`. It is kept in `settings.json`. A project without
 the field uses `parts`, and saving the settings never changes the choice. In a `pieces`
-project every PDF is a piece of its own. `part` in the settings is the assignment of all
-PDFs; a confirmed assignment in `.voice-assignments/` overrides it for a single PDF.
+project loose pieces and books can coexist. The shared `part` setting applies unless a
+PDF has an assignment in `.voice-assignments/`.
+
+**Books** (`core/piece_split.py`). In Prepare, `POST /projects/{p}/files/{f}/analyze-book`
+applies the current preparation to an in-memory copy. Horizontal strokes locate staves.
+The detector checks the heading area and wide gaps between systems for a new heading,
+using the text layer or local OCR. It proposes a start flag and an optional horizontal
+cut percentage per prepared page. The first page always starts a piece. The section
+below a cut starts another. Each section belongs to exactly one piece in reading order.
+
+`POST /projects/{p}/files/{f}/split-book` accepts the reviewed pages and source revision.
+It validates coverage and the revision before replacing the split. The existing split
+lock, staging area and source markers protect the originals. The source marker stores the reviewed
+boundaries for the same preparation revision. The project keeps generated PDFs with
+their source regions. Crop boxes hide the rest of each scan, so this is not
+redaction. Collection metadata stays on the book. Unchanged pieces with the same name,
+bytes and provenance keep their corrections. Replaced PDFs and their sidecars move to
+`.previous-voice-splits/`. Review, recognition and ZIP creation all exclude split sources.
 
 **Recognition** (`core/header_lines.py`, `core/title_recognition.py`) reads the first page as
 it is prepared. It uses the text layer above the first staff if there is one, otherwise two
