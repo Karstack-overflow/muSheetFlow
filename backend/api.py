@@ -15,7 +15,7 @@ import pymupdf as fitz
 from fastapi import BackgroundTasks, Body, Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from api_jobs import (
     ExportJobRequest, PiecesExportRequest, background_export_task, confirm_reviewed_parts, delete_job_files, jobs_db,
@@ -37,10 +37,12 @@ from core.piece_details import (
     PieceEntry, confirm_piece, load_piece_details, piece_details_path, piece_source, save_piece_entry,
 )
 from core.piece_export import plan_pieces, plan_state
+from core.piece_list import match_list, parse_list
 from core.piece_recognition import (
     claim_recognition, is_recognized, piece_pdfs, recognition_running, recognize_pieces,
 )
 from core.piece_split import BookSplit, analyze_book
+from core.scan_cleanup import clean_page, is_bitonal
 from core.project_files import pdf_filename, project_voice_lock, split_source_marker
 from core.score_import import import_files, source_path
 from core.voice_assignments import (
@@ -105,10 +107,12 @@ class ProjectSettings(WorkDetails):
     tab: str = "upload"
     output_format: str = "Automatic"
     auto_tight_crop: bool = False
+    clean_scans: bool = False
     workflow: Workflow = "parts"
     # Only for "pieces": the part of all PDFs without one of their own, and whether the ZIP gets new pages.
     part: ConfirmedAssignment = ConfirmedAssignment()
     process_pages: bool = False
+    combined_pdf: bool = False
 
 
 # Older versions trimmed 5 % on every side unless told otherwise, which cut off titles and
@@ -415,9 +419,9 @@ def _page_image(page, bounds):
 def voice_page_preview(
     project_name: str, filename: str, page_index: int, region: Literal["header", "page", "original"] = "header",
     revision: str | None = None, turn: int = Query(0, ge=-1, le=1),
-    rotation: int = Query(0, ge=0, le=270, multiple_of=90),
+    rotation: int = Query(0, ge=0, le=270, multiple_of=90), cleaned: bool = False,
 ):
-    """Render a page; turn sets a sideways scan upright by quarter turns counterclockwise.
+    """Render a page; cleaned shows it without specks, as the export draws it. turn sets a sideways scan upright by quarter turns counterclockwise.
     rotation previews a clockwise turn of the original that is not saved yet."""
     path = _project_pdf(project_name, filename)
     with fitz.open(path) as document:
@@ -436,6 +440,11 @@ def voice_page_preview(
         bounds = page.rect
         if region == "header":
             bounds.y1 = bounds.y0 + bounds.height * 0.22
+        elif cleaned and is_bitonal(page):
+            scale = 1800 / max(bounds.width, bounds.height)
+            output = BytesIO()
+            clean_page(page, (round(bounds.width * scale), round(bounds.height * scale)))[0].save(output, "JPEG", quality=92)
+            return Response(output.getvalue(), media_type="image/jpeg", headers={"Cache-Control": "no-store"})
         return _page_image(page, bounds)
 
 
@@ -553,6 +562,10 @@ def _plan_project_pieces(project: Path):
         pieces.append({
             "source": path.name, "revision": piece_source(path).revision,
             **({"prefix": details.prefix} if details.prefix else {}),
+            **({"number": details.entered.number} if details.entered.number else {}),
+            # Pages with several pieces need no title of their own.
+            **({"label": f"{project.name} Seite {details.number}"}
+               if details.entered.number and details.entered.title == "" else {}),
             "instrument": part.get("instrument", ""), "voice": part.get("voice", ""),
             **{name: details.value(name) for name in ("title", "composer", "arranger")},
         })
@@ -605,6 +618,58 @@ def confirm_piece_details(project_name: str, filename: str):
     path = _project_pdf(project_name, filename)
     with project_voice_lock(path.parent):
         return confirm_piece(path).fields(filename, confirmed_names(UPLOAD_DIR))
+
+
+class PieceListText(BaseModel):
+    text: str = Field(max_length=100_000)
+
+
+@app.post("/projects/{project_name}/pieces/list")
+def compare_piece_list(project_name: str, request: PieceListText):
+    """Which piece each entry of a table of contents belongs to, what is missing and what is not listed."""
+    project = _pieces_project(project_name)
+    pieces = []
+    with project_voice_lock(project):
+        for path in piece_pdfs(project):
+            title = load_piece_details(path).fields(path.name, ())["title"]
+            names = [title["value"], title["alternative"], path.stem]
+            pieces.append({"filename": path.name, "names": list(dict.fromkeys(filter(None, names)))})
+    entries, unlisted = match_list(parse_list(request.text), pieces)
+    return {"entries": entries, "unlisted": unlisted}
+
+
+@app.post("/projects/{project_name}/pieces/list-text")
+def read_piece_list(project_name: str, file: UploadFile = File(...)):
+    """The text of a table of contents. The file is only read, not kept."""
+    _pieces_project(project_name)
+    content = file.file.read(20 * 1024 * 1024 + 1)
+    if len(content) > 20 * 1024 * 1024:
+        raise HTTPException(413, "The list is too large")
+    if content.startswith(b"%PDF"):
+        try:
+            with fitz.open(stream=content, filetype="pdf") as pdf:
+                text = "\n".join(page.get_text() for page in pdf)
+        except (RuntimeError, ValueError) as exc:
+            raise HTTPException(400, "Invalid PDF") from exc
+    else:
+        try:
+            text = content.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            text = content.decode("cp1252", errors="replace")
+    if not text.strip() or "\x00" in text:
+        raise HTTPException(422, "No text found. Type the list or paste it.")
+    return {"text": "\n".join(line.strip() for line in text.splitlines() if line.strip())[:100_000]}
+
+
+@app.put("/projects/{project_name}/pieces")
+def save_pieces(project_name: str, entries: dict[str, PieceEntry]):
+    """Save the entries of several pieces at once, by file name."""
+    project = _pieces_project(project_name)
+    paths = {name: _project_pdf(project_name, name) for name in entries}
+    with project_voice_lock(project):
+        for name, entry in entries.items():
+            save_piece_entry(paths[name], entry)
+    return {"status": "success"}
 
 
 @app.post("/projects/{project_name}/pieces/export")

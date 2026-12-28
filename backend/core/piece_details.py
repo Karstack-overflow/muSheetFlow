@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from core.pdf_preparation import ReviewSource, preparation_path
 from core.piece_checks import check_field
+from core.piece_list import NUMBER
 from core.title_recognition import FIELDS, PieceSuggestion, Suggestion
 
 Entry = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
@@ -29,6 +30,9 @@ class PieceEntry(BaseModel):
     title: Entry | None = None
     composer: Entry | None = None
     arranger: Entry | None = None
+    # Page or number in the collection, such as "7", "10c" or "26-27". Empty again removes it.
+    number: Annotated[str, StringConstraints(
+        strip_whitespace=True, pattern=rf"^(?:{NUMBER}(?:-{NUMBER})?)?$")] | None = None
 
 
 class PieceDetails(BaseModel):
@@ -37,6 +41,11 @@ class PieceDetails(BaseModel):
     revision: str = ""  # Content and preparation the suggestion was read from.
     suggestion: PieceSuggestion = Field(default_factory=PieceSuggestion)
     entered: PieceEntry = Field(default_factory=PieceEntry)
+
+    @property
+    def number(self):
+        """The number of a book page without its zeros, or the one entered."""
+        return self.prefix.removesuffix(" - ").lstrip("0") if self.prefix else self.entered.number or ""
 
     def value(self, name):
         entered = getattr(self.entered, name)
@@ -56,7 +65,7 @@ class PieceDetails(BaseModel):
                 "value": self.value(name), "status": "confirmed" if confirmed else suggestion.status,
                 "reasons": suggestion.reasons, "alternative": suggestion.alternative, "suggested": suggestion.value,
             }
-        return result
+        return {**result, "number": self.number}
 
 
 def piece_details_path(pdf_path):
@@ -115,8 +124,12 @@ def number_book_page(path, number, width, previous=None):
 def save_piece_entry(path, entry):
     with _changing(path) as details:
         updates = entry.model_dump(exclude_unset=True)
-        if details.prefix and updates.get("title") == "":
-            updates["title"] = None  # Clearing an optional title restores the page label.
+        if details.prefix:
+            if updates.get("title") == "":
+                updates["title"] = None  # Clearing an optional title restores the page label.
+            if (number := updates.pop("number", None)) and number != details.number:
+                details.prefix = f"{number.zfill(len(details.prefix) - 3)} - "
+                details.suggestion.title.value = f"Kirchenbuch Seite {number}"
         details.entered = details.entered.model_copy(update=updates)
     return details
 
@@ -124,7 +137,7 @@ def save_piece_entry(path, entry):
 def confirm_piece(path):
     """Accept every field as it is shown, also an empty one."""
     with _changing(path) as details:
-        details.entered = PieceEntry(**{name: details.value(name) for name in FIELDS})
+        details.entered = details.entered.model_copy(update={name: details.value(name) for name in FIELDS})
     return details
 
 
