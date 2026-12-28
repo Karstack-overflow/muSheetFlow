@@ -27,6 +27,7 @@ export const OUTPUT_FORMATS = [
   { label: "export.automatic", value: "Automatic" },
   { label: "export.a4Portrait", value: "A4 Portrait" },
   { label: "export.a4Landscape", value: "A4 Landscape" },
+  { label: "export.a5Portrait", value: "A5 Portrait" },
   { label: "export.a5Landscape", value: "A5 Landscape" },
   { label: "export.asCropped", value: "As cropped" },
 ] as const;

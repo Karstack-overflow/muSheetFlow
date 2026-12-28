@@ -148,9 +148,13 @@
     "landscape": "landscape",
     "moveFrame": "Move the frame in the picture to the right place.",
     "margins": "Set each margin",
-    "pageSize": "Fit to page size",
+    "orientation": "Orientation",
+    "portraitFormat": "Portrait",
+    "landscapeFormat": "Landscape",
+    "sheetOrientation": "The whole sheet stays as it is. Use Left or Right above to turn it.",
+    "pageSize": "Page size in the ZIP",
     "automaticSize": "Automatic ({{size}})",
-    "pageSizeHint": "Enlarges or reduces the notes to this size without cutting anything off. Applies to the entire project."
+    "pageSizeHint": "In the ZIP, the notes are enlarged or reduced to this size without cutting anything off. Applies to the entire project."
   },
   "files": {
     "empty": "Drop a scanned set, single parts or a ZIP here. The originals stay unchanged.",
@@ -397,7 +401,8 @@
     "outputFormat": "Page size",
     "selectOutputFormat": "Select format",
     "a4Portrait": "Always A4 portrait",
-    "a5Landscape": "A5 landscape",
+    "a5Portrait": "Always A5 portrait",
+    "a5Landscape": "Always A5 landscape",
     "a4Landscape": "Always A4 landscape",
     "asCropped": "Exactly as cropped",
     "ocrLanguage": "Language of instrument names",

@@ -148,9 +148,13 @@
     "landscape": "quer",
     "moveFrame": "Verschiebe den Rahmen im Bild an die richtige Stelle.",
     "margins": "Ränder einzeln einstellen",
-    "pageSize": "Auf Seitengrösse anpassen",
+    "orientation": "Ausrichtung",
+    "portraitFormat": "Hochformat",
+    "landscapeFormat": "Querformat",
+    "sheetOrientation": "Das ganze Blatt bleibt so, wie es liegt. Zum Drehen nimmst du oben Links oder Rechts.",
+    "pageSize": "Seitengrösse im ZIP",
     "automaticSize": "Automatisch ({{size}})",
-    "pageSizeHint": "Vergrössert oder verkleinert die Noten auf diese Grösse, ohne etwas abzuschneiden. Gilt für das ganze Projekt."
+    "pageSizeHint": "Die Noten werden im ZIP auf diese Grösse vergrössert oder verkleinert, ohne etwas abzuschneiden. Gilt für das ganze Projekt."
   },
   "files": {
     "empty": "Ziehe einen gescannten Satz, einzelne Stimmen oder ein ZIP hierher. Die Originale bleiben unverändert.",
@@ -397,7 +401,8 @@
     "outputFormat": "Seitengrösse",
     "selectOutputFormat": "Format wählen",
     "a4Portrait": "Immer A4 hoch",
-    "a5Landscape": "A5 quer",
+    "a5Portrait": "Immer A5 hoch",
+    "a5Landscape": "Immer A5 quer",
     "a4Landscape": "Immer A4 quer",
     "asCropped": "Genau wie zugeschnitten",
     "ocrLanguage": "Sprache der Instrumentennamen",

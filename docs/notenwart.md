@@ -38,7 +38,7 @@ Unter **Angaben zum Werk** trägst du Titel, Komponist, Arrangeur, Verlag und Ar
 Enthält jedes Blatt genau eine aufrechte Notenseite, überspringst du diesen Schritt.
 
 1. Oben das PDF wählen. Quer liegende Noten mit **Links** oder **Rechts** aufrichten.
-2. Bei zwei Notenseiten pro Blatt **Oben / unten** oder **Links / rechts** wählen und die Linie in der Vorschau verschieben. Unter **Zuschneiden** nimmst du störende Ränder weg. Liegen kleinere Noten auf einem grossen Scan, wählst du ihr Format, zum Beispiel **A5 quer**, und schiebst den Rahmen im Bild an die richtige Stelle. Unter **Auf Seitengrösse anpassen** wählst du, auf welche Grösse die Noten vergrössert oder verkleinert werden. Dabei wird nichts abgeschnitten, und die Wahl gilt für das ganze Projekt.
+2. Bei zwei Notenseiten pro Blatt **Oben / unten** oder **Links / rechts** wählen und die Linie in der Vorschau verschieben. Unter **Zuschneiden** nimmst du störende Ränder weg. Liegen kleinere Noten auf einem grossen Scan, wählst du Grösse und Ausrichtung, zum Beispiel **A5** und **Querformat**, und schiebst den Rahmen im Bild an die richtige Stelle. Unter **Seitengrösse im ZIP** wählst du, auf welche Grösse die Noten vergrössert oder verkleinert werden. Dabei wird nichts abgeschnitten, und die Wahl gilt für das ganze Projekt.
 3. Die Einstellung gilt für alle Blätter. Weicht eines ab, **zuerst** dorthin blättern und **Nur Blatt … anpassen** wählen, zum Beispiel **Nur oben** für ein letztes, halb leeres Blatt.
 4. **Alle übereinander** zeigt sämtliche Blätter gleichzeitig. So siehst du, ob der Zuschnitt irgendwo Noten abschneidet.
 5. Unter **Ergebnis** Ausschnitte, Seitengrösse und Reihenfolge prüfen.
@@ -109,7 +109,7 @@ Fehlt beim Speichern eine Stimme in der Liste oder passt ein PDF nicht zur Stimm
 
 Die Seitengrösse musst du nicht noch einmal einstellen. **Automatisch (wie vorbereitet)** übernimmt sie aus dem Schritt **Vorbereiten**: Ein halbes A3 wird A4, ein halbes A4 wird A5 quer. Etwas grössere Noten wie Konzertformat kommen auf A4.
 
-Unter **Darstellung der Noten** stellst du bei Bedarf Seitengrösse, Kontrast und Qualität ein. **Immer A4 hoch** oder **Immer A4 quer** vergrössert kleine Noten auf A4. **Genau wie zugeschnitten** übernimmt den Ausschnitt ohne Anpassung. Projekte aus früheren Versionen behalten ihre bisherige Einstellung. Mit **Neu verarbeiten** werden die Stimmen neu berechnet.
+Unter **Darstellung der Noten** stellst du bei Bedarf Seitengrösse, Kontrast und Qualität ein. **Immer A4** oder **Immer A5**, jeweils hoch oder quer, bringt alle Noten auf diese Grösse. **Genau wie zugeschnitten** übernimmt den Ausschnitt ohne Anpassung. Projekte aus früheren Versionen behalten ihre bisherige Einstellung. Mit **Neu verarbeiten** werden die Stimmen neu berechnet.
 
 Für digitale Vorlagen wähle **Genau wie zugeschnitten** und schalte alle Bildkorrekturen einschliesslich Leerseitenentfernung aus. Entferne gegebenenfalls alte Dreh-, Teilungs- und Zuschnitteinstellungen. Dadurch bleiben Vektoren, Text und Anmerkungen erhalten. Reine Scans erhalten in diesem Fall keine neue Textebene. Der Zuschnitt in der Vorbereitung kann Inhalte nur ausblenden. Verwende ihn nie zum Schwärzen vertraulicher Angaben. Bei aktiver Bildbearbeitung bleiben farbige Markierungen auch mit Auto-Kontrast farbig, werden aber ins Seitenbild eingebettet.
 

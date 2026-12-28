@@ -3,11 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
   ArrowRight, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Columns2, CopyCheck, File, Loader2,
-  RotateCcw, RotateCw, Rows2, Undo2,
+  RectangleHorizontal, RectangleVertical, RotateCcw, RotateCw, Rows2, Undo2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, API_BASE_URL, serverMessage } from "@/lib/api";
-import { OUTPUT_FORMATS } from "@/lib/constants";
 import { groupFilesBySource, preparedTogether } from "@/lib/projectFiles";
 import { forgetVoiceAnalyses, voiceFilePath } from "@/lib/queries";
 import {
@@ -30,6 +29,28 @@ function useFormatName() {
     `${name.toUpperCase()} ${t(`preparation.${orientation}`)}`;
 }
 
+type Orientation = "portrait" | "landscape";
+
+function OrientationButtons({ value, available = ["portrait", "landscape"], onChange }: {
+  value?: Orientation;
+  available?: Orientation[];
+  onChange: (orientation: Orientation) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div role="group" aria-label={t("preparation.orientation")} className="grid grid-cols-2 gap-1">
+      {(["portrait", "landscape"] as const).map((orientation) => (
+        <Button key={orientation} size="sm" variant={orientation === value ? "default" : "outline"}
+          aria-pressed={orientation === value} disabled={!available.includes(orientation)}
+          onClick={() => onChange(orientation)}>
+          {orientation === "portrait" ? <RectangleVertical /> : <RectangleHorizontal />}
+          {t(`preparation.${orientation}Format`)}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
 function RuleEditor({ rule, size, change }: {
   rule: PageRule;
   size: [number, number];
@@ -37,9 +58,16 @@ function RuleEditor({ rule, size, change }: {
 }) {
   const { t } = useTranslation();
   const formats = paperFormats(rule, size);
-  const formatName = useFormatName();
+  const names = [...new Set(formats.map(({ name }) => name))];
+  const active = formats.find((format) => format.active);
+  const sheet = sheetFormat(rule, size);
+  const crop = (name: string, orientation: Orientation) => {
+    const fitting = formats.filter((format) => format.name === name);
+    const { margins } = fitting.find((format) => format.orientation === orientation) ?? fitting[0];
+    change({ ...rule, margins });
+  };
   const trimmed = Object.values(rule.margins).some(Boolean);
-  const [sliders, setSliders] = useState(trimmed && !formats.some(({ active }) => active));
+  const [sliders, setSliders] = useState(trimmed && !active);
   return (
     <>
       <fieldset className="space-y-2">
@@ -102,14 +130,18 @@ function RuleEditor({ rule, size, change }: {
         <legend className="float-left mb-2 w-full font-medium">{t("preparation.trim")}</legend>
         <div className="clear-both flex flex-wrap gap-1">
           <Button size="sm" variant={trimmed ? "outline" : "default"} aria-pressed={!trimmed}
-            onClick={() => change({ ...rule, margins: wholePage.margins })}>{t("preparation.wholeSheet")} ({formatName(sheetFormat(rule, size))})</Button>
-          {formats.map(({ name, orientation, margins, active }) => (
-            <Button key={name + orientation} size="sm" variant={active ? "default" : "outline"} aria-pressed={active}
-              onClick={() => change({ ...rule, margins })}>
-              {formatName({ name, orientation })}
+            onClick={() => change({ ...rule, margins: wholePage.margins })}>{t("preparation.wholeSheet")} ({sheet.name.toUpperCase()})</Button>
+          {names.map((name) => (
+            <Button key={name} size="sm" variant={name === active?.name ? "default" : "outline"} aria-pressed={name === active?.name}
+              onClick={() => crop(name, active?.orientation ?? sheet.orientation)}>
+              {name.toUpperCase()}
             </Button>
           ))}
         </div>
+        <OrientationButtons value={trimmed ? active?.orientation : sheet.orientation}
+          available={formats.filter(({ name }) => name === active?.name).map(({ orientation }) => orientation)}
+          onChange={(orientation) => { if (active) crop(active.name, orientation); }} />
+        {!trimmed && <p className="text-xs text-muted-foreground">{t("preparation.sheetOrientation")}</p>}
         {trimmed && <p className="text-xs text-muted-foreground">{t("preparation.moveFrame")}</p>}
         <details open={sliders} onToggle={(event) => setSliders(event.currentTarget.open)}>
           <summary className="cursor-pointer text-muted-foreground">{t("preparation.margins")}</summary>
@@ -138,20 +170,28 @@ function PageSize({ rule, size, outputFormat, change }: {
 }) {
   const { t } = useTranslation();
   const formatName = useFormatName();
-  const items = OUTPUT_FORMATS.map(({ value, label }) => ({
-    value: value as string,
-    label: value === "Automatic"
-      ? t("preparation.automaticSize", { size: finishedFormats(rule, size).map(formatName).join(", ") }) : t(label),
-  }));
+  const finished = finishedFormats(rule, size);
+  // A fixed size is stored together with its orientation, such as "A5 Landscape".
+  const [paper, fixed] = /^A\d /.test(outputFormat) ? outputFormat.split(" ") : [outputFormat];
+  const orientation = fixed ? fixed.toLowerCase() as Orientation : finished[0].orientation;
+  const choose = (next: string, turned: Orientation) =>
+    change(/^A\d$/.test(next) ? `${next} ${turned === "landscape" ? "Landscape" : "Portrait"}` : next);
+  const items = [
+    { value: "Automatic", label: t("preparation.automaticSize", { size: finished.map(formatName).join(", ") }) },
+    { value: "A4", label: "A4" },
+    { value: "A5", label: "A5" },
+    { value: "As cropped", label: t("export.asCropped") },
+  ];
   return (
     <div className="space-y-2 border-t pt-3">
       <label htmlFor="page-size" className="block font-medium">{t("preparation.pageSize")}</label>
-      <Select id="page-size" value={outputFormat} items={items} onValueChange={(value) => { if (value) change(value); }}>
+      <Select id="page-size" value={paper} items={items} onValueChange={(value) => { if (value) choose(value, orientation); }}>
         <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
         <SelectContent>
           {items.map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
         </SelectContent>
       </Select>
+      {fixed && <OrientationButtons value={orientation} onChange={(turned) => choose(paper, turned)} />}
       <p className="text-xs text-muted-foreground">{t("preparation.pageSizeHint")}</p>
     </div>
   );

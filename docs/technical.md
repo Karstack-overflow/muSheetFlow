@@ -15,7 +15,7 @@ With image processing enabled, the pipeline is as follows.
 
 1. Render each visible page at 300 DPI. Pages of a split PDF use the layout of the **Prepare** step.
 2. Turn and straighten the page.
-3. Fit it to the paper of the prepared page (*Automatic*: A3 to A6 in its own orientation), always to A4 portrait or landscape, or keep its own size (*As cropped*).
+3. Fit it to the paper of the prepared page (*Automatic*: A3 to A6 in its own orientation), always to A4 or A5 in portrait or landscape, or keep its own size (*As cropped*).
 4. Raise the contrast with a common tone curve for all colour channels.
 5. Read the instrument from the header of parts nobody has confirmed. The text of the header
    also becomes the searchable text layer.
@@ -307,9 +307,9 @@ from the editable title in `.piece-details/`. For example, changing the title of
 collision handling applies across books. Replacing a split preserves manual
 titles for identical pages at the same position.
 
-**A5 landscape** is a project-wide output size available in Prepare and ZIP.
+**A5** in portrait or landscape is a project-wide output size available in Prepare and ZIP.
 It enables page processing in the pieces workflow. Pages are scaled proportionally
-to 210 × 148 mm with white padding, independently of the scan width. Review the
+to the paper with white padding, independently of the scan width. Review the
 other processing options before export, especially automatic cropping.
 
 **Books** (`core/piece_split.py`). In Prepare, `POST /projects/{p}/files/{f}/analyze-book`

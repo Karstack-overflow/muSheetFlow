@@ -312,9 +312,9 @@ def fit_to_page(image_pil, output_format, prepared_size=None):
     """
     if output_format.casefold() == "as cropped":
         return image_pil
-    paper, landscape = (210, 297), output_format == "A4 Landscape"
-    if output_format == "A5 Landscape":
-        paper, landscape = (148, 210), True
+    paper, landscape = (210, 297), output_format in ("A4 Landscape", "A5 Landscape")
+    if output_format in ("A5 Portrait", "A5 Landscape"):
+        paper = (148, 210)
     elif output_format == "Automatic":
         width, height = prepared_size or image_pil.size
         paper, landscape = page_format(width / DPI * 25.4, height / DPI * 25.4), width > height

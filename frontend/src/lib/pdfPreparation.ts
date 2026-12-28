@@ -110,7 +110,7 @@ export const sheetFormat = (rule: PageRule, size: [number, number]) => pageForma
 export function outputRatio(outputFormat: string, width: number, height: number) {
   if (outputFormat === "As cropped") return undefined;
   const { name, orientation } = pageFormat(width, height);
-  const [short, long] = outputFormat === "Automatic" ? PAPER[name] : outputFormat === "A5 Landscape" ? PAPER.a5 : PAPER.a4;
+  const [short, long] = outputFormat === "Automatic" ? PAPER[name] : outputFormat.startsWith("A5") ? PAPER.a5 : PAPER.a4;
   const landscape = outputFormat === "Automatic" ? orientation === "landscape" : outputFormat.endsWith("Landscape");
   return landscape ? long / short : short / long;
 }
