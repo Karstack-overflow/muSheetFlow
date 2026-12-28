@@ -545,6 +545,13 @@
     "loaded": "File loaded. Choose “Save” to apply it."
   },
   "book": {
+    "church": "Church book",
+    "applyPages": "Use pages ({{count}})",
+    "numberHint": "Each prepared page stays intact. Numbers follow scan order. Check handwritten numbers and adjust as needed. Titles can be edited afterwards.",
+    "invalid": "Use each page number from 1 to 99999 only once.",
+    "pageTitle": "Kirchenbuch Seite {{n}}",
+    "number": "Page number",
+    "renumber": "Renumber from here",
     "reopen": "Review boundaries",
     "offer": "Several pieces in this PDF? Find the boundaries and cuts. For a single piece, continue directly to the check.",
     "detect": "Find pieces",

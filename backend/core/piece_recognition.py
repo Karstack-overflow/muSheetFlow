@@ -19,7 +19,8 @@ def piece_pdfs(project):
 
 
 def is_recognized(path):
-    return load_piece_details(path).revision == piece_source(path).revision
+    details = load_piece_details(path)
+    return bool(details.prefix) or details.revision == piece_source(path).revision
 
 
 def recognition_running(project):

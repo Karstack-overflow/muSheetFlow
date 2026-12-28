@@ -23,7 +23,17 @@ class BookSplit(BaseModel):
     revision: str
     pages: list[BookPage] = Field(min_length=1)
 
+    # Numbered books keep each prepared page intact, even with multiple headings.
+    numbers: list[int] | None = None
+
     def groups(self, assignment):
+        if self.numbers is not None:
+            if (len(self.numbers) != len(self.pages) or len(set(self.numbers)) != len(self.pages)
+                    or any(not 1 <= n <= 99999 for n in self.numbers)
+                    or any(not p.start or p.cut is not None for p in self.pages)):
+                raise ValueError("Provide one unique positive number per complete page")
+            return [{"name": f"page_{i + 1:03}", "pages": [i], "assignment": assignment}
+                    for i in range(len(self.pages))]
         if not self.pages[0].start:
             raise ValueError("The first page must start a piece")
         groups = []
@@ -133,14 +143,18 @@ def suggest_boundary(page, first=False):
     return BookPage(start=start)
 
 
-def analyze_book(path, source, report):
+def analyze_book(path, source, report, *, numbered=False):
     try:
         previous = BookSplit.model_validate_json(split_source_marker(path.parent, path.name).read_bytes())
-        if previous.revision == source.revision:
+        if previous.revision == source.revision and numbered == (previous.numbers is not None):
             return previous
     except (FileNotFoundError, ValueError):
         pass  # New book or an older, empty split marker.
     with fitz.open(path) as doc:
+        if numbered:
+            count = len(source.plan.layout(doc))
+            return BookSplit(revision=source.revision, pages=[BookPage(start=True) for _ in range(count)],
+                             numbers=list(range(1, count + 1)))
         source.plan.apply(doc)
         pages = []
         for index, page in enumerate(doc):

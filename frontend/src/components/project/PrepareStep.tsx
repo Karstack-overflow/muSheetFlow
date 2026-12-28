@@ -134,7 +134,7 @@ function Editor({ project, file, others, outputFormat, onBook }: {
   project: string;
   file: FileInfo;
   others: FileInfo[];
-  onBook?: () => void;
+  onBook?: (mode: "pieces" | "numbered") => void;
   outputFormat: string;
 }) {
   const { t } = useTranslation();
@@ -250,7 +250,10 @@ function Editor({ project, file, others, outputFormat, onBook }: {
       {onBook && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3 text-sm">
           <p className="max-w-2xl">{t(file.split_source ? "book.replace" : "book.offer")}</p>
-          <Button variant="outline" onClick={onBook} disabled={saving || applyToAll.isPending || !!edited}>
+          <Button variant="outline" onClick={() => onBook("numbered")} disabled={saving || applyToAll.isPending || !!edited}>
+            <File />{t("book.church")}
+          </Button>
+          <Button variant="outline" onClick={() => onBook("pieces")} disabled={saving || applyToAll.isPending || !!edited}>
             <Rows2 />{t(file.split_source ? "book.reopen" : "book.detect")}
           </Button>
         </div>
@@ -349,12 +352,12 @@ export default function PrepareStep({ project, files, selected, onSelect, settin
   onContinue: () => void;
 }) {
   const { t } = useTranslation();
-  const [book, setBook] = useState(false);
+  const [book, setBook] = useState<"pieces" | "numbered" | null>(null);
   const listed = groupFilesBySource(files);
   const file = files.find(({ filename }) => filename === selected) ?? listed[0]?.file;
   if (!file) return null;
   if (book) return <PieceBook key={file.filename} project={project} file={file}
-    onBack={() => setBook(false)} onDone={() => { setBook(false); onContinue(); }} />;
+    numbered={book === "numbered"} onBack={() => setBook(null)} onDone={() => { setBook(null); onContinue(); }} />;
 
   const items = listed.map(({ file: { filename }, nested }) => ({ value: filename, label: (nested ? "– " : "") + filename }));
   // Older versions had one rotation, cut and crop for the whole project.
@@ -396,7 +399,7 @@ export default function PrepareStep({ project, files, selected, onSelect, settin
         </div>
       )}
       <Editor key={file.filename} project={project} file={file} others={preparedTogether(files, file)}
-        onBook={settings.workflow === "pieces" && !file.source ? () => setBook(true) : undefined}
+        onBook={settings.workflow === "pieces" && !file.source ? setBook : undefined}
         outputFormat={settings.output_format} />
     </div>
   );

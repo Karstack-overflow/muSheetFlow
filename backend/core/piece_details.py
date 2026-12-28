@@ -33,6 +33,7 @@ class PieceEntry(BaseModel):
 
 class PieceDetails(BaseModel):
     digest: str
+    prefix: str = ""  # Separate from the editable title of a numbered book page.
     revision: str = ""  # Content and preparation the suggestion was read from.
     suggestion: PieceSuggestion = Field(default_factory=PieceSuggestion)
     entered: PieceEntry = Field(default_factory=PieceEntry)
@@ -49,7 +50,7 @@ class PieceDetails(BaseModel):
         for name in FIELDS:
             suggestion = getattr(self.suggestion, name)
             confirmed = getattr(self.entered, name) is not None
-            if not confirmed:
+            if not confirmed and not self.prefix:
                 suggestion = check_field(name, suggestion, Path(filename).stem, names)
             result[name] = {
                 "value": self.value(name), "status": "confirmed" if confirmed else suggestion.status,
@@ -98,9 +99,25 @@ def _changing(path):
         os.replace(staged.name, target)
 
 
+def number_book_page(path, number, width, previous=None):
+    """Stage page details with the PDF. Renumbering keeps manual entries on identical pages."""
+    with _changing(path) as details:
+        details.prefix = f"{number:0{width}} - "
+        details.revision = piece_source(path).revision
+        details.suggestion = PieceSuggestion(
+            title=Suggestion(value=f"Kirchenbuch Seite {number}", status="sure"),
+            composer=Suggestion(status="sure"), arranger=Suggestion(status="sure"),
+        )
+        if previous:
+            details.entered = previous.entered
+
+
 def save_piece_entry(path, entry):
     with _changing(path) as details:
-        details.entered = details.entered.model_copy(update=entry.model_dump(exclude_unset=True))
+        updates = entry.model_dump(exclude_unset=True)
+        if details.prefix and updates.get("title") == "":
+            updates["title"] = None  # Clearing an optional title restores the page label.
+        details.entered = details.entered.model_copy(update=updates)
     return details
 
 

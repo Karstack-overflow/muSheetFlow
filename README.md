@@ -15,7 +15,7 @@ Everything runs on your own server. There is no database and no external service
 - **Printed copies**: recognizes further copies of the same print and exports one of them
 - **Pre-sorted parts**: accepts single PDFs and ZIPs
 - **ZIP by register**: folders and filenames as you like, with a `manifest.json`; the part list is also available as CSV
-- **One part, many pieces**: splits part books into pieces, suggests titles, composers and arrangers, and exports one PDF per piece
+- **One part, many pieces** splits books into pieces or keeps whole pages with editable page numbers in [Church book mode](docs/technical.md#one-part-many-pieces). Choose A5 landscape in Prepare or ZIP for uniform print sizes.
 - **Originals stay unchanged**: all results are new PDFs with a searchable header
 
 ## About this fork

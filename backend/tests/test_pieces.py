@@ -262,6 +262,50 @@ class PieceProjectTests(unittest.TestCase):
         self.assertTrue(drawn[0].get_images())
         self.assertEqual(drawn.metadata["title"], "Winterabend")
 
+    def test_numbered_book_keeps_whole_pages_and_manual_titles_on_renumbering(self):
+        self.create()
+        book = piece(PART, title("Morning"), pages=2)
+        book[0].insert_text((120, 410), "Another hymn")
+        self.upload(Book=book)
+        original = (self.project / "Book.pdf").read_bytes()
+        path = "/projects/Trompete/files/Book.pdf"
+        with patch("core.piece_split.suggest_boundary", side_effect=AssertionError("No song detection")):
+            plan = self.client.post(path + "/analyze-book?numbered=true").json()
+        self.assertEqual(plan["numbers"], [1, 2])
+        for invalid in ([1], [1, 1], [0, 3], [1, 100000]):
+            self.assertEqual(self.client.post(path + "/split-book", json={**plan, "numbers": invalid}).status_code, 400)
+        cut = [{**plan["pages"][0], "cut": 40}, plan["pages"][1]]
+        self.assertEqual(self.client.post(path + "/split-book", json={**plan, "pages": cut}).status_code, 400)
+        result = self.client.post(path + "/split-book", json=plan)
+        self.assertEqual(result.status_code, 200, result.text)
+        first, second = result.json()["created_files"]
+        self.assertTrue(all(item["recognized"] for item in self.pieces().values()))
+        self.assertEqual(self.pieces()[first]["export_name"], "01 - Kirchenbuch Seite 1.pdf")
+        self.enter(second, title="Evening")
+        plan["numbers"] = [9, 100]
+        self.assertEqual(self.client.post(path + "/split-book", json=plan).status_code, 200)
+        self.assertEqual(self.client.post(path + "/analyze-book?numbered=true").json(), plan)
+        entries = self.unzip(self.export())
+        self.assertEqual(set(entries), {"009 - Kirchenbuch Seite 9.pdf", "100 - Evening.pdf"})
+        self.assertIn("Another hymn", entries["009 - Kirchenbuch Seite 9.pdf"][0].get_text())
+        self.assertEqual(entries["100 - Evening.pdf"].metadata["title"], "Evening")
+        self.enter(second, title="")
+        self.assertEqual(self.pieces()[second]["export_name"], "100 - Kirchenbuch Seite 100.pdf")
+        self.assertEqual((self.project / "Book.pdf").read_bytes(), original)
+
+    def test_numbered_book_accepts_one_page_and_respects_preparation(self):
+        self.create()
+        self.upload(Book=piece(PART, title("Morning")))
+        path = "/projects/Trompete/files/Book.pdf"
+        plan = self.client.post(path + "/analyze-book?numbered=true").json()
+        self.assertEqual(self.client.post(path + "/split-book", json=plan).status_code, 200)
+        self.client.put(path + "/preparation", json={
+            "revision": plan["revision"], "plan": {"standard": {"direction": "horizontal"}},
+        })
+        self.assertEqual(self.client.post(path + "/split-book", json=plan).status_code, 409)
+        updated = self.client.post(path + "/analyze-book?numbered=true").json()
+        self.assertEqual(updated["numbers"], [1, 2])
+
     def test_book_and_loose_piece_share_one_review_and_zip(self):
         self.create()
         book = piece(PART, title("Morning"), pages=2, metadata={"title": "Collection"})
