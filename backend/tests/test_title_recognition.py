@@ -169,7 +169,7 @@ class TitleRecognitionTests(unittest.TestCase):
         reader = _Reader(DEFAULT_MAPPING)
         self.assertEqual(split_roles("J. Muster, Arr.: K. Beispiel"), ("J. Muster", [({"arrangement"}, "K. Beispiel")]))
         self.assertEqual(split_roles("Arrangement der Sterne")[1], [])
-        for text in ("1. Trompete in B", "Tenorhorn 2", "Bass in C"):
+        for text in ("1. Trompete in B", "Tenorhorn 2", "Bass in C", "Euph.", "Baritontuba"):
             self.assertTrue(reader.is_part(text), text)
         for text in ("Trompeten-Echo", "Winterabend"):
             self.assertFalse(reader.is_part(text), text)
