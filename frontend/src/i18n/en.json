@@ -395,6 +395,8 @@
     "outputFormat": "Page size",
     "selectOutputFormat": "Select format",
     "a4Portrait": "Always A4 portrait",
+    "a5Landscape": "A5 landscape",
+    "fitA5": "Fit the entire project to 210 × 148 mm. Keeps the current crop.",
     "a4Landscape": "Always A4 landscape",
     "asCropped": "Exactly as cropped",
     "ocrLanguage": "Language of instrument names",

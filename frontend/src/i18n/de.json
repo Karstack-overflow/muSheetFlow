@@ -395,6 +395,8 @@
     "outputFormat": "Seitengrösse",
     "selectOutputFormat": "Format wählen",
     "a4Portrait": "Immer A4 hoch",
+    "a5Landscape": "A5 quer",
+    "fitA5": "Für das ganze Projekt auf 210 × 148 mm einpassen. Der Zuschnitt bleibt erhalten.",
     "a4Landscape": "Immer A4 quer",
     "asCropped": "Genau wie zugeschnitten",
     "ocrLanguage": "Sprache der Instrumentennamen",

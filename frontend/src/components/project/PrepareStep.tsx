@@ -376,6 +376,17 @@ export default function PrepareStep({ project, files, selected, onSelect, settin
         <Button className="ml-auto" onClick={onContinue}>{continueLabel ?? t("preparation.continue")}<ArrowRight /></Button>
       </div>
       <p className="text-sm text-muted-foreground">{t("preparation.optional")}</p>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <Button size="sm" variant={settings.output_format === "A5 Landscape" ? "default" : "outline"}
+          aria-pressed={settings.output_format === "A5 Landscape"}
+          onClick={() => onSettingsChange({
+            output_format: settings.output_format === "A5 Landscape" ? "As cropped" : "A5 Landscape",
+            ...(settings.workflow === "pieces" && { process_pages: settings.output_format !== "A5 Landscape" }),
+          })}>
+          {t("export.outputFormat")} · {t("export.a5Landscape")}
+        </Button>
+        <span className="text-muted-foreground">{t("export.fitA5")}</span>
+      </div>
       {former.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500 p-3 text-sm">
           <p>{t("preparation.former", { settings: former.join(", ") })}</p>
