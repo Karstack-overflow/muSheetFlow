@@ -255,6 +255,19 @@ class PartLayoutTests(unittest.TestCase):
         self.assertEqual(labels(result), [([0], "Flute", "1+2", "", False)])
         self.assertEqual(result["ocr_calls"], 1)
 
+    def test_text_layer_of_control_codes_and_a_few_signs_is_read_by_ocr(self):
+        # A vector page, as exported by a notation program: no image hints at a scan.
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "set.pdf"
+            with fitz.open() as pdf:
+                page = pdf.new_page(width=A4.width, height=A4.height)
+                draw(page)
+                page.insert_text((50, 40), "\x01\x02\x03\x04\x05\x06\x07\x06 !\"\x0f\x19\x13\x06 #$%&", render_mode=3)
+                pdf.save(path)
+            with patch("core.voice_split._ocr_margin", return_value=("Flute I & II",) * 2):
+                result = analyze_pdf_voices(str(path), "English", include_thumbnails=False)
+        self.assertEqual(labels(result), [([0], "Flute", "1+2", "", False)])
+
     def test_phone_scans_of_slightly_different_size_continue(self):
         for height, pages in ((868, [[0, 1]]), (920, [[0], [1]])):
             with self.subTest(height=height):
