@@ -59,7 +59,10 @@ class CheckTests(unittest.TestCase):
                          ("SCHONE ZEIT", "unsure", ["filename_differs"], "SCHÖNE ZEIT"))
         self.assertEqual(check_field("title", sure, "Schone Zeit", ()), sure)  # It does not confirm either.
         empty = Suggestion(reasons=["no_line"])
-        self.assertEqual(check_field("title", empty, "Schöne Zeit", ()), empty)
+        offered = check_field("title", empty, "Schöne Zeit (2)", ())  # To choose, but not entered.
+        self.assertEqual((offered.value, offered.status, offered.alternative), ("", "empty", "Schöne Zeit"))
+        for scanner in ("Scan_0012", "IMG 2041", "20240512", "Seite 3"):
+            self.assertEqual(check_field("title", empty, scanner, ()), empty)
         self.assertEqual(check_field("composer", Suggestion(), "x", ("Karl Beispiel",)), Suggestion())
 
     def test_keeps_earlier_doubts(self):

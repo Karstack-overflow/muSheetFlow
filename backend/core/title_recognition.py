@@ -131,8 +131,9 @@ def _clean_name(text):
     text = re.sub(r"^\W*(?:by|von)\b\W*", "", text, flags=re.IGNORECASE)
     if _ROLE_WORDS_ONLY.fullmatch(text) or text.count("(") != text.count(")"):
         return ""
-    text = re.sub(r"\s+", " ", text).strip(" ,;:/-–—|_*'\"“”„()[]")
-    return re.sub(r"\s+\.$", "", text)
+    text = re.sub(r"\s+", " ", text).strip(" ,;:/-–—|_*'\"“”„«»()[]")
+    text = re.sub(r"(?<=[a-zäöü]{3})!$", "l", text)  # "Runde!" for "Rundel"
+    return re.sub(r"\s+\.$|(?<=[a-zäöüß]{4})\.$", "", text)
 
 
 def split_roles(text):
@@ -190,7 +191,13 @@ def _agree(a, b):
 
 def _clean_title(text):
     text = re.sub(r"[™®©]", "", text).strip(" .,;:-–|_*„“”\"'")
-    return re.sub(r"^(?:nr|no)\.?\s*\d+\s*[.:]?\s+", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"^(?:nr|no)\.?\s*\d+\s*[.:]?\s+", "", text, flags=re.IGNORECASE)
+    return text.rstrip(" )") if ")" in text and "(" not in text and "{" not in text else text
+
+
+def _is_debris(text):
+    """Leftovers of notes and stamps beside a title: digits and single letters, no words."""
+    return bool(re.search(r"\d|(?<!\w)[^\W\d_](?!\w)", text))
 
 
 class _Reader:
@@ -232,6 +239,8 @@ class _Reader:
         return (len(capitalized) >= 2 and any(len(word.strip(".")) >= 3 for word in capitalized)
                 and not self.is_part(text) and not is_tempo(text) and not _PUBLISHER.search(text)
                 and not any(word in _GENRES for word in words_of(text))
+                # "Posaune, Bariton, Tuba" lists who plays. One such word can be a surname.
+                and sum(word in self.instruments for word in words_of(text)) < 2
                 and word_quality(re.sub(r"\b[^\W\d_]{1,4}\.", "", text)) >= 0.6)
 
     def split_title(self, text):
@@ -459,11 +468,18 @@ class _Reader:
                     result[name] = Suggestion(value=value, status="unsure", reasons=["metadata_on_page"])
             elif confirmed:
                 if core in _core(before.value):
-                    continue  # The page says more than the metadata.
+                    # The page says more than the metadata, unless the rest is no text.
+                    rest = _core(before.value).replace(core, " ", 1)
+                    if _is_debris(rest):
+                        result[name] = Suggestion(value=before.value, status="unsure", reasons=["metadata_on_page"],
+                                                  alternative=value)
+                    continue
                 whole = [(line.confidence, text) for line, text in self.title_lines(lines) if core in _core(text)]
-                result[name] = Suggestion(value=max(whole)[1] if whole else value, reasons=["metadata_on_page"],
-                                          status="unsure" if before.status == "sure" else "sure",
-                                          alternative=before.value)
+                found = max(whole)[1] if whole else value
+                differs = not _same(found, value)  # The line holds more, perhaps misread.
+                result[name] = Suggestion(value=found, reasons=["metadata_on_page"],
+                                          status="unsure" if before.status == "sure" or differs else "sure",
+                                          alternative=value if differs else before.value)
             elif max((_similarity(value, line.text) for line in lines), default=0) > 0.8:
                 result[name] = Suggestion(value=value, status="unsure", reasons=["metadata_similar"],
                                           alternative=before.value)
