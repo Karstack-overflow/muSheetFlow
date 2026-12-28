@@ -188,6 +188,8 @@ export type ProjectSettings = WorkDetails & {
   part?: VoiceAssignment
   process_pages?: boolean
   combined_pdf?: boolean
+  /** The user's table of contents. It tells what to look for when a file is split. */
+  piece_list?: string
 }
 
 /** Transpositions and clefs offered in both reviews. */

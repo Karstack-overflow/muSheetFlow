@@ -34,7 +34,8 @@ export default function PiecesWorkflow({ project, files, settings, onSettingsCha
           continueLabel={t("pieces.toReview")} onContinue={() => open("parts")} />
       </TabsContent>
       <TabsContent value="parts">
-        <PieceReview project={project} settings={settings} onContinue={() => open("settings")} />
+        <PieceReview project={project} settings={settings} onSettingsChange={onSettingsChange}
+          onSplit={(filename) => { setPrepareFile(filename); open("prepare"); }} onContinue={() => open("settings")} />
       </TabsContent>
       <TabsContent value="settings">
         <PieceZipStep project={project} settings={settings} onSettingsChange={onSettingsChange} onReview={() => open("parts")} />
