@@ -307,7 +307,7 @@ from the editable title in `.piece-details/`. For example, changing the title of
 collision handling applies across books. Replacing a split preserves manual
 titles for identical pages at the same position.
 
-**A5** in portrait or landscape is a project-wide output size available in Prepare and ZIP.
+**A4** and **A5** are project-wide output sizes that keep the orientation of each prepared page. The ZIP step also offers one fixed orientation for all pages.
 It enables page processing in the pieces workflow. Pages are scaled proportionally
 to the paper with white padding, independently of the scan width. Review the
 other processing options before export, especially automatic cropping.

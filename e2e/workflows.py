@@ -226,7 +226,6 @@ def church_book(page):
     page.get_by_role("tab", name="Prepare", exact=True).click()
     page.get_by_role("combobox", name="Page size in the ZIP").click()
     page.get_by_role("option", name="A5", exact=True).click()
-    page.get_by_role("group", name="Orientation").last.get_by_role("button", name="Landscape").click()
     button(page, "Church book").click()
     apply = button(page, "Use pages (2)")
     number = page.get_by_role("spinbutton", name="Page number")
@@ -242,7 +241,7 @@ def church_book(page):
         for name in archive.namelist():
             with pymupdf.open(stream=archive.read(name)) as doc:
                 assert len(doc) == 1
-                assert (round(doc[0].rect.width), round(doc[0].rect.height)) == (595, 420)
+                assert (round(doc[0].rect.width), round(doc[0].rect.height)) == (420, 595)
 
 
 def main():

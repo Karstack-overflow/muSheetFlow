@@ -111,7 +111,8 @@ export function outputRatio(outputFormat: string, width: number, height: number)
   if (outputFormat === "As cropped") return undefined;
   const { name, orientation } = pageFormat(width, height);
   const [short, long] = outputFormat === "Automatic" ? PAPER[name] : outputFormat.startsWith("A5") ? PAPER.a5 : PAPER.a4;
-  const landscape = outputFormat === "Automatic" ? orientation === "landscape" : outputFormat.endsWith("Landscape");
+  // Without an orientation of its own, the format follows each page.
+  const landscape = outputFormat.includes(" ") ? outputFormat.endsWith("Landscape") : orientation === "landscape";
   return landscape ? long / short : short / long;
 }
 

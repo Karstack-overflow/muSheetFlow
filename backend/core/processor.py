@@ -307,17 +307,19 @@ def page_format(width_mm, height_mm):
 def fit_to_page(image_pil, output_format, prepared_size=None):
     """Centre the image on its page, or keep its own size with "As cropped".
 
-    "Automatic" follows the size and orientation of the prepared page, in pixels, which
-    may be larger than the image when its empty margins were removed.
+    "Automatic" follows the size and orientation of the prepared page, "A4" and "A5" only
+    its orientation. The prepared page is given in pixels and may be larger than the image when its empty margins were removed.
     """
     if output_format.casefold() == "as cropped":
         return image_pil
     paper, landscape = (210, 297), output_format in ("A4 Landscape", "A5 Landscape")
-    if output_format in ("A5 Portrait", "A5 Landscape"):
+    if output_format.startswith("A5"):
         paper = (148, 210)
-    elif output_format == "Automatic":
+    if output_format in ("Automatic", "A4", "A5"):
         width, height = prepared_size or image_pil.size
-        paper, landscape = page_format(width / DPI * 25.4, height / DPI * 25.4), width > height
+        landscape = width > height
+        if output_format == "Automatic":
+            paper = page_format(width / DPI * 25.4, height / DPI * 25.4)
     short, long = (int(side / 25.4 * DPI) for side in paper)
     page_w, page_h = (long, short) if landscape else (short, long)
     w, h = image_pil.size

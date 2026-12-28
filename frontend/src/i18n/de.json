@@ -154,7 +154,7 @@
     "sheetOrientation": "Das ganze Blatt bleibt so, wie es liegt. Zum Drehen nimmst du oben Links oder Rechts.",
     "pageSize": "Seitengrösse im ZIP",
     "automaticSize": "Automatisch ({{size}})",
-    "pageSizeHint": "Die Noten werden im ZIP auf diese Grösse vergrössert oder verkleinert, ohne etwas abzuschneiden. Gilt für das ganze Projekt."
+    "pageSizeHint": "Die Noten werden im ZIP auf diese Grösse vergrössert oder verkleinert, ohne etwas abzuschneiden. Jede Seite bleibt hoch oder quer, wie du sie vorbereitet hast. Gilt für das ganze Projekt."
   },
   "files": {
     "empty": "Ziehe einen gescannten Satz, einzelne Stimmen oder ein ZIP hierher. Die Originale bleiben unverändert.",
@@ -400,6 +400,8 @@
     "quality": "Ausgabequalität",
     "outputFormat": "Seitengrösse",
     "selectOutputFormat": "Format wählen",
+    "a4": "A4, hoch oder quer wie vorbereitet",
+    "a5": "A5, hoch oder quer wie vorbereitet",
     "a4Portrait": "Immer A4 hoch",
     "a5Portrait": "Immer A5 hoch",
     "a5Landscape": "Immer A5 quer",

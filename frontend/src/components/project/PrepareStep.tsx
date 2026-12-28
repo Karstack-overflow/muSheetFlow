@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, API_BASE_URL, serverMessage } from "@/lib/api";
+import { OUTPUT_FORMATS } from "@/lib/constants";
 import { groupFilesBySource, preparedTogether } from "@/lib/projectFiles";
 import { forgetVoiceAnalyses, voiceFilePath } from "@/lib/queries";
 import {
@@ -31,9 +32,9 @@ function useFormatName() {
 
 type Orientation = "portrait" | "landscape";
 
-function OrientationButtons({ value, available = ["portrait", "landscape"], onChange }: {
+function OrientationButtons({ value, available, onChange }: {
   value?: Orientation;
-  available?: Orientation[];
+  available: Orientation[];
   onChange: (orientation: Orientation) => void;
 }) {
   const { t } = useTranslation();
@@ -170,28 +171,24 @@ function PageSize({ rule, size, outputFormat, change }: {
 }) {
   const { t } = useTranslation();
   const formatName = useFormatName();
-  const finished = finishedFormats(rule, size);
-  // A fixed size is stored together with its orientation, such as "A5 Landscape".
-  const [paper, fixed] = /^A\d /.test(outputFormat) ? outputFormat.split(" ") : [outputFormat];
-  const orientation = fixed ? fixed.toLowerCase() as Orientation : finished[0].orientation;
-  const choose = (next: string, turned: Orientation) =>
-    change(/^A\d$/.test(next) ? `${next} ${turned === "landscape" ? "Landscape" : "Portrait"}` : next);
-  const items = [
-    { value: "Automatic", label: t("preparation.automaticSize", { size: finished.map(formatName).join(", ") }) },
+  // Projects may still fix the orientation of all pages, which the ZIP step offers.
+  const fixed = OUTPUT_FORMATS.find(({ value }) => value === outputFormat && /^A\d /.test(value));
+  const items: { value: string; label: string }[] = [
+    { value: "Automatic", label: t("preparation.automaticSize", { size: finishedFormats(rule, size).map(formatName).join(", ") }) },
     { value: "A4", label: "A4" },
     { value: "A5", label: "A5" },
+    ...(fixed ? [{ value: fixed.value, label: t(fixed.label) }] : []),
     { value: "As cropped", label: t("export.asCropped") },
   ];
   return (
     <div className="space-y-2 border-t pt-3">
       <label htmlFor="page-size" className="block font-medium">{t("preparation.pageSize")}</label>
-      <Select id="page-size" value={paper} items={items} onValueChange={(value) => { if (value) choose(value, orientation); }}>
+      <Select id="page-size" value={outputFormat} items={items} onValueChange={(value) => { if (value) change(value); }}>
         <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
         <SelectContent>
           {items.map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
         </SelectContent>
       </Select>
-      {fixed && <OrientationButtons value={orientation} onChange={(turned) => choose(paper, turned)} />}
       <p className="text-xs text-muted-foreground">{t("preparation.pageSizeHint")}</p>
     </div>
   );

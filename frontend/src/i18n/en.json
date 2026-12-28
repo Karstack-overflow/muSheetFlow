@@ -154,7 +154,7 @@
     "sheetOrientation": "The whole sheet stays as it is. Use Left or Right above to turn it.",
     "pageSize": "Page size in the ZIP",
     "automaticSize": "Automatic ({{size}})",
-    "pageSizeHint": "In the ZIP, the notes are enlarged or reduced to this size without cutting anything off. Applies to the entire project."
+    "pageSizeHint": "In the ZIP, the notes are enlarged or reduced to this size without cutting anything off. Each page stays portrait or landscape as prepared. Applies to the entire project."
   },
   "files": {
     "empty": "Drop a scanned set, single parts or a ZIP here. The originals stay unchanged.",
@@ -400,6 +400,8 @@
     "quality": "Output quality",
     "outputFormat": "Page size",
     "selectOutputFormat": "Select format",
+    "a4": "A4, orientation as prepared",
+    "a5": "A5, orientation as prepared",
     "a4Portrait": "Always A4 portrait",
     "a5Portrait": "Always A5 portrait",
     "a5Landscape": "Always A5 landscape",

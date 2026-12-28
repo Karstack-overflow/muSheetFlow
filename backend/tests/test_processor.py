@@ -13,6 +13,13 @@ class PageFormatTests(unittest.TestCase):
             with self.subTest(output_format=output_format):
                 self.assertEqual(fit_to_page(image, output_format).size, size)
 
+    def test_paper_without_orientation_follows_each_page(self):
+        for output_format, prepared, size in (("A5", (900, 600), (2480, 1748)), ("A5", (600, 900), (1748, 2480)),
+                                              ("A4", (900, 600), (3507, 2480)), ("A4", (600, 900), (2480, 3507))):
+            with self.subTest(output_format=output_format, prepared=prepared):
+                # A tight crop may turn the shape of the image, not the page.
+                self.assertEqual(fit_to_page(Image.new("L", (500, 500)), output_format, prepared).size, size)
+
     def test_automatic_format_follows_the_prepared_page(self):
         for name, page, paper in (
             ("A3 sheet", (297, 420), (297, 420)), ("half of an A3 sheet", (210, 297), (210, 297)),

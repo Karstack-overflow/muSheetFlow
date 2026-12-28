@@ -86,6 +86,8 @@ test("the result has the shape of the exported page", () => {
   assert.equal(outputRatio("As cropped", 595, 300), undefined);
   assert.equal(outputRatio("Automatic", 595, 421), 210 / 148);
   assert.equal(outputRatio("Automatic", 842, 1191), 297 / 420);
+  assert.equal(outputRatio("A5", 842, 595), 210 / 148);
+  assert.equal(outputRatio("A5", 595, 842), 148 / 210);
   assert.equal(outputRatio("A5 Landscape", 595, 842), 210 / 148);
   assert.equal(outputRatio("A5 Portrait", 842, 595), 148 / 210);
   assert.equal(outputRatio("A4 Portrait", 842, 595), 210 / 297);
