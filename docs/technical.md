@@ -14,12 +14,21 @@ erasing it. Only distribute trusted documents. This is not redaction or sanitiza
 With image processing enabled, the pipeline is as follows.
 
 1. Render each visible page at 300 DPI. Pages of a split PDF use the layout of the **Prepare** step.
+   If chosen, pure black and white scans are cleaned here (see below).
 2. Turn and straighten the page.
 3. Fit it to the paper of the prepared page (*Automatic*: A3 to A6 in its own orientation), always to A4 or A5 in portrait or landscape, or keep its own size (*As cropped*).
 4. Raise the contrast with a common tone curve for all colour channels.
 5. Read the instrument from the header of parts nobody has confirmed. The text of the header
    also becomes the searchable text layer.
 6. Write the pages as images into a new PDF. The original is never changed.
+
+**Scan cleanup** (`core/scan_cleanup.py`, setting `clean_scans`, off by default) only touches pages
+that consist of one 1-bit image. It estimates how dark the paper is around each spot, keeps what is
+clearly darker, always keeps staff lines and stems, drops tiny specks that stand alone and smooths
+the edges. It uses OpenCV and NumPy only and cleans one page at a time to limit the memory. Pages
+where noise covers at least `STAINED` of the paper of pieces are listed in `stained` of the ZIP job, and
+the ZIP step shows them before and after (`voice-preview/{page}?cleaned=true`). Dots may be missing on
+such pages: in a 1-bit scan they cannot be told from dirt.
 
 Project settings from earlier versions (rotation, A3 split, crop) still apply until they are
 removed in the **Prepare** step.
@@ -352,9 +361,16 @@ background, `GET /projects/{p}/pieces` returns the review list, and `PUT
 recognized earlier and nothing about them is stored. A title that nearly matches words of the file
 name, for example without its umlauts, becomes `unsure` and offers the other spelling. The same
 happens to a composer or arranger that nearly matches a name already entered or confirmed in any
-`pieces` project. The names are collected from `.piece-details/`; there is no separate list. A check
-never fills, replaces or confirms a field. `GET /projects/{p}/pieces` returns the names as `names`,
+`pieces` project. The names are collected from `.piece-details/`; there is no separate list. An
+empty title offers the file name unless it looks like a scanner's. A check never fills, replaces
+or confirms a field. `GET /projects/{p}/pieces` returns the names as `names`,
 and the review offers them while typing.
+
+**Numbers and lists** (`core/piece_list.py`). Every piece can have a number such as `7` or `2-3`,
+stored with its details. `POST /projects/{p}/pieces/list-text` returns the text of an uploaded PDF or
+text file without storing it. `POST /projects/{p}/pieces/list` compares a table of contents with
+titles and file names and returns the matches, the missing entries and the PDFs that are not
+listed. It changes nothing. `PUT /projects/{p}/pieces` saves the matches the user accepted.
 
 **Export** (`core/piece_export.py`): `POST /projects/{p}/pieces/export` makes a flat ZIP with
 one PDF per piece. By default the pages are only cut and turned as prepared; with
@@ -362,7 +378,8 @@ one PDF per piece. By default the pages are only cut and turned as prepared; wit
 `{title}.pdf`; equal names get the instrument and part, then a number. A piece without a title
 keeps the name of its PDF. Title and composer are written as PDF title and author, the arranger
 as XMP metadata (`msf:arranger`), because PDF has no common field for it. Empty fields clear
-leftovers such as the name of a scanner.
+leftovers such as the name of a scanner. A number becomes a prefix with at least two digits. With
+`combined_pdf` the ZIP also gets one PDF with all pieces and a bookmark for each.
 
 ## Local voice-analysis benchmark
 

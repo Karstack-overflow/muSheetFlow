@@ -224,8 +224,9 @@ def book(page):
 def church_book(page):
     upload(page, "Hymns", "One part, many pieces", {"Hymns.pdf": pdf("Winter", "Summer")})
     page.get_by_role("tab", name="Prepare", exact=True).click()
+    button(page, "Change").click()
     page.get_by_role("combobox", name="Page size in the ZIP").click()
-    page.get_by_role("option", name="A5", exact=True).click()
+    page.get_by_role("option", name="All pages on A5", exact=True).click()
     button(page, "Church book").click()
     apply = button(page, "Use pages (2)")
     number = page.get_by_role("spinbutton", name="Page number")
@@ -234,11 +235,20 @@ def church_book(page):
     button(page, "Renumber from here").click()
     apply.click()
     expect(page.get_by_label("Title", exact=True).first).to_have_value("Kirchenbuch Seite 2")
+    button(page, "Compare with a list").click()
+    page.get_by_role("dialog").get_by_role("textbox").fill("3 Kirchenbuch Seite 3\n9 Largo")
+    button(page, "Compare").click()
+    expect(page.get_by_role("dialog").get_by_text("9 Largo")).to_be_visible()
+    page.keyboard.press("Escape")
     button(page, "Continue to the ZIP").click()
+    page.get_by_text("Add one PDF with everything", exact=True).click()
     button(page, "Create ZIP").click()
     with download(page) as archive:
-        assert archive.namelist() == ["02 - Kirchenbuch Seite 2.pdf", "03 - Kirchenbuch Seite 3.pdf"]
-        for name in archive.namelist():
+        assert archive.namelist() == [
+            "02 - Kirchenbuch Seite 2.pdf", "03 - Kirchenbuch Seite 3.pdf", "Hymns komplett.pdf"]
+        with pymupdf.open(stream=archive.read("Hymns komplett.pdf")) as doc:
+            assert [entry[1] for entry in doc.get_toc()] == ["02 - Kirchenbuch Seite 2", "03 - Kirchenbuch Seite 3"]
+        for name in archive.namelist()[:2]:
             with pymupdf.open(stream=archive.read(name)) as doc:
                 assert len(doc) == 1
                 assert (round(doc[0].rect.width), round(doc[0].rect.height)) == (420, 595)
