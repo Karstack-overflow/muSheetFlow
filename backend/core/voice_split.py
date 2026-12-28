@@ -151,13 +151,17 @@ def _readable(text):
 
 
 def _margin_text(page, top, bottom):
+    """The text of one margin and all its characters, control codes included."""
     # Text coordinates are unrotated, while the header is relative to the visible page.
     rect = page.rect
-    return page.get_text(
-        clip=fitz.Rect(0, rect.height * top, rect.width, rect.height * bottom)
-        * page.derotation_matrix,
-        sort=True,
-    )
+    clip = (fitz.Rect(0, rect.height * top, rect.width, rect.height * bottom)
+            * page.derotation_matrix)
+    # Before version 2.3 PyMuPDF leaves control codes out of sorted text. What is left of an
+    # unusable text layer, such as "!#$", would then pass for readable.
+    blocks = page.get_text("rawdict", clip=clip, flags=fitz.TEXTFLAGS_TEXT)["blocks"]
+    characters = "".join(char["c"] for block in blocks for line in block.get("lines", ())
+                         for span in line["spans"] for char in span["chars"])
+    return page.get_text(clip=clip, sort=True), characters
 
 
 def _first_word(page):
@@ -300,9 +304,9 @@ def _page_evidence(doc, target_language, mapping, want_thumbnail, report):
     with ThreadPoolExecutor(max_workers=OCR_WORKERS) as pool:
         headers, scans = {}, {}
         for page in doc:
-            header = _margin_text(page, 0, header_share(_first_word(page)))
-            footer = _margin_text(page, 1 - _FOOTER_SHARE, 1)
-            if not _readable(header + footer):
+            header, header_characters = _margin_text(page, 0, header_share(_first_word(page)))
+            footer, footer_characters = _margin_text(page, 1 - _FOOTER_SHARE, 1)
+            if not _readable(header_characters + footer_characters):
                 header = footer = ""
             evidence = {"header": header, "footer": footer, "blank": False,
                         "size": (page.rect.width, page.rect.height), "thumbnail": None, "turn": 0}
