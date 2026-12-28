@@ -202,9 +202,11 @@ function PieceRow({ project, piece, names, common, options }: {
 }
 
 /** Title, composer and arranger of every PDF beside the heading they were read from. */
-export default function PieceReview({ project, settings, onContinue }: {
+export default function PieceReview({ project, settings, onSettingsChange, onSplit, onContinue }: {
   project: string;
   settings: ProjectSettings;
+  onSettingsChange: (updates: Partial<ProjectSettings>) => void;
+  onSplit: (filename: string) => void;
   onContinue: () => void;
 }) {
   const { t } = useTranslation();
@@ -268,7 +270,8 @@ export default function PieceReview({ project, settings, onContinue }: {
         <Button size="sm" variant={onlyOpen ? "default" : "outline"} aria-pressed={onlyOpen} onClick={() => filter(true)}>
           {t("pieces.open", { count: openCount })}
         </Button>
-        <PieceList project={project} pieces={pieces} disabled={waiting.length > 0} />
+        <PieceList project={project} pieces={pieces} disabled={waiting.length > 0} list={settings.piece_list ?? ""}
+          onListChange={(piece_list) => onSettingsChange({ piece_list })} onSplit={onSplit} />
       </div>
       {shown.length === 0 ? <p className="text-muted-foreground">{t("pieces.nothingOpen")}</p> : (
         <ul className="divide-y rounded-xl border bg-card">

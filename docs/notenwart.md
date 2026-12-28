@@ -174,6 +174,10 @@ Hast du ein Inhaltsverzeichnis, musst du die Nummern nicht einzeln eintippen. W�
 
 Nimm das Häkchen weg, wo die Zuordnung nicht stimmt. Erst mit dem Übernehmen ändert sich etwas. Sicher gelesene und bestätigte Titel bleiben, leere und unsichere kommen aus der Liste.
 
+Fehlen Stücke, wähle **Auf den Seiten suchen**. Die App liest dann alle Seiten und sucht die fehlenden Titel. So findet sie auch ein zweites Stück, das in einer anderen Datei steckt. Das kann einige Minuten dauern. Über **Trennen** kommst du direkt zu dieser Datei und wählst dort **Stücke erkennen**. Danach gleichst du die Liste noch einmal ab.
+
+Die Liste bleibt im Projekt gespeichert. Auch **Stücke erkennen** sucht ab dann nach diesen Titeln. Abgeschnittene oder handgeschriebene Titel findet die App weiterhin oft nicht.
+
 ### Was im ZIP steht
 
 - Jedes Stück heisst wie sein Titel. Haben zwei Stücke den gleichen Titel, ergänzt die App das Instrument oder eine Nummer. Zeichen, die in Dateinamen nicht erlaubt sind, werden zu `_`.

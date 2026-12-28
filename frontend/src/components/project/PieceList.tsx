@@ -1,10 +1,11 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Check, FileUp, ListChecks, Loader2 } from "lucide-react";
+import { ArrowLeft, Check, FileUp, ListChecks, Loader2, Scissors, Search } from "lucide-react";
 import { toast } from "sonner";
 
 import { api, serverMessage } from "@/lib/api";
+import { voiceFilePath } from "@/lib/queries";
 import type { Piece, PieceListMatch } from "@/lib/types";
 import { queryClient } from "@/main";
 import { Button } from "../ui/button";
@@ -19,7 +20,70 @@ function proposalFor(piece: Piece, number: string, listed: string): Proposal {
   return { filename: piece.filename, number, title: open ? listed : undefined, shown: open ? listed : piece.title.value || piece.filename };
 }
 
-function Comparison({ match, pieces, onBack, onApply, pending }: {
+/** The listed titles without a PDF, and where they stand on the pages of the others. */
+function Missing({ project, pieces, entries, onSplit }: {
+  project: string;
+  pieces: Piece[];
+  entries: { number: string; title: string }[];
+  onSplit: (filename: string) => void;
+}) {
+  const { t } = useTranslation();
+  const [done, setDone] = useState(0);
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    return () => { closed.current = true; };
+  }, []);
+  const search = useMutation({
+    mutationFn: async () => {
+      setDone(0);
+      const titles = entries.map(({ title }) => title);
+      const queue = pieces.map(({ filename }) => filename);
+      const found: { title: string; filename: string; pages: number[] }[] = [];
+      const work = async () => {
+        for (let filename = queue.shift(); filename && !closed.current; filename = queue.shift()) {
+          const { data } = await api.post<{ title: string; pages: number[] }[]>(`${voiceFilePath(project, filename)}/find-titles`, { titles });
+          found.push(...data.map((hit) => ({ ...hit, filename: filename! })));
+          setDone((count) => count + 1);
+        }
+      };
+      // The server reads a few pages at the same time.
+      await Promise.all([work(), work(), work()]);
+      return found;
+    },
+    onError: (error) => toast.error(t("pieces.list.searchError"), { description: serverMessage(error) }),
+  });
+  return (
+    <section className="space-y-2 rounded-lg border border-amber-500 p-3">
+      <h3 className="font-medium">{t("pieces.list.missing")}</h3>
+      <ul className="space-y-1">
+        {entries.map(({ number, title }) => (
+          <li key={number + title}>
+            {number} {title}
+            {search.data?.filter((hit) => hit.title === title).map(({ filename, pages }) => (
+              <div key={filename} className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
+                <span className="wrap-anywhere">{t("pieces.list.standsIn", { filename, pages: pages.join(", ") })}</span>
+                <Button size="sm" variant="ghost" onClick={() => onSplit(filename)}><Scissors />{t("pieces.list.split")}</Button>
+              </div>
+            ))}
+          </li>
+        ))}
+      </ul>
+      {search.data
+        ? <p role="status">{t(search.data.length ? "pieces.list.searchHint" : "pieces.list.searchNothing")}</p>
+        : (
+          <Button size="sm" variant="outline" disabled={search.isPending} onClick={() => search.mutate()}>
+            {search.isPending ? <Loader2 className="animate-spin" /> : <Search />}
+            {search.isPending ? t("pieces.list.searching", { done, total: pieces.length }) : t("pieces.list.search")}
+          </Button>
+        )}
+    </section>
+  );
+}
+
+function Comparison({ project, onSplit, match, pieces, onBack, onApply, pending }: {
+  project: string;
+  onSplit: (filename: string) => void;
   match: PieceListMatch;
   pieces: Piece[];
   onBack: () => void;
@@ -49,10 +113,7 @@ function Comparison({ match, pieces, onBack, onApply, pending }: {
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto text-sm" tabIndex={0}>
         <p>{t("pieces.list.found", { found: rows.length - missing.length, total: rows.length })}</p>
         {missing.length > 0 && (
-          <section className="rounded-lg border border-amber-500 p-3">
-            <h3 className="font-medium">{t("pieces.list.missing")}</h3>
-            <ul>{missing.map(({ number, title }) => <li key={number + title}>{number} {title}</li>)}</ul>
-          </section>
+          <Missing project={project} pieces={pieces} entries={missing} onSplit={onSplit} />
         )}
         {match.unlisted.length > 0 && (
           <section className="rounded-lg border border-amber-500 p-3">
@@ -90,12 +151,19 @@ function Comparison({ match, pieces, onBack, onApply, pending }: {
 }
 
 /** Number the pieces after a table of contents and show what is missing or not listed. */
-export default function PieceList({ project, pieces, disabled }: { project: string; pieces: Piece[]; disabled: boolean }) {
+export default function PieceList({ project, pieces, disabled, list, onListChange, onSplit }: {
+  project: string;
+  pieces: Piece[];
+  disabled: boolean;
+  list: string;
+  onListChange: (list: string) => void;
+  onSplit: (filename: string) => void;
+}) {
   const { t } = useTranslation();
   const id = useId();
   const file = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(list);
   const path = `/projects/${encodeURIComponent(project)}/pieces`;
   const load = useMutation({
     mutationFn: async (list: File) => {
@@ -108,6 +176,8 @@ export default function PieceList({ project, pieces, disabled }: { project: stri
   });
   const compare = useMutation({
     mutationFn: async () => (await api.post<PieceListMatch>(`${path}/list`, { text })).data,
+    // Splitting a file looks for these titles.
+    onSuccess: () => onListChange(text),
     onError: (error) => toast.error(t("pieces.list.loadError"), { description: serverMessage(error) }),
   });
   const apply = useMutation({
@@ -132,7 +202,7 @@ export default function PieceList({ project, pieces, disabled }: { project: stri
           <DialogDescription>{t("pieces.list.description")}</DialogDescription>
         </DialogHeader>
         {compare.data ? (
-          <Comparison match={compare.data} pieces={pieces} pending={apply.isPending}
+          <Comparison project={project} onSplit={onSplit} match={compare.data} pieces={pieces} pending={apply.isPending}
             onBack={() => compare.reset()} onApply={(proposals) => apply.mutate(proposals)} />
         ) : (
           <>

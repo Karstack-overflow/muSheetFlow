@@ -45,6 +45,7 @@ from core.piece_split import BookSplit, analyze_book
 from core.scan_cleanup import clean_page, is_bitonal
 from core.project_files import pdf_filename, project_voice_lock, split_source_marker
 from core.score_import import import_files, source_path
+from core.title_search import search_pdf
 from core.voice_assignments import (
     ConfirmedAssignment, delete_confirmed_assignment, load_confirmed_assignment, load_voice_record,
     normalize_assignment, update_confirmed_assignment,
@@ -113,6 +114,8 @@ class ProjectSettings(WorkDetails):
     part: ConfirmedAssignment = ConfirmedAssignment()
     process_pages: bool = False
     combined_pdf: bool = False
+    # The table of contents as entered by the user. It tells what to look for.
+    piece_list: str = Field(default="", max_length=100_000)
 
 
 # Older versions trimmed 5 % on every side unless told otherwise, which cut off titles and
@@ -530,7 +533,8 @@ def analyze_piece_book(project_name: str, filename: str, progress_id: UUID | Non
             _voice_progress[key] = {"phase": "book", "done": done, "total": total}
 
     try:
-        return analyze_book(path, ReviewSource.load(path), report, numbered=numbered)
+        titles = [] if numbered else [entry["title"] for entry in parse_list(_saved_settings(project_name).get("piece_list", ""))]
+        return analyze_book(path, ReviewSource.load(path), report, numbered=numbered, titles=titles)
     finally:
         _voice_progress.pop(key, None)
 
@@ -636,6 +640,19 @@ def compare_piece_list(project_name: str, request: PieceListText):
             pieces.append({"filename": path.name, "names": list(dict.fromkeys(filter(None, names)))})
     entries, unlisted = match_list(parse_list(request.text), pieces)
     return {"entries": entries, "unlisted": unlisted}
+
+
+class TitleSearch(BaseModel):
+    titles: list[str] = Field(max_length=1000)
+
+
+@app.post("/projects/{project_name}/files/{filename}/find-titles")
+def find_titles_in_file(project_name: str, filename: str, request: TitleSearch):
+    """The pages of one PDF on which titles of the list stand, for those that no piece is named after."""
+    _pieces_project(project_name)
+    path = _project_pdf(project_name, filename)
+    found = search_pdf(path, ReviewSource.load(path).plan, request.titles)
+    return [{"title": request.titles[index], "pages": pages} for index, pages in sorted(found.items())]
 
 
 @app.post("/projects/{project_name}/pieces/list-text")

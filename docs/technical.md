@@ -371,6 +371,10 @@ stored with its details. `POST /projects/{p}/pieces/list-text` returns the text 
 text file without storing it. `POST /projects/{p}/pieces/list` compares a table of contents with
 titles and file names and returns the matches, the missing entries and the PDFs that are not
 listed. It changes nothing. `PUT /projects/{p}/pieces` saves the matches the user accepted.
+The list is kept as `piece_list` in the project settings. `POST /projects/{p}/files/{f}/find-titles`
+looks for given titles on all prepared pages (`core/title_search.py`), using the text layer or sparse
+local OCR, and returns the pages. Book analysis uses the list too: the first page on which a listed
+title stands starts a piece there, or gets a cut above the title.
 
 **Export** (`core/piece_export.py`): `POST /projects/{p}/pieces/export` makes a flat ZIP with
 one PDF per piece. By default the pages are only cut and turned as prepared; with
