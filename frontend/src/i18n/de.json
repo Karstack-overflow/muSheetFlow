@@ -110,14 +110,12 @@
     "index": "Blatt {{n}} von {{total}}",
     "result": "Ergebnis",
     "cut": "Schnitt",
-    "global": "Alle Blätter ausser Ausnahmen",
-    "local": "Ausnahme für Blatt {{n}}",
-    "custom": "Nur Blatt {{n}} anpassen",
-    "revert": "Wieder Standard verwenden",
-    "exceptions": "Ausnahmen",
+    "global": "Änderungen wirken auf alle Blätter ausser den eigens eingestellten.",
+    "local": "Blatt {{n}} hat eigene Einstellungen.",
+    "exceptions": "Eigens eingestellt:",
     "reset": "Alles zurücksetzen",
     "discard": "Zu diesem PDF gibt es einen Prüfentwurf. Ankreuzen, um ihn beim Ändern der Vorbereitung zu verwerfen.",
-    "all": "Für alle Blätter",
+    "all": "Änderungen wirken auf alle Blätter.",
     "sheets_one": "1 Blatt",
     "sheets_other": "{{count}} Blätter",
     "pages_one": "1 Seite",
@@ -153,8 +151,16 @@
     "landscapeFormat": "Querformat",
     "sheetOrientation": "Das ganze Blatt bleibt so, wie es liegt. Zum Drehen nimmst du oben Links oder Rechts.",
     "pageSize": "Seitengrösse im ZIP",
-    "automaticSize": "Automatisch ({{size}})",
-    "pageSizeHint": "Die Noten werden im ZIP auf diese Grösse vergrössert oder verkleinert, ohne etwas abzuschneiden. Jede Seite bleibt hoch oder quer, wie du sie vorbereitet hast. Gilt für das ganze Projekt."
+    "automaticSize": "Automatisch passend zum Ausschnitt",
+    "pageSizeHint": "Die Noten werden im ZIP auf diese Grösse vergrössert oder verkleinert, ohne etwas abzuschneiden. Jede Seite bleibt hoch oder quer, wie du sie vorbereitet hast. Gilt für das ganze Projekt.",
+    "appliesTo": "Einstellungen gelten für",
+    "allSheets": "Alle Blätter",
+    "thisSheet": "Nur dieses Blatt",
+    "finished": "Fertige Seite:",
+    "ownSize": "so gross wie der Ausschnitt",
+    "changeSize": "Ändern",
+    "closeSize": "Schliessen",
+    "allOn": "Alle Seiten auf {{size}}"
   },
   "files": {
     "empty": "Ziehe einen gescannten Satz, einzelne Stimmen oder ein ZIP hierher. Die Originale bleiben unverändert.",
@@ -413,7 +419,9 @@
     "english": "English",
     "error": "Die Verarbeitung konnte nicht gestartet werden.",
     "automatic": "Automatisch (wie vorbereitet)",
-    "outputFormatDesc": "Automatisch übernimmt Grösse und Ausrichtung aus „Vorbereiten“: Ein halbes A3 wird A4, ein halbes A4 wird A5."
+    "outputFormatDesc": "Automatisch übernimmt Grösse und Ausrichtung aus „Vorbereiten“: Ein halbes A3 wird A4, ein halbes A4 wird A5.",
+    "cleanScans": "Flecken entfernen und Noten glätten",
+    "cleanScansDesc": "Für reine Schwarz-Weiss-Scans. Nimmt Schmutz, Grieseln und Wasserflecken weg oder schwächt sie ab und glättet die Kanten. Dauert länger. Vergleiche fleckige Stellen mit dem Original."
   },
   "jobs": {
     "title": "Fertige Noten",
@@ -604,7 +612,7 @@
     "untitled_one": "{{count}} Stück hat keinen Titel und behält seinen Dateinamen.",
     "untitled_other": "{{count}} Stücke haben keinen Titel und behalten ihren Dateinamen.",
     "processPages": "Seiten gerade richten und aufbereiten",
-    "processPagesHint": "Nur für schiefe oder blasse Scans nötig. Ohne Häkchen bleiben die Seiten, wie du sie hochgeladen und vorbereitet hast.",
+    "processPagesHint": "Für schiefe, blasse oder fleckige Scans. Ohne Häkchen bleiben die Seiten, wie du sie hochgeladen und vorbereitet hast.",
     "contents_one": "Inhalt des ZIP ({{count}} PDF)",
     "contents_other": "Inhalt des ZIP ({{count}} PDFs)",
     "outdated": "Seit dem letzten ZIP hat sich etwas geändert. Erstelle es neu, damit die Änderungen enthalten sind.",
@@ -636,6 +644,33 @@
       "metadata_differs": "Die PDF-Angaben nennen etwas anderes.",
       "filename_differs": "Der Dateiname schreibt es anders.",
       "similar_name": "Ein bereits bestätigter Name ist fast gleich."
-    }
+    },
+    "number": "Nr. oder Seite",
+    "numberExample": "z. B. 7",
+    "combined": "Gesamt-PDF dazulegen",
+    "combinedHint": "Alle Stücke hintereinander in einem PDF, mit einem Lesezeichen für jedes Stück.",
+    "list": {
+      "open": "Mit Liste abgleichen",
+      "title": "Mit einer Liste abgleichen",
+      "description": "Füge dein Inhaltsverzeichnis ein oder lade es als PDF oder Textdatei. Pro Zeile eine Nummer und ein Titel, zum Beispiel „4 Waidmannsheil“.",
+      "text": "Inhaltsverzeichnis",
+      "load": "PDF oder Textdatei laden",
+      "loadError": "Die Liste konnte nicht gelesen werden",
+      "compare": "Vergleichen",
+      "nothing": "In diesem Text wurden keine Einträge mit Nummer gefunden.",
+      "found": "{{found}} von {{total}} Einträgen gefunden",
+      "newName": "Neuer Name",
+      "missing": "Fehlt in deinen Noten",
+      "unlisted": "Steht nicht in der Liste",
+      "several": "Mehrere PDFs für diesen Eintrag. Vielleicht ist eines doppelt.",
+      "back": "Liste ändern",
+      "apply_one": "{{count}} Stück übernehmen",
+      "apply_other": "{{count}} Stücke übernehmen",
+      "applied_one": "{{count}} Stück nummeriert",
+      "applied_other": "{{count}} Stücke nummeriert",
+      "hint": "Nimm das Häkchen weg, wo die Zuordnung nicht stimmt. Sicher gelesene und bestätigte Titel bleiben, unsichere und leere kommen aus der Liste."
+    },
+    "stained": "Diese Scans waren stark verschmutzt. Vergleiche sie mit dem Original, denn kleine Punkte können dort fehlen. Ein neuer Scan in Graustufen ist besser.",
+    "beforeAfter": "Vorher und nachher im Wechsel: erst der Scan, dann die gereinigte Seite."
   }
 }

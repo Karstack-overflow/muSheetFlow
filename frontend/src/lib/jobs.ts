@@ -31,6 +31,7 @@ export function processingRequest(settings: ProjectSettings) {
     auto_enhance: settings.auto_enhance ?? true,
     remove_white_pages: settings.remove_white_pages ?? false,
     auto_tight_crop: settings.auto_tight_crop ?? false,
+    clean_scans: settings.clean_scans ?? false,
     jpeg_quality: settings.jpeg_quality ?? 70,
   };
 }
@@ -40,7 +41,7 @@ export function settingsChanged(job: Job, settings: ProjectSettings) {
   const request: Record<string, unknown> = processingRequest(settings);
   if (job.target_language !== settings.target_language) return true;
   const { crop, ...rest } = job.page_settings ?? {};
-  const before = { ...rest, ...(crop as Record<string, unknown> | undefined) };
+  const before = { clean_scans: false, ...rest, ...(crop as Record<string, unknown> | undefined) };
   const now = { ...request, ...(request.crop as Record<string, unknown>) };
   return Object.entries(now).some(([name, value]) => name in before && before[name as keyof typeof before] !== value);
 }
@@ -48,6 +49,7 @@ export function settingsChanged(job: Job, settings: ProjectSettings) {
 /** Whether the ZIP of a project with many pieces would look different if it were made now. */
 export function zipOutdated(job: Job, settings: ProjectSettings, state: string) {
   const processed = job.page_settings?.process_pages === true;
+  if ((job.page_settings?.combined_pdf === true) !== !!settings.combined_pdf) return true;
   if (job.state !== state || processed !== !!settings.process_pages) return true;
   return processed && settingsChanged(job, settings);
 }

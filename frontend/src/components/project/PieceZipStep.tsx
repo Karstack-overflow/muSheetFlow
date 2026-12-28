@@ -36,7 +36,7 @@ export default function PieceZipStep({ project, settings, onSettingsChange, onRe
     mutationFn: async () => {
       // The last change may not be saved yet.
       await api.put(`${path}/settings`, settings);
-      return api.post(`${path}/pieces/export`, { ...processingRequest(settings), process_pages: !!settings.process_pages });
+      return api.post(`${path}/pieces/export`, { ...processingRequest(settings), process_pages: !!settings.process_pages, combined_pdf: !!settings.combined_pdf });
     },
     onSuccess: () => Promise.all([
       queryClient.invalidateQueries({ queryKey: ["jobs"] }), queryClient.invalidateQueries({ queryKey: ["pieces", project] }),
@@ -52,7 +52,7 @@ export default function PieceZipStep({ project, settings, onSettingsChange, onRe
   const running = isJobRunning(job ?? undefined);
   const waiting = pieces.filter((piece) => !piece.recognized).length;
   const uncertain = pieces.filter(isUncertain).length;
-  const untitled = pieces.filter((piece) => piece.recognized && !piece.title.value).length;
+  const untitled = pieces.filter((piece) => piece.recognized && !piece.title.value && !(piece.number && piece.title.status === "confirmed")).length;
   const notes = [
     waiting > 0 && t("pieces.notRead", { count: waiting }),
     uncertain > 0 && t("pieces.uncertain", { count: uncertain }),
@@ -74,6 +74,14 @@ export default function PieceZipStep({ project, settings, onSettingsChange, onRe
           <span>
             <span className="font-medium">{t("pieces.processPages")}</span>
             <span className="block text-muted-foreground">{t("pieces.processPagesHint")}</span>
+          </span>
+        </label>
+        <label className="flex items-start gap-2 text-sm">
+          <Checkbox className="mt-0.5" checked={!!settings.combined_pdf}
+            onCheckedChange={(checked) => onSettingsChange({ combined_pdf: checked === true })} />
+          <span>
+            <span className="font-medium">{t("pieces.combined")}</span>
+            <span className="block text-muted-foreground">{t("pieces.combinedHint")}</span>
           </span>
         </label>
         {settings.process_pages && <ProcessingOptions settings={settings} onChange={onSettingsChange} />}

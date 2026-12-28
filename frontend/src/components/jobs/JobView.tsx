@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { AlertCircleIcon, CircleCheck, Download, FileSpreadsheet, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
@@ -24,7 +24,7 @@ import { zipUrl } from "@/lib/jobs";
 import { partListCsv } from "@/lib/partList";
 import {
   isJobRunning, jobDetailsQueryOptions, jobLanguageMutationOptions, jobResultsMutationOptions,
-  jobResultsQueryOptions, mappingsQueryOptions, partOptionsQueryOptions,
+  jobResultsQueryOptions, mappingsQueryOptions, partOptionsQueryOptions, piecesQueryOptions, voiceFilePath,
 } from "@/lib/queries";
 import type { Job, JobResult } from "@/lib/types";
 import { needsReview } from "@/lib/voiceReview";
@@ -56,6 +56,9 @@ export default function JobView({ jobId, embedded = false }: { jobId: string; em
 function PiecesResult({ job, embedded }: { job: Job; embedded: boolean }) {
   const { t, i18n } = useTranslation();
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
+  const [compared, setCompared] = useState<string>();
+  const { data } = useQuery({ ...piecesQueryOptions(job.project), enabled: embedded && !!job.stained?.length });
+  const pages = data?.pieces.find(({ filename }) => filename === compared)?.page_count ?? 1;
   return (
     <div className="space-y-4">
       {!embedded && <h1 className="text-2xl font-semibold">{job.project}</h1>}
@@ -67,6 +70,23 @@ function PiecesResult({ job, embedded }: { job: Job; embedded: boolean }) {
         </div>
         <Button nativeButton={false} render={<a href={zipUrl(job)} download />}><Download />{t("pieces.download")}</Button>
       </div>
+      {embedded && !!job.stained?.length && (
+        <div className="space-y-2 rounded-lg border border-amber-500 p-3 text-sm">
+          <p>{t("pieces.stained")}</p>
+          <div className="flex flex-wrap gap-1">
+            {job.stained.map((filename) => (
+              <Button key={filename} variant="outline" size="sm" className="h-auto whitespace-normal" onClick={() => setCompared(filename)}>
+                {filename}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+      {compared && (
+        <PagePreview title={compared} description={t("pieces.beforeAfter")} onClose={() => setCompared(undefined)}
+          urls={Array.from({ length: pages * 2 }, (_, index) =>
+            `${API_BASE_URL}${voiceFilePath(job.project, compared)}/voice-preview/${Math.floor(index / 2)}?region=page&cleaned=${index % 2 === 1}`)} />
+      )}
     </div>
   );
 }

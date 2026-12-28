@@ -43,6 +43,19 @@ export default function ProcessingOptions({ settings, onChange }: {
       </Field>
       <Field orientation="horizontal">
         <Checkbox
+          id="clean-scans"
+          name="clean-scans"
+          checked={settings.clean_scans ?? false}
+          onCheckedChange={(v) => onChange({ clean_scans: !!v })}
+        />
+
+        <FieldContent>
+          <FieldTitle>{t("export.cleanScans")}</FieldTitle>
+          <FieldDescription>{t("export.cleanScansDesc")}</FieldDescription>
+        </FieldContent>
+      </Field>
+      <Field orientation="horizontal">
+        <Checkbox
           id="remove-white-pages"
           name="remove-white-pages"
           checked={settings.remove_white_pages ?? false}

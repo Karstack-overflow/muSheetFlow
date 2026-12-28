@@ -162,7 +162,7 @@ function RuleEditor({ rule, size, change }: {
   );
 }
 
-/** The one place for the size of the finished pages, next to the cut it scales. */
+/** What the finished pages will be. The size only needs a choice if it should differ from the cut. */
 function PageSize({ rule, size, outputFormat, change }: {
   rule: PageRule;
   size: [number, number];
@@ -174,15 +174,28 @@ function PageSize({ rule, size, outputFormat, change }: {
   // Projects may still fix the orientation of all pages, which the ZIP step offers.
   const fixed = OUTPUT_FORMATS.find(({ value }) => value === outputFormat && /^A\d /.test(value));
   const items: { value: string; label: string }[] = [
-    { value: "Automatic", label: t("preparation.automaticSize", { size: finishedFormats(rule, size).map(formatName).join(", ") }) },
-    { value: "A4", label: "A4" },
-    { value: "A5", label: "A5" },
+    { value: "Automatic", label: t("preparation.automaticSize") },
+    { value: "A4", label: t("preparation.allOn", { size: "A4" }) },
+    { value: "A5", label: t("preparation.allOn", { size: "A5" }) },
     ...(fixed ? [{ value: fixed.value, label: t(fixed.label) }] : []),
     { value: "As cropped", label: t("export.asCropped") },
   ];
+  const [open, setOpen] = useState(false);
+  const finished = [...new Set(finishedFormats(rule, size).map((format) => {
+    const [name, orientation] = outputFormat.toLowerCase().split(" ");
+    return outputFormat === "Automatic" ? formatName(format)
+      : formatName({ name, orientation: (orientation as Orientation | undefined) ?? format.orientation });
+  }))].join(", ");
   return (
     <div className="space-y-2 border-t pt-3">
-      <label htmlFor="page-size" className="block font-medium">{t("preparation.pageSize")}</label>
+      <div className="flex items-center justify-between gap-2">
+        <p><span className="font-medium">{t("preparation.finished")}</span>{" "}
+          {outputFormat === "As cropped" ? t("preparation.ownSize") : finished}</p>
+        <Button variant="ghost" size="sm" aria-expanded={open} aria-controls="page-size-choice"
+          onClick={() => setOpen(!open)}>{t(open ? "preparation.closeSize" : "preparation.changeSize")}</Button>
+      </div>
+      {open && <div id="page-size-choice" className="space-y-2">
+      <label htmlFor="page-size" className="sr-only">{t("preparation.pageSize")}</label>
       <Select id="page-size" value={outputFormat} items={items} onValueChange={(value) => { if (value) change(value); }}>
         <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
         <SelectContent>
@@ -190,6 +203,7 @@ function PageSize({ rule, size, outputFormat, change }: {
         </SelectContent>
       </Select>
       <p className="text-xs text-muted-foreground">{t("preparation.pageSizeHint")}</p>
+      </div>}
     </div>
   );
 }
@@ -211,6 +225,8 @@ function Editor({ project, file, others, outputFormat, onOutputFormat, onBook }:
   const [edited, setEdited] = useState<Preparation>();
   const [view, setView] = useState<(typeof views)[number]>("cut");
   const [discard, setDiscard] = useState(false);
+  // Going back to all sheets and returning restores what was set for the single sheet.
+  const [setAside, setSetAside] = useState<Preparation["exceptions"]>({});
   const { data, error, refetch } = useQuery({
     queryKey,
     queryFn: async () => (await api.get<PreparationInfo>(path + "/preparation")).data,
@@ -367,17 +383,28 @@ function Editor({ project, file, others, outputFormat, onOutputFormat, onBook }:
 
         <div className="min-w-0 space-y-4 text-sm">
           <fieldset disabled={locked} className="min-w-0 space-y-4 disabled:opacity-50">
-            <div className="rounded-lg border bg-muted/30 p-3">
-              <p className="mb-2 font-medium">{exception
-                ? t("preparation.local", { n: page + 1 }) : t(Object.keys(plan.exceptions).length ? "preparation.global" : "preparation.all")}</p>
-              {!together && <Button variant="outline" size="sm" className="w-full" onClick={() => {
-                const exceptions = { ...plan.exceptions };
-                if (exception) delete exceptions[page];
-                else exceptions[page] = rule;
-                update({ ...plan, exceptions });
-              }}>
-                {exception ? t("preparation.revert") : t("preparation.custom", { n: page + 1 })}
-              </Button>}
+            {count > 1 && <div className="rounded-lg border bg-muted/30 p-3">
+              <p id="applies-to" className="mb-2 font-medium">{t("preparation.appliesTo")}</p>
+              <div role="group" aria-labelledby="applies-to" className="grid grid-cols-2 gap-1">
+                {[false, true].map((single) => (
+                  <Button key={String(single)} size="sm" variant={single === !!exception ? "default" : "outline"}
+                    aria-pressed={single === !!exception} disabled={single && together} onClick={() => {
+                      if (single === !!exception) return;
+                      const exceptions = { ...plan.exceptions };
+                      if (single) exceptions[page] = setAside[page] ?? rule;
+                      else {
+                        setSetAside({ ...setAside, [page]: exceptions[page] });
+                        delete exceptions[page];
+                      }
+                      update({ ...plan, exceptions });
+                    }}>
+                    {t(single ? "preparation.thisSheet" : "preparation.allSheets")}
+                  </Button>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">
+                {t(exception ? "preparation.local" : separate.length ? "preparation.global" : "preparation.all", { n: page + 1 })}
+              </p>
               {!!Object.keys(plan.exceptions).length && (
                 <div className="mt-2 flex flex-wrap items-center gap-1 text-xs">
                   {t("preparation.exceptions")}
@@ -387,7 +414,7 @@ function Editor({ project, file, others, outputFormat, onOutputFormat, onBook }:
                   ))}
                 </div>
               )}
-            </div>
+            </div>}
             <RuleEditor rule={rule} size={data.sizes[shown]} change={(next) => update(setRule(plan, shown, next))} />
           </fieldset>
           {/* Not part of the plan of this PDF, so a review draft does not lock it. */}

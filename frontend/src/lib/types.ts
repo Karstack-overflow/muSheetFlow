@@ -16,6 +16,8 @@ export type Job = {
   /** Jobs of projects with one part and many pieces, and the state of the pieces their ZIP was made from. */
   workflow?: "pieces"
   state?: string
+  /** PDFs with soiled pages that were cleaned. */
+  stained?: string[]
 }
 
 export type Mapping = {
@@ -78,11 +80,19 @@ export type Piece = Record<PieceField, PieceDetail> & {
   recognized: boolean
   export_name: string
   revision: string
+  /** Page or number in the collection, such as "7", "10c" or "26-27". */
+  number: string
   page_count: number | null
   /** Only if it differs from the part of all PDFs. */
   assignment: VoiceAssignment | null
 }
 
+
+/** A table of contents compared with the pieces of a project. */
+export type PieceListMatch = {
+  entries: { number: string; title: string; pieces: { filename: string; title: string }[] }[]
+  unlisted: string[]
+}
 
 export type FileInfo = {
   filename: string
@@ -167,6 +177,8 @@ export type ProjectSettings = WorkDetails & {
   auto_enhance: boolean
   remove_white_pages: boolean
   auto_tight_crop: boolean
+  /** Missing in projects of older versions, like combined_pdf. */
+  clean_scans?: boolean
   jpeg_quality: number
   target_language: string
   tab: string
@@ -175,6 +187,7 @@ export type ProjectSettings = WorkDetails & {
   workflow?: Workflow
   part?: VoiceAssignment
   process_pages?: boolean
+  combined_pdf?: boolean
 }
 
 /** Transpositions and clefs offered in both reviews. */

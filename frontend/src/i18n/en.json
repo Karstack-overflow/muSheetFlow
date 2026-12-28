@@ -110,14 +110,12 @@
     "index": "Sheet {{n}} of {{total}}",
     "result": "Result",
     "cut": "Cut",
-    "global": "All sheets except overrides",
-    "local": "Override for sheet {{n}}",
-    "custom": "Adjust sheet {{n}} only",
-    "revert": "Use default again",
-    "exceptions": "Overrides",
+    "global": "Changes affect all sheets except those set separately.",
+    "local": "Sheet {{n}} has its own settings.",
+    "exceptions": "Set separately:",
     "reset": "Reset all",
     "discard": "This PDF has a review draft. Tick to discard it when you change the preparation.",
-    "all": "All sheets",
+    "all": "Changes affect all sheets.",
     "sheets_one": "1 sheet",
     "sheets_other": "{{count}} sheets",
     "pages_one": "1 page",
@@ -153,8 +151,16 @@
     "landscapeFormat": "Landscape",
     "sheetOrientation": "The whole sheet stays as it is. Use Left or Right above to turn it.",
     "pageSize": "Page size in the ZIP",
-    "automaticSize": "Automatic ({{size}})",
-    "pageSizeHint": "In the ZIP, the notes are enlarged or reduced to this size without cutting anything off. Each page stays portrait or landscape as prepared. Applies to the entire project."
+    "automaticSize": "Automatic, matching the crop",
+    "pageSizeHint": "In the ZIP, the notes are enlarged or reduced to this size without cutting anything off. Each page stays portrait or landscape as prepared. Applies to the entire project.",
+    "appliesTo": "Settings apply to",
+    "allSheets": "All sheets",
+    "thisSheet": "This sheet only",
+    "finished": "Finished page:",
+    "ownSize": "as large as the crop",
+    "changeSize": "Change",
+    "closeSize": "Close",
+    "allOn": "All pages on {{size}}"
   },
   "files": {
     "empty": "Drop a scanned set, single parts or a ZIP here. The originals stay unchanged.",
@@ -413,7 +419,9 @@
     "english": "English",
     "error": "Processing could not be started.",
     "automatic": "Automatic (as prepared)",
-    "outputFormatDesc": "Automatic keeps the size and orientation from “Prepare”: half an A3 sheet becomes A4, half an A4 sheet becomes A5."
+    "outputFormatDesc": "Automatic keeps the size and orientation from “Prepare”: half an A3 sheet becomes A4, half an A4 sheet becomes A5.",
+    "cleanScans": "Remove specks and smooth the notes",
+    "cleanScansDesc": "For pure black-and-white scans. Removes or weakens dirt, grain and water stains and smooths the edges. Takes longer. Compare stained areas with the original."
   },
   "jobs": {
     "title": "Finished parts",
@@ -604,7 +612,7 @@
     "untitled_one": "{{count}} piece has no title and keeps its file name.",
     "untitled_other": "{{count}} pieces have no title and keep their file names.",
     "processPages": "Straighten and clean up the pages",
-    "processPagesHint": "Only needed for skewed or pale scans. Otherwise the pages stay as you uploaded and prepared them.",
+    "processPagesHint": "For skewed, pale or stained scans. Otherwise the pages stay as you uploaded and prepared them.",
     "contents_one": "Contents of the ZIP ({{count}} PDF)",
     "contents_other": "Contents of the ZIP ({{count}} PDFs)",
     "outdated": "Something has changed since the last ZIP. Create it again to include the changes.",
@@ -636,6 +644,33 @@
       "metadata_differs": "The PDF properties say something else.",
       "filename_differs": "The file name spells it differently.",
       "similar_name": "A name you have already confirmed is almost the same."
-    }
+    },
+    "number": "No. or page",
+    "numberExample": "e.g. 7",
+    "combined": "Add one PDF with everything",
+    "combinedHint": "All pieces one after the other in one PDF, with a bookmark for each piece.",
+    "list": {
+      "open": "Compare with a list",
+      "title": "Compare with a list",
+      "description": "Paste your table of contents or load it as a PDF or text file. One number and one title per line, for example “4 Morning March”.",
+      "text": "Table of contents",
+      "load": "Load PDF or text file",
+      "loadError": "The list could not be read",
+      "compare": "Compare",
+      "nothing": "No entries with a number were found in this text.",
+      "found": "{{found}} of {{total}} entries found",
+      "newName": "New name",
+      "missing": "Missing from your music",
+      "unlisted": "Not in the list",
+      "several": "Several PDFs for this entry. One may be a duplicate.",
+      "back": "Change the list",
+      "apply_one": "Apply to {{count}} piece",
+      "apply_other": "Apply to {{count}} pieces",
+      "applied_one": "{{count}} piece numbered",
+      "applied_other": "{{count}} pieces numbered",
+      "hint": "Untick what is assigned wrongly. Titles read reliably or confirmed stay, uncertain and empty ones come from the list."
+    },
+    "stained": "These scans were heavily soiled. Compare them with the original, because small dots may be missing. A new scan in grayscale is better.",
+    "beforeAfter": "Before and after in turn: first the scan, then the cleaned page."
   }
 }
