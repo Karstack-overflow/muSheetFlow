@@ -40,6 +40,7 @@ from core.piece_export import plan_pieces, plan_state
 from core.piece_recognition import (
     claim_recognition, is_recognized, piece_pdfs, recognition_running, recognize_pieces,
 )
+from core.piece_split import BookSplit, analyze_book
 from core.project_files import pdf_filename, project_voice_lock, split_source_marker
 from core.score_import import import_files, source_path
 from core.voice_assignments import (
@@ -75,7 +76,7 @@ async def check_project_path(request: Request):
 app = FastAPI(title="muSheetFlow API", dependencies=[Depends(check_project_path)])
 app.mount("/exports", StaticFiles(directory=OUTPUT_DIR), name="exports")
 
-# "parts": one piece, split into its parts. "pieces": one part, every PDF is a piece of its own.
+# "parts": one piece, split into its parts. "pieces": one part, a mix of books and individual pieces.
 Workflow = Literal["parts", "pieces"]
 
 
@@ -498,7 +499,7 @@ async def delete_files(project_name: str, files: List[str] = Body(...)):
     return {"status": "success", "deleted_files": deleted_files}
 
 
-# --- PIECES API: every PDF is a piece of its own ---
+# --- PIECES API: original books stay in the project, only their pieces go into the ZIP ---
 
 def _pieces_project(project_name: str) -> Path:
     path = Path(UPLOAD_DIR) / project_name
@@ -507,6 +508,40 @@ def _pieces_project(project_name: str) -> Path:
     if _workflow(project_name) != "pieces":
         raise HTTPException(409, "This project splits one piece into its parts")
     return path
+
+
+@app.post("/projects/{project_name}/files/{filename}/analyze-book")
+def analyze_piece_book(project_name: str, filename: str, progress_id: UUID | None = None):
+    _pieces_project(project_name)
+    path = _project_pdf(project_name, filename)
+    key = (project_name, filename, progress_id)
+
+    def report(done, total):
+        if progress_id:
+            _voice_progress[key] = {"phase": "book", "done": done, "total": total}
+
+    try:
+        return analyze_book(path, ReviewSource.load(path), report)
+    finally:
+        _voice_progress.pop(key, None)
+
+
+@app.post("/projects/{project_name}/files/{filename}/split-book")
+def split_piece_book(project_name: str, filename: str, book: BookSplit):
+    from core.voice_split_revisions import replace_voice_split
+
+    project = _pieces_project(project_name)
+    _project_pdf(project_name, filename)
+    try:
+        groups = book.groups(load_confirmed_assignment(project, filename))
+        created = replace_voice_split(project, filename, groups, source_revision=book.revision, book=book)
+        return {"created_files": created}
+    except BlockingIOError:
+        raise HTTPException(409, "Wait for the current export or split to finish")
+    except StaleReview:
+        raise HTTPException(409, "The book or preparation changed. Check the boundaries again.")
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 def _plan_project_pieces(project: Path):
@@ -527,6 +562,11 @@ def _plan_project_pieces(project: Path):
 def list_pieces(project_name: str):
     """Details of every piece for the review, its name in the ZIP, and whether they are still being read."""
     project = _pieces_project(project_name)
+    with project_voice_lock(project):
+        return _piece_review(project)
+
+
+def _piece_review(project):
     running = recognition_running(project)  # Before the pieces, so that the last result is not missed.
     entries = _plan_project_pieces(project)
     names = confirmed_names(UPLOAD_DIR)
@@ -572,7 +612,8 @@ def start_pieces_export(project_name: str, req: PiecesExportRequest, background_
     running = latest_job(project_name)
     if running and running["status"] in {"pending", "processing"}:
         return {"job_id": running["id"]}
-    entries = _plan_project_pieces(project)
+    with project_voice_lock(project):
+        entries = _plan_project_pieces(project)
     if not entries:
         raise HTTPException(422, "Add at least one PDF")
     job_id = _new_job(project_name, req, workflow="pieces")

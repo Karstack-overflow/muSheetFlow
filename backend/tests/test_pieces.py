@@ -262,6 +262,92 @@ class PieceProjectTests(unittest.TestCase):
         self.assertTrue(drawn[0].get_images())
         self.assertEqual(drawn.metadata["title"], "Winterabend")
 
+    def test_book_and_loose_piece_share_one_review_and_zip(self):
+        self.create()
+        book = piece(PART, title("Morning"), pages=2, metadata={"title": "Collection"})
+        book.insert_pdf(piece(PART, title("Evening")))
+        self.upload(Book=book, Loose=piece(PART, title("Finale")))
+        original = (self.project / "Book.pdf").read_bytes()
+        path = "/projects/Trompete/files/Book.pdf"
+        review = self.client.post(path + "/analyze-book").json()
+        self.assertEqual([page["start"] for page in review["pages"]], [True, False, True])
+        self.assertEqual(set(self.pieces()), {"Book.pdf", "Loose.pdf"})
+        self.assertEqual((self.project / "Book.pdf").read_bytes(), original)
+        self.assertEqual(self.client.post(path + "/split-book", json=review).status_code, 200)
+        result = self.recognize()
+        self.assertEqual(set(result), {"Book_001.pdf", "Book_002.pdf", "Loose.pdf"})
+        self.assertEqual(result["Book_001.pdf"]["title"]["value"], "Morning")
+        self.enter("Book_002.pdf", title="Evening Song")
+        self.assertEqual(self.client.post(path + "/split-book", json=review).status_code, 200)
+        self.assertEqual(self.pieces()["Book_002.pdf"]["title"]["status"], "confirmed")
+        entries = self.unzip(self.export())
+        self.assertEqual(set(entries), {"Morning.pdf", "Evening Song.pdf", "Finale.pdf"})
+        self.assertEqual(len(entries["Morning.pdf"]), 2)
+        self.assertEqual(entries["Evening Song.pdf"].metadata["title"], "Evening Song")
+        self.assertEqual((self.project / "Book.pdf").read_bytes(), original)
+
+    def test_two_titles_on_one_sheet_and_a_continuation_after_the_cut(self):
+        self.create()
+        doc = fitz.open()
+        page = doc.new_page()
+        for y in (70, 140, 210, 390, 460, 530):
+            for line in range(5):
+                page.draw_line((50, y + line * 6), (540, y + line * 6), width=1)
+        page.insert_text((180, 40), "Winter Song", fontsize=18)
+        page.insert_text((180, 310), "Summer Song", fontsize=18)
+        doc.new_page()
+        self.upload(Book=doc)
+        path = "/projects/Trompete/files/Book.pdf"
+        review = self.client.post(path + "/analyze-book").json()
+        cut = review["pages"][0]["cut"]
+        self.assertTrue(230 < cut * 8.42 < 290)
+        review["pages"][0]["cut"] = 32
+        review["pages"][1]["start"] = False
+        self.assertEqual(self.client.post(path + "/split-book", json=review).status_code, 200)
+        with patch("core.piece_split.suggest_boundary", side_effect=AssertionError("Already reviewed")):
+            self.assertEqual(self.client.post(path + "/analyze-book").json(), review)
+        self.enter("Book_001.pdf", title="Winter")
+        self.enter("Book_002.pdf", title="Summer")
+        pieces = self.unzip(self.export())
+        self.assertEqual(set(pieces), {"Winter.pdf", "Summer.pdf"})
+        self.assertEqual(len(pieces["Summer.pdf"]), 2)
+        self.assertAlmostEqual(pieces["Winter.pdf"][0].rect.height, 842 * 0.32, places=3)
+        self.assertAlmostEqual(pieces["Summer.pdf"][0].rect.height, 842 * 0.68, places=3)
+        self.assertEqual(pieces["Winter.pdf"][0].get_text().strip(), "Winter Song")
+        self.assertEqual(pieces["Summer.pdf"][0].get_text().strip(), "Summer Song")
+        review["pages"][0]["cut"] = 31
+        review["pages"][1]["start"] = True
+        self.assertEqual(self.client.post(path + "/split-book", json=review).status_code, 200)
+        self.assertEqual(len(self.pieces()), 3)
+        self.assertEqual(self.pieces()["Book_001.pdf"]["title"]["value"], "")
+        self.assertEqual(len(self.unzip(self.export())), 3)
+
+    def test_book_requires_current_preparation_and_complete_boundaries(self):
+        self.create()
+        self.upload(Book=piece(PART, title("Morning")))
+        path = "/projects/Trompete/files/Book.pdf"
+        preparation = self.client.get(path + "/preparation").json()
+        current = self.client.put(path + "/preparation", json={
+            "revision": preparation["revision"], "plan": {"standard": {"direction": "vertical"}},
+        }).json()
+        pages = [{"start": True, "cut": 40}, {"start": False}]
+        for revision, invalid, status in (
+            (preparation["revision"], pages, 409), (current["revision"], pages[:1], 400),
+            (current["revision"], [{"start": False}, {"start": True}], 400),
+            (current["revision"], [{"start": True, "cut": 100}, {"start": True}], 422),
+            (current["revision"], [{"start": True}, {"start": False}], 400),
+        ):
+            response = self.client.post(path + "/split-book", json={"revision": revision, "pages": invalid})
+            self.assertEqual(response.status_code, status, response.text)
+        self.assertEqual(set(self.pieces()), {"Book.pdf"})
+        result = self.client.post(path + "/split-book", json={"revision": current["revision"], "pages": pages})
+        self.assertEqual(result.status_code, 200, result.text)
+        with fitz.open(self.project / "Book_002.pdf") as doc:
+            self.assertEqual(len(doc), 2)
+            self.assertAlmostEqual(doc[0].rect.width, 595 / 2)
+            self.assertAlmostEqual(doc[0].rect.height, 842 * 0.6, places=3)
+            self.assertEqual(doc[1].rect.height, 842)
+
     def test_a_failed_export_is_reported_and_leaves_no_zip(self):
         self.create()
         self.assertEqual(self.client.post("/projects/Trompete/pieces/export", json={"crop": CROP}).status_code, 422)

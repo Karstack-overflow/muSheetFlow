@@ -18,6 +18,7 @@ from core.clefs import CLEF_NAMES, UNPITCHED, detect_clef
 from core.mapping import load_mapping
 from core.part_labels import SCORE_NAMES, combined_label, edit_distance, find_labels, fold, read_label, vocabulary
 from core.pdf_preparation import Preparation
+from core.piece_split import BookSplit
 from core.processor import OCR_SLOTS, OCR_WORKERS, first_print, header_share, ocr_input, pdf_page_to_image
 from core.score_metadata import read_score_metadata, write_score_metadata
 from core.voice_assignments import file_digest, save_confirmed_assignment
@@ -746,6 +747,7 @@ def split_pdf_by_groups(
     source_revision: str | None = None,
     reserved_filenames: set[str] | None = None,
     preparation: Preparation | None = None,
+    book: BookSplit | None = None,
 ) -> list[str]:
     """
     Write one PDF per group into output_dir. Groups may select arbitrary
@@ -761,7 +763,12 @@ def split_pdf_by_groups(
     src = fitz.open(pdf_path)
     try:
         layout = preparation.apply(src) if preparation else None
-        voice_metadata = read_score_metadata(src)
+        if book:
+            if layout is None:
+                layout = Preparation().layout(src)
+            book.apply(src, layout)
+        # A book title and its author do not describe the individual works.
+        voice_metadata = {} if book else read_score_metadata(src)
         for g in groups:
             pages = g.get("pages") or []
             if not pages:
@@ -779,7 +786,8 @@ def split_pdf_by_groups(
 
                 safe_name = _sanitize_filename(g.get("name") or "Voice")
                 target = _unique_filename(output_dir, f"{stem}_{safe_name}.pdf", reserved)
-                out.save(os.path.join(output_dir, target))
+                # Stable bytes let an unchanged piece keep its review on a repeat split.
+                out.save(os.path.join(output_dir, target), no_new_id=book is not None)
                 save_confirmed_assignment(
                     output_dir, target, g.get("assignment"),
                     source=os.path.basename(pdf_path), pages=list(pages), source_revision=source_revision,

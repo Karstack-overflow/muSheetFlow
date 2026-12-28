@@ -4,7 +4,8 @@ import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
 
-from core.pdf_preparation import Preparation, ReviewSource, StaleReview
+from core.pdf_preparation import Preparation, ReviewSource, StaleReview, preparation_path
+from core.piece_details import piece_details_path
 from core.voice_drafts import voice_draft_path
 from core.project_files import mark_split_source, pdf_filename, project_voice_lock, split_source_marker
 from core.voice_assignments import load_voice_record, voice_assignment_path
@@ -29,7 +30,14 @@ def _previous_voices(project_path, source, revision):
             yield filename
 
 
-def replace_voice_split(project_path, source, groups, *, source_revision=None):
+def _same_piece(project, staging, name):
+    previous = load_voice_record(project, name)
+    current = load_voice_record(staging, name)
+    return previous and current and all(previous.get(field) == current.get(field)
+                                       for field in ("sha256", "source_regions", "pages"))
+
+
+def replace_voice_split(project_path, source, groups, *, source_revision=None, book=None):
     project = Path(project_path)
     with project_voice_lock(project, replacing=True), TemporaryDirectory(dir=project) as directory:
         staging = Path(directory)
@@ -43,10 +51,17 @@ def replace_voice_split(project_path, source, groups, *, source_revision=None):
         reserved = {path.name for path in project.iterdir()} - set(previous)
         created = split_pdf_by_groups(
             str(project / source), groups, directory, source, source_revision=revision, reserved_filenames=reserved,
-            preparation=review.plan if prepared else None,
+            preparation=review.plan if prepared else None, book=book,
         )
         if not created:
             return created
+
+        # Do not discard a checked title or assignment when another page changes.
+        unchanged = set()
+        if book:
+            unchanged = {name for name in set(previous).intersection(created)
+                         if _same_piece(project, staging, name)}
+            previous = [name for name in previous if name not in unchanged]
 
         archived = []
         published = []
@@ -58,17 +73,33 @@ def replace_voice_split(project_path, source, groups, *, source_revision=None):
                 archive = Path(mkdtemp(prefix="split-", dir=parent))
                 voice_assignment_path(archive, source).parent.mkdir()
                 for filename in previous:
-                    for original in (project / filename, voice_assignment_path(project, filename)):
+                    pdf = project / filename
+                    originals = [pdf, voice_assignment_path(project, filename)]
+                    if book:
+                        originals.extend(p for p in (piece_details_path(pdf), preparation_path(pdf)) if p.is_file())
+                    for original in originals:
                         target = archive / original.relative_to(project)
+                        target.parent.mkdir(exist_ok=True)
                         original.rename(target)
                         archived.append((target, original))
 
             voice_assignment_path(project, source).parent.mkdir(exist_ok=True)
             for filename in created:
+                if filename in unchanged:
+                    continue
                 for target in (project / filename, voice_assignment_path(project, filename)):
                     os.link(staging / target.relative_to(project), target)
                     published.append(target)
-            mark_split_source(project, source)
+            if book:
+                # The marker doubles as the last accepted layout. Publish it last so
+                # a failed replacement leaves the previous review intact.
+                marker = split_source_marker(project, source)
+                marker.parent.mkdir(exist_ok=True)
+                saved = staging / "book.json"
+                saved.write_text(book.model_dump_json(), encoding="utf-8")
+                saved.replace(marker)
+            else:
+                mark_split_source(project, source)
         except OSError:
             for target in reversed(published):
                 target.unlink()
