@@ -15,10 +15,11 @@ import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { useFileUpload } from "./useFileUpload";
 
-function FileRow({ file, name, partCount, selected, onSelect }: {
+function FileRow({ file, name, partCount, pieces, selected, onSelect }: {
   file: FileInfo;
   name: string;
   partCount: number;
+  pieces: boolean;
   selected: boolean;
   onSelect: (selected: boolean) => void;
 }) {
@@ -34,7 +35,7 @@ function FileRow({ file, name, partCount, selected, onSelect }: {
           <span className="font-medium wrap-anywhere">
             {name}
           </span>
-          {file.split_source && <Badge variant="secondary">{t("files.splitInto", { count: partCount })}</Badge>}
+          {file.split_source && <Badge variant="secondary">{t(pieces ? "book.split" : "files.splitInto", { count: partCount })}</Badge>}
           {file.prepared && <Badge variant="outline">{t("preparation.active")}</Badge>}
         </div>
         <p className="text-xs text-muted-foreground wrap-anywhere">
@@ -49,7 +50,7 @@ function FileRow({ file, name, partCount, selected, onSelect }: {
 export default function FileList({ project, files, pieces = false, onContinue }: {
   project: string;
   files: FileInfo[];
-  /** Every PDF is a piece of its own, so whole folders can be added. */
+  /** Allow folders with loose pieces and books. */
   pieces?: boolean;
   onContinue: () => void;
 }) {
@@ -127,7 +128,7 @@ export default function FileList({ project, files, pieces = false, onContinue }:
           </div>
           <ul className="divide-y rounded-xl border bg-card">
             {uploaded.map((file) => (
-              <FileRow key={file.filename} file={file}
+              <FileRow pieces={pieces} key={file.filename} file={file}
                 name={file.assignment && !pieces ? assignmentName(file.assignment) : file.filename} selected={selected.has(file.filename)}
                 partCount={files.filter((part) => part.source === file.filename).length}
                 onSelect={(add) => select(file.filename, add)} />

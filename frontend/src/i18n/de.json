@@ -70,7 +70,7 @@
       },
       "pieces": {
         "title": "Eine Stimme, viele Stücke",
-        "text": "Viele PDFs eines Instruments benennen. Jedes PDF ist ein Stück.",
+        "text": "Einzelne Stücke benennen oder eine ganze Mappe nach Stücken aufteilen.",
         "placeholder": "z. B. Trompete 1"
       }
     }
@@ -542,9 +542,25 @@
     "loadError": "Die Ordner konnten nicht geladen werden.",
     "loaded": "Datei geladen. Mit „Speichern“ übernimmst du sie."
   },
+  "book": {
+    "reopen": "Aufteilung prüfen",
+    "offer": "Mehrere Stücke in diesem PDF? Lass die Anfänge und Schnitte vorschlagen. Bei einem einzelnen Stück kannst du direkt zum Prüfen weitergehen.",
+    "detect": "Stücke erkennen",
+    "reading": "Stückanfänge werden gesucht",
+    "start": "Neues Stück",
+    "continue": "Folgeseite",
+    "pages": "Vorbereitete Seiten",
+    "cut": "Unten beginnt ein weiteres Stück",
+    "hint": "Prüfe die Seiten in Lesereihenfolge. Ohne „Neues Stück“ gehört die Seite zum vorigen Stück. Ziehe die Schnittlinie in den freien Bereich über dem zweiten Titel.",
+    "single": "Nur ein Stück? Gehe zurück und wähle „Weiter zum Prüfen“. Sonst markiere die Anfänge oder setze einen Schnitt.",
+    "apply": "{{count}} Stücke erstellen",
+    "replace": "Beim erneuten Aufteilen bleiben identische Stücke am selben Platz geprüft. Geänderte Fassungen werden mit ihren Korrekturen archiviert.",
+    "split_one": "{{count}} Stück",
+    "split_other": "{{count}} Stücke"
+  },
   "pieces": {
     "step": "Prüfen",
-    "empty": "Ziehe die PDFs eines Instruments oder einen ganzen Ordner hierher. Jedes PDF ist ein Stück. Die Originale bleiben unverändert.",
+    "empty": "Ziehe einzelne Stücke, Mappen oder einen ganzen Ordner hierher. Die Originale bleiben unverändert.",
     "commonPart": "Instrument und Stimme für alle PDFs",
     "commonPartHint": "Gilt für alle Stücke. Im Schritt „Prüfen“ kannst du es bei einzelnen Stücken ändern.",
     "toReview": "Weiter zum Prüfen",

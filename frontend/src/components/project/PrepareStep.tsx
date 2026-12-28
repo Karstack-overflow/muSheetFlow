@@ -17,6 +17,7 @@ import type { FileInfo, ProjectSettings } from "@/lib/types";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
+import PieceBook from "./PieceBook";
 import SheetPreview from "./SheetPreview";
 
 const directions = { none: File, horizontal: Rows2, vertical: Columns2 } as const;
@@ -129,10 +130,11 @@ function RuleEditor({ rule, size, outputFormat, change }: {
 }
 
 /** Changes are saved by themselves; the last one is sent when the editor closes. */
-function Editor({ project, file, others, outputFormat }: {
+function Editor({ project, file, others, outputFormat, onBook }: {
   project: string;
   file: FileInfo;
   others: FileInfo[];
+  onBook?: () => void;
   outputFormat: string;
 }) {
   const { t } = useTranslation();
@@ -167,6 +169,7 @@ function Editor({ project, file, others, outputFormat }: {
       return response.data.revision;
     },
     onSuccess: (saved, next) => {
+      setEdited((current) => current === next ? undefined : current);
       forgetVoiceAnalyses(project, file.filename);
       client.setQueryData<PreparationInfo>(queryKey, (info) => info && { ...info, revision: saved, plan: next, has_draft: false });
       client.invalidateQueries({ queryKey: ["project-files", project] });
@@ -244,7 +247,15 @@ function Editor({ project, file, others, outputFormat }: {
           {t("preparation.discard")}
         </label>
       )}
-      {file.split_source && <p className="rounded-lg border border-amber-500 p-3 text-sm">{t("preparation.alreadySplit")}</p>}
+      {onBook && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3 text-sm">
+          <p className="max-w-2xl">{t(file.split_source ? "book.replace" : "book.offer")}</p>
+          <Button variant="outline" onClick={onBook} disabled={saving || applyToAll.isPending || !!edited}>
+            <Rows2 />{t(file.split_source ? "book.reopen" : "book.detect")}
+          </Button>
+        </div>
+      )}
+      {!onBook && file.split_source && <p className="rounded-lg border border-amber-500 p-3 text-sm">{t("preparation.alreadySplit")}</p>}
       <div className="grid gap-4 max-md:auto-rows-max md:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="flex min-h-0 flex-col overflow-hidden rounded-lg border bg-muted/50">
           <div className="flex flex-wrap items-center justify-between gap-1 border-b bg-background p-2">
@@ -338,9 +349,12 @@ export default function PrepareStep({ project, files, selected, onSelect, settin
   onContinue: () => void;
 }) {
   const { t } = useTranslation();
+  const [book, setBook] = useState(false);
   const listed = groupFilesBySource(files);
   const file = files.find(({ filename }) => filename === selected) ?? listed[0]?.file;
   if (!file) return null;
+  if (book) return <PieceBook key={file.filename} project={project} file={file}
+    onBack={() => setBook(false)} onDone={() => { setBook(false); onContinue(); }} />;
 
   const items = listed.map(({ file: { filename }, nested }) => ({ value: filename, label: (nested ? "– " : "") + filename }));
   // Older versions had one rotation, cut and crop for the whole project.
@@ -371,6 +385,7 @@ export default function PrepareStep({ project, files, selected, onSelect, settin
         </div>
       )}
       <Editor key={file.filename} project={project} file={file} others={preparedTogether(files, file)}
+        onBook={settings.workflow === "pieces" && !file.source ? () => setBook(true) : undefined}
         outputFormat={settings.output_format} />
     </div>
   );

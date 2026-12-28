@@ -50,7 +50,7 @@ export type VoiceAssignment = {
   clef: string
 }
 
-/** "parts": one piece, split into its parts. "pieces": one part, every PDF is a piece of its own. */
+/** "parts": one piece, split into its parts. "pieces": one part, individual pieces and books. */
 export type Workflow = "parts" | "pieces"
 
 export type Project = {
@@ -121,7 +121,7 @@ export type VoiceGroup = {
 }
 
 export type VoiceAnalysisProgress = {
-  phase: "open" | "render" | "headers" | "footers" | "group" | "clefs" | "copies";
+  phase: "book" | "open" | "render" | "headers" | "footers" | "group" | "clefs" | "copies";
   done: number;
   total: number;
 }

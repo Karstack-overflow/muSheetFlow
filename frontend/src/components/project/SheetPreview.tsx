@@ -4,12 +4,14 @@ import { GripHorizontal, GripVertical, Loader2 } from "lucide-react";
 import { cutPosition, moveFrame, regions, type PageRule } from "@/lib/pdfPreparation";
 import { cn } from "@/lib/utils";
 
-export default function SheetPreview({ url, rule, first, result, onPosition, onMove }: {
+export default function SheetPreview({ url, rule, first, result, edgeGrip, onPosition, onMove }: {
   url: string;
   rule: PageRule;
   /** Number of the first page on the sheet, or nothing while all sheets are shown at once. */
   first?: number;
   result: boolean;
+  /** Keep the centre of a book heading readable while moving the line. */
+  edgeGrip?: boolean;
   onPosition: (position: number) => void;
   onMove: (margins: PageRule["margins"]) => void;
 }) {
@@ -78,7 +80,7 @@ export default function SheetPreview({ url, rule, first, result, onPosition, onM
                   : "h-full w-8 -translate-x-1/2 cursor-col-resize")}
                 style={{ [horizontal ? "top" : "left"]: rule.position + "%" }}>
                 <div className={"absolute bg-teal-600 ring-1 ring-white " + (horizontal ? "h-0.5 w-full" : "h-full w-0.5")} />
-                <span className="relative rounded-full bg-teal-700 p-1 text-white shadow ring-1 ring-white">
+                <span className={cn("relative rounded-full bg-teal-700 p-1 text-white shadow ring-1 ring-white", edgeGrip && "mr-auto ml-1")}>
                   {horizontal ? <GripHorizontal className="h-4 w-7" /> : <GripVertical className="h-7 w-4" />}
                 </span>
               </div>

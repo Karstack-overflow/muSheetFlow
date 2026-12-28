@@ -1,0 +1,121 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { ArrowLeft, ChevronLeft, ChevronRight, Loader2, Scissors } from "lucide-react";
+import { api, API_BASE_URL, serverMessage } from "@/lib/api";
+import { wholePage } from "@/lib/pdfPreparation";
+import { analysisId, voiceAnalysisProgressOptions, voiceFilePath } from "@/lib/queries";
+import { cn } from "@/lib/utils";
+import type { FileInfo } from "@/lib/types";
+import { Button } from "../ui/button";
+import { Checkbox } from "../ui/checkbox";
+import { Progress, ProgressLabel } from "../ui/progress";
+import SheetPreview from "./SheetPreview";
+
+type Boundary = { start: boolean; cut: number | null };
+type Book = { revision: string; pages: Boundary[] };
+
+export default function PieceBook({ project, file, onBack, onDone }: {
+  project: string; file: FileInfo; onBack: () => void; onDone: () => void;
+}) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const [id] = useState(analysisId);
+  const path = voiceFilePath(project, file.filename);
+  const [index, setIndex] = useState(0);
+  const [changes, setChanges] = useState<Boundary[]>();
+  const { data, error } = useQuery({
+    queryKey: ["book", project, file.filename, id],
+    queryFn: async () => (await api.post<Book>(path + "/analyze-book?progress_id=" + id)).data,
+    retry: false, staleTime: Infinity, gcTime: 0,
+  });
+  const { data: progress } = useQuery({
+    ...voiceAnalysisProgressOptions(project, file.filename, id), enabled: !data && !error,
+  });
+  const split = useMutation({
+    mutationFn: (book: Book) => api.post(path + "/split-book", book),
+    onSuccess: async () => {
+      await Promise.all(["pieces", "project-files", "projects"].map((key) =>
+        client.invalidateQueries({ queryKey: key === "projects" ? [key] : [key, project] })));
+      onDone();
+    },
+  });
+  const back = <Button variant="outline" disabled={split.isPending} onClick={onBack}><ArrowLeft />{t("project.prepare")}</Button>;
+  if (error) return <div className="space-y-3">{back}<p role="alert">{serverMessage(error)}</p></div>;
+  if (!data) return (
+    <div className="space-y-4">
+      {back}
+      <Progress value={progress?.total ? progress.done * 100 / progress.total : null}>
+        <ProgressLabel className="flex items-center gap-2"><Loader2 className="size-4 animate-spin" />{t("book.reading")}</ProgressLabel>
+        {progress && <span className="ml-auto text-sm tabular-nums">{t("voiceSplit.progress.count", progress)}</span>}
+      </Progress>
+    </div>
+  );
+
+  const pages = changes ?? data.pages;
+  const count = pages.reduce((sum, p) => sum + Number(p.start) + Number(p.cut !== null), 0);
+  const { start, cut } = pages[index];
+  const update = (patch: Partial<Boundary>) =>
+    setChanges(pages.map((page, i) => i === index ? { ...page, ...patch } : page));
+  const select = (i: number) => {
+    setIndex(i);
+    document.getElementById("book-page-" + i)?.scrollIntoView({ block: "nearest" });
+  };
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        {back}
+        <h3 className="min-w-0 font-medium wrap-anywhere">{file.filename}</h3>
+        <Button className="ml-auto" disabled={count < 2 || split.isPending}
+          onClick={() => split.mutate({ revision: data.revision, pages })}>
+          {split.isPending ? <Loader2 className="animate-spin" /> : <Scissors />}{t("book.apply", { count })}
+        </Button>
+      </div>
+      <p className="text-sm text-muted-foreground">{t(count < 2 ? "book.single" : "book.hint")}</p>
+      {file.split_source && <p className="rounded-md border border-amber-500 p-2 text-sm">{t("book.replace")}</p>}
+      {split.error && <p role="alert" className="text-destructive">{serverMessage(split.error)}</p>}
+      <div className="grid gap-3 md:grid-cols-[15rem_minmax(0,1fr)]">
+        <nav aria-label={t("book.pages")} className="max-h-40 space-y-1 overflow-y-auto rounded-lg border p-1 md:max-h-[78vh]">
+          {pages.map((page, i) => (
+            <Button key={i} id={"book-page-" + i} variant={index === i ? "default" : "ghost"}
+              aria-current={index === i ? "page" : undefined} onClick={() => select(i)}
+              className={cn("w-full justify-start text-xs", index !== i && (!page.start || page.cut !== null)
+                && "bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-100")}>
+              <span className="w-7 text-right tabular-nums">{i + 1}</span>
+              {t(page.start ? "book.start" : "book.continue")}
+              {page.cut !== null && <span className="ml-auto flex items-center gap-1"><Scissors />{Math.round(page.cut)}%</span>}
+            </Button>
+          ))}
+        </nav>
+        <div className="min-w-0 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" size="icon-sm" aria-label={t("preparation.previous")} disabled={!index}
+              onClick={() => select(index - 1)}><ChevronLeft /></Button>
+            <span className="text-sm tabular-nums">{t("voiceSplit.page", { n: index + 1 })}</span>
+            <Button variant="outline" size="icon-sm" aria-label={t("preparation.next")} disabled={index === pages.length - 1}
+              onClick={() => select(index + 1)}><ChevronRight /></Button>
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox checked={start} disabled={!index || split.isPending} onCheckedChange={(checked) => update({ start: checked })} />
+              {t("book.start")}
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox checked={cut !== null} disabled={split.isPending}
+                onCheckedChange={(checked) => update({ cut: checked ? data.pages[index].cut ?? 50 : null })} />
+              {t("book.cut")}
+            </label>
+          </div>
+          {cut !== null && <label className="flex items-center gap-2 text-sm tabular-nums">
+            {t("preparation.position")}
+            <input type="range" min={5} max={95} step="0.01" value={cut} disabled={split.isPending} className="min-w-0 grow accent-teal-600"
+              onChange={(event) => update({ cut: event.target.valueAsNumber })} />{cut} %
+          </label>}
+          <div className="flex justify-center rounded-lg border bg-muted/50 p-2">
+            <SheetPreview edgeGrip key={index} url={API_BASE_URL + path + "/voice-preview/" + index + "?region=page&revision=" + data.revision}
+              rule={{ ...wholePage, direction: cut === null ? "none" : "horizontal", position: cut ?? 50 }}
+              result={false} onPosition={(position) => update({ cut: position })} onMove={() => {}} />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

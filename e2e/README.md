@@ -13,6 +13,7 @@ python e2e/workflows.py
 
 Set `CHROMIUM_PATH` or `BACKEND_PYTHON` for an existing browser or a separate
 backend environment. Local Tesseract needs English, German, Italian and French.
+The book check groups a continuation, toggles a cut, and verifies the two exported PDFs.
 The script starts its own FastAPI process on loopback port 18345, using temporary
 storage and generated PDFs. It refuses to use an occupied port. It checks draft
 resume from a project card, both confirmation choices, the PDF viewer inside

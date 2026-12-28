@@ -9,7 +9,7 @@ import PieceReview from "./PieceReview";
 import PieceZipStep from "./PieceZipStep";
 import PrepareStep from "./PrepareStep";
 
-/** One part, many pieces: every PDF is a piece with a title of its own. */
+/** One part, many pieces: split books before reading the titles. */
 export default function PiecesWorkflow({ project, files, settings, onSettingsChange }: {
   project: string;
   files: FileInfo[];

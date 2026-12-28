@@ -70,7 +70,7 @@
       },
       "pieces": {
         "title": "One part, many pieces",
-        "text": "Name many PDFs of one instrument. Every PDF is a piece.",
+        "text": "Name individual pieces or split a book into separate pieces.",
         "placeholder": "e.g. Trumpet 1"
       }
     }
@@ -542,9 +542,25 @@
     "loadError": "The folders could not be loaded.",
     "loaded": "File loaded. Choose “Save” to apply it."
   },
+  "book": {
+    "reopen": "Review boundaries",
+    "offer": "Several pieces in this PDF? Find the boundaries and cuts. For a single piece, continue directly to the check.",
+    "detect": "Find pieces",
+    "reading": "Finding piece boundaries",
+    "start": "New piece",
+    "continue": "Continuation",
+    "pages": "Prepared pages",
+    "cut": "Another piece starts below",
+    "hint": "Check the pages in order. Clear “New piece” to continue the previous piece. Drag the cut line into the gap above the second heading.",
+    "single": "Just one piece? Go back and choose “Continue to check”. Otherwise mark the starts or add a cut.",
+    "apply": "Create {{count}} pieces",
+    "replace": "Splitting again keeps reviews of identical pieces in the same position. Replaced versions are archived with their corrections.",
+    "split_one": "{{count}} piece",
+    "split_other": "{{count}} pieces"
+  },
   "pieces": {
     "step": "Check",
-    "empty": "Drop the PDFs of one instrument or a whole folder here. Every PDF is a piece. The originals stay unchanged.",
+    "empty": "Drop individual pieces, books or a whole folder here. The originals stay unchanged.",
     "commonPart": "Instrument and part of all PDFs",
     "commonPartHint": "Applies to all pieces. You can change it for single pieces in the “Check” step.",
     "toReview": "Continue to check",
