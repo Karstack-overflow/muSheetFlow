@@ -146,9 +146,11 @@
     "wholeSheet": "Whole sheet",
     "portrait": "portrait",
     "landscape": "landscape",
-    "moveFrame": "Move the frame in the picture or use the sliders.",
-    "finished": "Finished page:",
-    "finishedFixed": "set in the “ZIP” step"
+    "moveFrame": "Move the frame in the picture to the right place.",
+    "margins": "Set each margin",
+    "pageSize": "Fit to page size",
+    "automaticSize": "Automatic ({{size}})",
+    "pageSizeHint": "Enlarges or reduces the notes to this size without cutting anything off. Applies to the entire project."
   },
   "files": {
     "empty": "Drop a scanned set, single parts or a ZIP here. The originals stay unchanged.",
@@ -396,7 +398,6 @@
     "selectOutputFormat": "Select format",
     "a4Portrait": "Always A4 portrait",
     "a5Landscape": "A5 landscape",
-    "fitA5": "Fit the entire project to 210 × 148 mm. Keeps the current crop.",
     "a4Landscape": "Always A4 landscape",
     "asCropped": "Exactly as cropped",
     "ocrLanguage": "Language of instrument names",

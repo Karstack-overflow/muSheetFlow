@@ -224,7 +224,8 @@ def book(page):
 def church_book(page):
     upload(page, "Hymns", "One part, many pieces", {"Hymns.pdf": pdf("Winter", "Summer")})
     page.get_by_role("tab", name="Prepare", exact=True).click()
-    button(page, "Page size · A5 landscape").click()
+    page.get_by_role("combobox", name="Fit to page size").click()
+    page.get_by_role("option", name="A5 landscape", exact=True).click()
     button(page, "Church book").click()
     apply = button(page, "Use pages (2)")
     number = page.get_by_role("spinbutton", name="Page number")

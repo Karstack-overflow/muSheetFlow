@@ -146,9 +146,11 @@
     "wholeSheet": "Ganzes Blatt",
     "portrait": "hoch",
     "landscape": "quer",
-    "moveFrame": "Verschiebe den Rahmen im Bild oder nutze die Regler.",
-    "finished": "Fertige Seite:",
-    "finishedFixed": "so im Schritt „ZIP“ festgelegt"
+    "moveFrame": "Verschiebe den Rahmen im Bild an die richtige Stelle.",
+    "margins": "Ränder einzeln einstellen",
+    "pageSize": "Auf Seitengrösse anpassen",
+    "automaticSize": "Automatisch ({{size}})",
+    "pageSizeHint": "Vergrössert oder verkleinert die Noten auf diese Grösse, ohne etwas abzuschneiden. Gilt für das ganze Projekt."
   },
   "files": {
     "empty": "Ziehe einen gescannten Satz, einzelne Stimmen oder ein ZIP hierher. Die Originale bleiben unverändert.",
@@ -396,7 +398,6 @@
     "selectOutputFormat": "Format wählen",
     "a4Portrait": "Immer A4 hoch",
     "a5Landscape": "A5 quer",
-    "fitA5": "Für das ganze Projekt auf 210 × 148 mm einpassen. Der Zuschnitt bleibt erhalten.",
     "a4Landscape": "Immer A4 quer",
     "asCropped": "Genau wie zugeschnitten",
     "ocrLanguage": "Sprache der Instrumentennamen",

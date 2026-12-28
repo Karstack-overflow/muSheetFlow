@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cutPosition, finishedFormats, maxMargin, moveFrame, paperFormats, regions, rotateRule, ruleForSheet, setRule, sheetFormat, sheetNumbers, wholePage } from "../src/lib/pdfPreparation.ts";
+import { cutPosition, finishedFormats, maxMargin, moveFrame, outputRatio, paperFormats, regions, rotateRule, ruleForSheet, setRule, sheetFormat, sheetNumbers, wholePage } from "../src/lib/pdfPreparation.ts";
 
 const upright = (count) => Array(count).fill([300, 400]);
 const horizontal = { ...wholePage, direction: "horizontal" };
@@ -80,6 +80,14 @@ test("a scan slightly narrower than A4 still offers A5 landscape", () => {
   assert.equal(paperFormats(cut, scan)[1].active, true);
   assert.deepEqual(finishedFormats(cut, scan), [{ name: "a5", orientation: "landscape" }]);
   assert.ok(!names([420, 595]).some((name) => name.startsWith("a5"))); // The sheet itself is A5.
+});
+
+test("the result has the shape of the exported page", () => {
+  assert.equal(outputRatio("As cropped", 595, 300), undefined);
+  assert.equal(outputRatio("Automatic", 595, 421), 210 / 148);
+  assert.equal(outputRatio("Automatic", 842, 1191), 297 / 420);
+  assert.equal(outputRatio("A5 Landscape", 595, 842), 210 / 148);
+  assert.equal(outputRatio("A4 Portrait", 842, 595), 210 / 297);
 });
 
 test("the whole sheet is upright or landscape as it is turned", () => {

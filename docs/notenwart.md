@@ -38,10 +38,10 @@ Unter **Angaben zum Werk** trägst du Titel, Komponist, Arrangeur, Verlag und Ar
 Enthält jedes Blatt genau eine aufrechte Notenseite, überspringst du diesen Schritt.
 
 1. Oben das PDF wählen. Quer liegende Noten mit **Links** oder **Rechts** aufrichten.
-2. Bei zwei Notenseiten pro Blatt **Oben / unten** oder **Links / rechts** wählen und die Linie in der Vorschau verschieben. Unter **Zuschneiden** nimmst du störende Ränder weg. Liegen kleinere Noten auf einem grossen Scan, wählst du ihr Format, zum Beispiel **A5 quer**, und schiebst den Rahmen im Bild an die richtige Stelle. **Fertige Seite** zeigt, welche Grösse die Noten danach haben.
+2. Bei zwei Notenseiten pro Blatt **Oben / unten** oder **Links / rechts** wählen und die Linie in der Vorschau verschieben. Unter **Zuschneiden** nimmst du störende Ränder weg. Liegen kleinere Noten auf einem grossen Scan, wählst du ihr Format, zum Beispiel **A5 quer**, und schiebst den Rahmen im Bild an die richtige Stelle. Unter **Auf Seitengrösse anpassen** wählst du, auf welche Grösse die Noten vergrössert oder verkleinert werden. Dabei wird nichts abgeschnitten, und die Wahl gilt für das ganze Projekt.
 3. Die Einstellung gilt für alle Blätter. Weicht eines ab, **zuerst** dorthin blättern und **Nur Blatt … anpassen** wählen, zum Beispiel **Nur oben** für ein letztes, halb leeres Blatt.
 4. **Alle übereinander** zeigt sämtliche Blätter gleichzeitig. So siehst du, ob der Zuschnitt irgendwo Noten abschneidet.
-5. Unter **Ergebnis** Ausschnitte und Reihenfolge prüfen.
+5. Unter **Ergebnis** Ausschnitte, Seitengrösse und Reihenfolge prüfen.
 
 **Nur Querformat-Blätter teilen** lässt A4-Seiten in gemischten Sätzen ganz. **Auch für die … anderen PDFs übernehmen** überträgt die Einstellung. Bereits getrennte Stimmen ändern sich erst, wenn du den Satz erneut trennst.
 
