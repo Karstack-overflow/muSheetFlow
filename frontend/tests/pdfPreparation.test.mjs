@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cutPosition, finishedFormats, maxMargin, moveFrame, paperFormats, regions, rotateRule, ruleForSheet, setRule, sheetNumbers, wholePage } from "../src/lib/pdfPreparation.ts";
+import { cutPosition, finishedFormats, maxMargin, moveFrame, paperFormats, regions, rotateRule, ruleForSheet, setRule, sheetFormat, sheetNumbers, wholePage } from "../src/lib/pdfPreparation.ts";
 
 const upright = (count) => Array(count).fill([300, 400]);
 const horizontal = { ...wholePage, direction: "horizontal" };
@@ -68,6 +68,23 @@ test("paper formats cut a larger sheet around the centre of the frame", () => {
   const [a4Portrait] = paperFormats({ ...wholePage, rotation: 90 }, [842, 1191]);
   assert.deepEqual([a4Portrait.name, a4Portrait.orientation, a4Portrait.margins],
     ["a4", "portrait", { left: 25, right: 25, top: 0, bottom: 0 }]);
+});
+
+test("a scan slightly narrower than A4 still offers A5 landscape", () => {
+  const names = (size) => paperFormats(wholePage, size).map(({ name, orientation }) => `${name} ${orientation}`);
+  const scan = [572.56, 772.58]; // 202 mm wide
+  assert.deepEqual(names(scan), ["a5 portrait", "a5 landscape", "a6 portrait", "a6 landscape"]);
+  const a5 = paperFormats(wholePage, scan)[1];
+  assert.deepEqual([a5.margins.left, a5.margins.right], [0, 0]);
+  const cut = { ...wholePage, margins: a5.margins };
+  assert.equal(paperFormats(cut, scan)[1].active, true);
+  assert.deepEqual(finishedFormats(cut, scan), [{ name: "a5", orientation: "landscape" }]);
+  assert.ok(!names([420, 595]).some((name) => name.startsWith("a5"))); // The sheet itself is A5.
+});
+
+test("the whole sheet is upright or landscape as it is turned", () => {
+  assert.deepEqual(sheetFormat(wholePage, [595, 842]), { name: "a4", orientation: "portrait" });
+  assert.deepEqual(sheetFormat({ ...wholePage, rotation: 90 }, [595, 842]), { name: "a4", orientation: "landscape" });
 });
 
 test("the finished page follows the cut", () => {
