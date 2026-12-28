@@ -3,7 +3,7 @@
 Beim Anlegen eines Projekts wählst du, was du vorhast:
 
 - **Ein Stück, viele Stimmen:** ein Werk für die ganze Kapelle. Das beschreibt diese Anleitung.
-- **Eine Stimme, viele Stücke:** viele PDFs eines Instruments, jedes ist ein Stück. Siehe [Eine Stimme, viele Stücke](#eine-stimme-viele-stücke).
+- **Eine Stimme, viele Stücke:** einzelne Stücke und ganze Mappen eines Instruments. Siehe [Eine Stimme, viele Stücke](#eine-stimme-viele-stücke).
 
 Die Wahl gilt für das ganze Projekt und lässt sich später nicht ändern. Projekte aus früheren Versionen gehören zum ersten Weg.
 
@@ -131,14 +131,22 @@ Der Notenschlüssel steht nur im Dateinamen, wenn sich zwei Stimmen sonst nicht 
 
 ## Eine Stimme, viele Stücke
 
-Für einen Ordner mit allen Noten eines Instruments, zum Beispiel alles für die 1. Trompete. Die App schlägt für jedes PDF Titel, Komponist und Arrangeur vor. Du prüfst die Vorschläge und bekommst ein ZIP, in dem jedes PDF nach seinem Titel heisst.
+Für einen Ordner mit allen Noten eines Instruments, zum Beispiel alles für die 1. Trompete. Einzelne PDFs und Mappen dürfen im selben Projekt liegen. Die App schlägt für jedes Stück Titel, Komponist und Arrangeur vor. Du prüfst die Vorschläge und bekommst ein ZIP, in dem jedes PDF nach seinem Titel heisst.
 
 1. **Noten:** **PDF oder ZIP hinzufügen** oder **Ganzen Ordner hinzufügen** wählen. Beim Ordner zählen auch die Unterordner. PDFs, deren Name schon im Projekt vorkommt, werden übersprungen. Kommt ein Name in mehreren Unterordnern vor, erhält er eine Nummer. Oben trägst du Instrument und Stimme einmal für alle ein.
-2. **Vorbereiten:** nur bei quer liegenden Scans, zwei Seiten pro Blatt oder störenden Rändern nötig.
-3. **Prüfen:** Links siehst du den Kopf der ersten Seite, rechts die Angaben. Ein Klick auf das Bild zeigt die ganze Seite.
-4. **ZIP:** Dateinamen ansehen, erstellen, herunterladen.
+2. **Vorbereiten** öffnest du für jedes PDF mit mehreren Stücken. Wähle die Datei und dann **Stücke erkennen**. Bei fertigen Einzelstücken kannst du direkt zu **Prüfen** gehen.
+3. **Prüfen** zeigt für jedes Stück links den Notenkopf, rechts die Angaben. Ein Klick auf das Bild zeigt die ganzen Seiten.
+4. **ZIP** zeigt die Dateinamen vor dem Erstellen. Das ZIP enthält eine PDF pro Stück.
 
-Enthält ein PDF mehrere Stücke, wird es nicht getrennt.
+### Eine Mappe trennen
+
+Drehe die Seiten bei Bedarf zuerst und teile nebeneinander liegende Seiten mit **Links/rechts**. **Stücke erkennen** untersucht die vorbereiteten Seiten und schlägt eine Aufteilung vor. Alle Seiten bleiben in Lesereihenfolge.
+
+- Beginnt die Seite ein Stück, bleibt **Neues Stück** angehakt. Nimm das Häkchen weg, wenn die Seite zum vorigen Stück gehört.
+- Stehen zwei Stücke untereinander, wähle **Unten beginnt ein weiteres Stück**. Ziehe die Linie in den Zwischenraum über dem zweiten Titel oder nutze den Schieberegler. Der obere Teil darf auch eine Folgeseite sein.
+- Kontrolliere besonders die markierten Folgeseiten, Schnitte und schlecht lesbaren Blätter. Mit **Stücke erstellen** übernimmst du alle Grenzen zusammen und wechselst zur Titelprüfung. Ein einzelnes Stück kannst du über **Vorbereiten** und **Weiter zum Prüfen** ungeteilt lassen.
+
+Die Erkennung schlägt höchstens einen waagerechten Schnitt je vorbereiteter Seite vor. Fehlende Kopfzeilen, Liedtexte oder schiefe Scans können zu falschen Vorschlägen führen. Die Grenzen werden erst beim Erstellen übernommen. Das Original bleibt im Projekt und fehlt bewusst im ZIP. Mit **Aufteilung prüfen** öffnest du die zuletzt übernommenen Grenzen, solange sich die Vorbereitung nicht geändert hat. Beim erneuten Trennen ersetzt die App die bisherigen Stücke. Die Angaben identischer Stücke am selben Platz bleiben erhalten. Prüfe geänderte Stücke erneut.
 
 ### Angaben prüfen
 
