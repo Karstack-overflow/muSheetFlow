@@ -100,9 +100,15 @@ export function pageFormat(width: number, height: number) {
   return { name, orientation: width > height ? "landscape" : "portrait" } as const;
 }
 
+const turnedSize = ({ rotation }: PageRule, [width, height]: [number, number]) =>
+  rotation % 180 ? [height, width] as const : [width, height] as const;
+
+/** The paper of the whole sheet as it is turned, before any cut. */
+export const sheetFormat = (rule: PageRule, size: [number, number]) => pageFormat(...turnedSize(rule, size));
+
 /** The different papers of the pages cut from one sheet. */
 export function finishedFormats(rule: PageRule, size: [number, number]) {
-  const [width, height] = rule.rotation % 180 ? [size[1], size[0]] : size;
+  const [width, height] = turnedSize(rule, size);
   const formats = regions(ruleForSheet(rule, size)).parts.map((part) =>
     pageFormat(width * part.width / 100, height * part.height / 100));
   return formats.filter(({ name, orientation }, index) =>
@@ -111,14 +117,16 @@ export function finishedFormats(rule: PageRule, size: [number, number]) {
 
 /** Margins that leave a paper format around the centre of the current frame, for formats smaller than the sheet. */
 export function paperFormats(rule: PageRule, size: [number, number]) {
-  const [width, height] = rule.rotation % 180 ? [size[1], size[0]] : size;
+  const [width, height] = turnedSize(rule, size);
   const { area } = regions({ ...rule, direction: "none", keep: "both" });
   return Object.entries(PAPER).flatMap(([name, [short, long]]) =>
     ([["portrait", short, long], ["landscape", long, short]] as const).flatMap(([orientation, w, h]) => {
-      const across = half(100 - 100 * w * MM / width);
-      const down = half(100 - 100 * h * MM / height);
+      // Scans are often a little narrower than their paper: up to a tenth may be missing on a side.
+      if (width < w * MM * 0.9 || height < h * MM * 0.9) return [];
+      const across = Math.max(0, half(100 - 100 * w * MM / width));
+      const down = Math.max(0, half(100 - 100 * h * MM / height));
       // A scan of the format itself needs no cut, and scans are rarely exact.
-      if (across < 0 || down < 0 || Math.max(across, down) < 3 || Math.max(across, down) > 90) return [];
+      if (Math.max(across, down) < 3 || Math.max(across, down) > 90) return [];
       const left = Math.max(0, Math.min(across, half(area.left + area.width / 2 - (100 - across) / 2)));
       const top = Math.max(0, Math.min(down, half(area.top + area.height / 2 - (100 - down) / 2)));
       return [{

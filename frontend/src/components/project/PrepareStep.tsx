@@ -11,7 +11,7 @@ import { OUTPUT_FORMATS } from "@/lib/constants";
 import { groupFilesBySource, preparedTogether } from "@/lib/projectFiles";
 import { forgetVoiceAnalyses, voiceFilePath } from "@/lib/queries";
 import {
-  finishedFormats, maxMargin, pageFormat, paperFormats, rotateRule, ruleForSheet, setRule, sheetNumbers, wholePage, type PageRule, type Preparation, type PreparationInfo,
+  finishedFormats, maxMargin, paperFormats, rotateRule, ruleForSheet, setRule, sheetFormat, sheetNumbers, wholePage, type PageRule, type Preparation, type PreparationInfo,
 } from "@/lib/pdfPreparation";
 import type { FileInfo, ProjectSettings } from "@/lib/types";
 import { Button } from "../ui/button";
@@ -98,7 +98,7 @@ function RuleEditor({ rule, size, outputFormat, change }: {
         <legend className="float-left mb-2 w-full font-medium">{t("preparation.trim")}</legend>
         <div className="clear-both flex flex-wrap gap-1">
           <Button size="sm" variant={trimmed ? "outline" : "default"} aria-pressed={!trimmed}
-            onClick={() => change({ ...rule, margins: wholePage.margins })}>{t("preparation.wholeSheet")} ({pageFormat(...size).name.toUpperCase()})</Button>
+            onClick={() => change({ ...rule, margins: wholePage.margins })}>{t("preparation.wholeSheet")} ({formatName(sheetFormat(rule, size))})</Button>
           {formats.map(({ name, orientation, margins, active }) => (
             <Button key={name + orientation} size="sm" variant={active ? "default" : "outline"} aria-pressed={active}
               onClick={() => change({ ...rule, margins })}>
