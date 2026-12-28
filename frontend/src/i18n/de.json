@@ -395,6 +395,8 @@
     "outputFormat": "Seitengrösse",
     "selectOutputFormat": "Format wählen",
     "a4Portrait": "Immer A4 hoch",
+    "a5Landscape": "A5 quer",
+    "fitA5": "Für das ganze Projekt auf 210 × 148 mm einpassen. Der Zuschnitt bleibt erhalten.",
     "a4Landscape": "Immer A4 quer",
     "asCropped": "Genau wie zugeschnitten",
     "ocrLanguage": "Sprache der Instrumentennamen",
@@ -543,6 +545,13 @@
     "loaded": "Datei geladen. Mit „Speichern“ übernimmst du sie."
   },
   "book": {
+    "church": "Kirchenbuch",
+    "applyPages": "{{count}} Seiten übernehmen",
+    "numberHint": "Jede vorbereitete Seite bleibt zusammen. Die Nummern folgen der Scanreihenfolge. Prüfe handschriftliche Nummern und passe sie bei Bedarf an. Titel kannst du danach ändern.",
+    "invalid": "Vergib jede Seitenzahl von 1 bis 99999 nur einmal.",
+    "pageTitle": "Kirchenbuch Seite {{n}}",
+    "number": "Seitenzahl",
+    "renumber": "Ab hier fortlaufend nummerieren",
     "reopen": "Aufteilung prüfen",
     "offer": "Mehrere Stücke in diesem PDF? Lass die Anfänge und Schnitte vorschlagen. Bei einem einzelnen Stück kannst du direkt zum Prüfen weitergehen.",
     "detect": "Stücke erkennen",

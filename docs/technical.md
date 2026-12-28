@@ -293,6 +293,25 @@ the field uses `parts`, and saving the settings never changes the choice. In a `
 project loose pieces and books can coexist. The shared `part` setting applies unless a
 PDF has an assignment in `.voice-assignments/`.
 
+**Church book**. In Prepare, choose Church book for a PDF with several hymns on a page.
+The numbered mode of `analyze-book?numbered=true` skips heading detection and numbers
+the prepared pages from 1 in reading order. Explicit preparation cuts still apply.
+Handwritten numbers are not read. Edit a number and use **Renumber from here** to
+continue from that number, or correct individual pages. Each positive integer up
+to 99999 can occur once per book. Reopening the same layout restores the numbers.
+
+The reviewed `numbers` array goes to `split-book` with the page boundaries.
+One PDF is created per prepared page. The filename prefix is stored separately
+from the editable title in `.piece-details/`. For example, changing the title of
+`07 - Kirchenbuch Seite 7.pdf` to `Largo` produces `07 - Largo.pdf`. The usual
+collision handling applies across books. Replacing a split preserves manual
+titles for identical pages at the same position.
+
+**A5 landscape** is a project-wide output size available in Prepare and ZIP.
+It enables page processing in the pieces workflow. Pages are scaled proportionally
+to 210 × 148 mm with white padding, independently of the scan width. Review the
+other processing options before export, especially automatic cropping.
+
 **Books** (`core/piece_split.py`). In Prepare, `POST /projects/{p}/files/{f}/analyze-book`
 applies the current preparation to an in-memory copy. Horizontal strokes locate staves.
 The detector checks the heading area and wide gaps between systems for a new heading,

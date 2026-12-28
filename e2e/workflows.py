@@ -221,6 +221,28 @@ def book(page):
     expect(button(queue, "2 Continuation")).to_be_visible()
 
 
+def church_book(page):
+    upload(page, "Hymns", "One part, many pieces", {"Hymns.pdf": pdf("Winter", "Summer")})
+    page.get_by_role("tab", name="Prepare", exact=True).click()
+    button(page, "Page size · A5 landscape").click()
+    button(page, "Church book").click()
+    apply = button(page, "Use pages (2)")
+    number = page.get_by_role("spinbutton", name="Page number")
+    number.fill("2")
+    expect(apply).to_be_disabled()
+    button(page, "Renumber from here").click()
+    apply.click()
+    expect(page.get_by_label("Title", exact=True).first).to_have_value("Kirchenbuch Seite 2")
+    button(page, "Continue to the ZIP").click()
+    button(page, "Create ZIP").click()
+    with download(page) as archive:
+        assert archive.namelist() == ["02 - Kirchenbuch Seite 2.pdf", "03 - Kirchenbuch Seite 3.pdf"]
+        for name in archive.namelist():
+            with pymupdf.open(stream=archive.read(name)) as doc:
+                assert len(doc) == 1
+                assert (round(doc[0].rect.width), round(doc[0].rect.height)) == (595, 420)
+
+
 def main():
     static = ROOT / "frontend/dist"
     if not (static / "index.html").exists():
@@ -240,6 +262,8 @@ def main():
             page = browser.new_page(locale="en-US")
             page.set_default_timeout(60000)
             try:
+                church_book(page)
+                print("Numbered church book passed")
                 book(page)
                 print("Part book passed")
                 parts(page, Path(data))

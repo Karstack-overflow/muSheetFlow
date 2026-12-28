@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
 
 from core.pdf_preparation import Preparation, ReviewSource, StaleReview, preparation_path
-from core.piece_details import piece_details_path
+from core.piece_details import load_piece_details, number_book_page, piece_details_path
 from core.voice_drafts import voice_draft_path
 from core.project_files import mark_split_source, pdf_filename, project_voice_lock, split_source_marker
 from core.voice_assignments import load_voice_record, voice_assignment_path
@@ -63,6 +63,13 @@ def replace_voice_split(project_path, source, groups, *, source_revision=None, b
                          if _same_piece(project, staging, name)}
             previous = [name for name in previous if name not in unchanged]
 
+        numbered = book and book.numbers is not None
+        if numbered:
+            width = max(2, len(str(max(book.numbers))))
+            for name, number in zip(created, book.numbers, strict=True):
+                prior = load_piece_details(project / name) if name in unchanged else None
+                number_book_page(staging / name, number, width, prior)
+
         archived = []
         published = []
         archive = None
@@ -85,6 +92,15 @@ def replace_voice_split(project_path, source, groups, *, source_revision=None, b
 
             voice_assignment_path(project, source).parent.mkdir(exist_ok=True)
             for filename in created:
+                if numbered:
+                    target = piece_details_path(project / filename)
+                    target.parent.mkdir(exist_ok=True)
+                    if target.exists():
+                        backup = staging / (filename + ".previous.json")
+                        target.rename(backup)
+                        archived.append((backup, target))
+                    os.link(piece_details_path(staging / filename), target)
+                    published.append(target)
                 if filename in unchanged:
                     continue
                 for target in (project / filename, voice_assignment_path(project, filename)):

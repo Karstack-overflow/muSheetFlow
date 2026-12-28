@@ -511,7 +511,7 @@ def _pieces_project(project_name: str) -> Path:
 
 
 @app.post("/projects/{project_name}/files/{filename}/analyze-book")
-def analyze_piece_book(project_name: str, filename: str, progress_id: UUID | None = None):
+def analyze_piece_book(project_name: str, filename: str, progress_id: UUID | None = None, numbered: bool = False):
     _pieces_project(project_name)
     path = _project_pdf(project_name, filename)
     key = (project_name, filename, progress_id)
@@ -521,7 +521,7 @@ def analyze_piece_book(project_name: str, filename: str, progress_id: UUID | Non
             _voice_progress[key] = {"phase": "book", "done": done, "total": total}
 
     try:
-        return analyze_book(path, ReviewSource.load(path), report)
+        return analyze_book(path, ReviewSource.load(path), report, numbered=numbered)
     finally:
         _voice_progress.pop(key, None)
 
@@ -552,6 +552,7 @@ def _plan_project_pieces(project: Path):
         part = load_confirmed_assignment(project, path.name) or common or {}
         pieces.append({
             "source": path.name, "revision": piece_source(path).revision,
+            **({"prefix": details.prefix} if details.prefix else {}),
             "instrument": part.get("instrument", ""), "voice": part.get("voice", ""),
             **{name: details.value(name) for name in ("title", "composer", "arranger")},
         })

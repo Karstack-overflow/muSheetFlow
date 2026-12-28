@@ -20,7 +20,8 @@ def plan_pieces(pieces):
     entries = []
     for piece in pieces:
         part = " ".join(filter(None, (piece["instrument"], piece["voice"])))
-        entries.append({**piece, "part": part, "stem": safe_component(piece["title"] or Path(piece["source"]).stem, "PDF")})
+        title = piece["title"] or Path(piece["source"]).stem
+        entries.append({**piece, "part": part, "stem": safe_component(piece.get("prefix", "") + title, "PDF")})
     unique_stems(entries, ("part",))
     for entry in entries:
         entry["path"] = f"{entry.pop('stem')}.pdf"

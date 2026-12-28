@@ -13,9 +13,10 @@ import { Progress, ProgressLabel } from "../ui/progress";
 import SheetPreview from "./SheetPreview";
 
 type Boundary = { start: boolean; cut: number | null };
-type Book = { revision: string; pages: Boundary[] };
+type Book = { revision: string; pages: Boundary[]; numbers?: number[] | null };
 
-export default function PieceBook({ project, file, onBack, onDone }: {
+export default function PieceBook({ project, file, numbered, onBack, onDone }: {
+  numbered: boolean;
   project: string; file: FileInfo; onBack: () => void; onDone: () => void;
 }) {
   const { t } = useTranslation();
@@ -24,13 +25,14 @@ export default function PieceBook({ project, file, onBack, onDone }: {
   const path = voiceFilePath(project, file.filename);
   const [index, setIndex] = useState(0);
   const [changes, setChanges] = useState<Boundary[]>();
+  const [editedNumbers, setNumbers] = useState<number[]>();
   const { data, error } = useQuery({
-    queryKey: ["book", project, file.filename, id],
-    queryFn: async () => (await api.post<Book>(path + "/analyze-book?progress_id=" + id)).data,
+    queryKey: ["book", project, file.filename, numbered, id],
+    queryFn: async () => (await api.post<Book>(path + `/analyze-book?progress_id=${id}&numbered=${numbered}`)).data,
     retry: false, staleTime: Infinity, gcTime: 0,
   });
   const { data: progress } = useQuery({
-    ...voiceAnalysisProgressOptions(project, file.filename, id), enabled: !data && !error,
+    ...voiceAnalysisProgressOptions(project, file.filename, id), enabled: !numbered && !data && !error,
   });
   const split = useMutation({
     mutationFn: (book: Book) => api.post(path + "/split-book", book),
@@ -54,6 +56,11 @@ export default function PieceBook({ project, file, onBack, onDone }: {
 
   const pages = changes ?? data.pages;
   const count = pages.reduce((sum, p) => sum + Number(p.start) + Number(p.cut !== null), 0);
+  const numbers = editedNumbers ?? data.numbers;
+  const valid = numbered
+    ? numbers?.length === pages.length && new Set(numbers).size === pages.length
+      && numbers.every((n) => Number.isInteger(n) && n >= 1 && n <= 99999)
+    : count >= 2;
   const { start, cut } = pages[index];
   const update = (patch: Partial<Boundary>) =>
     setChanges(pages.map((page, i) => i === index ? { ...page, ...patch } : page));
@@ -66,12 +73,13 @@ export default function PieceBook({ project, file, onBack, onDone }: {
       <div className="flex flex-wrap items-center gap-2">
         {back}
         <h3 className="min-w-0 font-medium wrap-anywhere">{file.filename}</h3>
-        <Button className="ml-auto" disabled={count < 2 || split.isPending}
-          onClick={() => split.mutate({ revision: data.revision, pages })}>
-          {split.isPending ? <Loader2 className="animate-spin" /> : <Scissors />}{t("book.apply", { count })}
+        <Button className="ml-auto" disabled={!valid || split.isPending}
+          onClick={() => split.mutate({ revision: data.revision, pages, numbers })}>
+          {split.isPending ? <Loader2 className="animate-spin" /> : <Scissors />}{t(numbered ? "book.applyPages" : "book.apply", { count })}
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">{t(count < 2 ? "book.single" : "book.hint")}</p>
+      <p className="text-sm text-muted-foreground">{t(numbered ? "book.numberHint" : count < 2 ? "book.single" : "book.hint")}</p>
+      {numbered && !valid && <p role="alert" className="text-destructive">{t("book.invalid")}</p>}
       {file.split_source && <p className="rounded-md border border-amber-500 p-2 text-sm">{t("book.replace")}</p>}
       {split.error && <p role="alert" className="text-destructive">{serverMessage(split.error)}</p>}
       <div className="grid gap-3 md:grid-cols-[15rem_minmax(0,1fr)]">
@@ -82,7 +90,7 @@ export default function PieceBook({ project, file, onBack, onDone }: {
               className={cn("w-full justify-start text-xs", index !== i && (!page.start || page.cut !== null)
                 && "bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-100")}>
               <span className="w-7 text-right tabular-nums">{i + 1}</span>
-              {t(page.start ? "book.start" : "book.continue")}
+              {numbers ? t("book.pageTitle", { n: numbers[i] }) : t(page.start ? "book.start" : "book.continue")}
               {page.cut !== null && <span className="ml-auto flex items-center gap-1"><Scissors />{Math.round(page.cut)}%</span>}
             </Button>
           ))}
@@ -94,15 +102,28 @@ export default function PieceBook({ project, file, onBack, onDone }: {
             <span className="text-sm tabular-nums">{t("voiceSplit.page", { n: index + 1 })}</span>
             <Button variant="outline" size="icon-sm" aria-label={t("preparation.next")} disabled={index === pages.length - 1}
               onClick={() => select(index + 1)}><ChevronRight /></Button>
-            <label className="flex items-center gap-2 text-sm">
-              <Checkbox checked={start} disabled={!index || split.isPending} onCheckedChange={(checked) => update({ start: checked })} />
-              {t("book.start")}
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              <Checkbox checked={cut !== null} disabled={split.isPending}
-                onCheckedChange={(checked) => update({ cut: checked ? data.pages[index].cut ?? 50 : null })} />
-              {t("book.cut")}
-            </label>
+            {numbers ? <>
+              <label className="flex items-center gap-2 text-sm">
+                {t("book.number")}
+                <input className="w-24 rounded-md border p-2" type="number" min={1} max={99999}
+                  disabled={split.isPending} value={numbers[index] || ""}
+                  onChange={(e) => setNumbers(numbers.map((n, i) => i === index ? Number(e.target.value) : n))} />
+              </label>
+              <Button variant="outline" disabled={!numbers[index] || split.isPending}
+                onClick={() => setNumbers(numbers.map((n, i) => i > index ? numbers[index] + i - index : n))}>
+                {t("book.renumber")}
+              </Button>
+            </> : <>
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox checked={start} disabled={!index || split.isPending} onCheckedChange={(checked) => update({ start: checked })} />
+                {t("book.start")}
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox checked={cut !== null} disabled={split.isPending}
+                  onCheckedChange={(checked) => update({ cut: checked ? data.pages[index].cut ?? 50 : null })} />
+                {t("book.cut")}
+              </label>
+            </>}
           </div>
           {cut !== null && <label className="flex items-center gap-2 text-sm tabular-nums">
             {t("preparation.position")}
