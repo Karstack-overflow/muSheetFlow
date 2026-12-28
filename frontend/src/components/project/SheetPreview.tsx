@@ -1,15 +1,19 @@
 import { useRef, useState, type PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { GripHorizontal, GripVertical, Loader2 } from "lucide-react";
-import { cutPosition, moveFrame, regions, type PageRule } from "@/lib/pdfPreparation";
+import { cutPosition, moveFrame, outputRatio, regions, type PageRule } from "@/lib/pdfPreparation";
 import { cn } from "@/lib/utils";
 
-export default function SheetPreview({ url, rule, first, result, edgeGrip, onPosition, onMove }: {
+export default function SheetPreview({ url, rule, first, result, outputFormat = "As cropped", size = [1, 1], edgeGrip, onPosition, onMove }: {
   url: string;
   rule: PageRule;
   /** Number of the first page on the sheet, or nothing while all sheets are shown at once. */
   first?: number;
   result: boolean;
+  /** Page size of the export, shown in the result. */
+  outputFormat?: string;
+  /** Width and height of the original sheet. */
+  size?: [number, number];
   /** Keep the centre of a book heading readable while moving the line. */
   edgeGrip?: boolean;
   onPosition: (position: number) => void;
@@ -90,16 +94,21 @@ export default function SheetPreview({ url, rule, first, result, edgeGrip, onPos
       </div>
       {result && loaded && (
         <div className="flex w-full flex-col gap-4 self-start">
-          {parts.map(({ left, top, width, height }, i) => (
-            <figure key={i} className="space-y-1">
+          {parts.map(({ left, top, width, height }, i) => {
+            const [sheetWidth, sheetHeight] = rule.rotation % 180 ? [size[1], size[0]] : size;
+            const cut = ratio * width / height;
+            const page = outputRatio(outputFormat, sheetWidth * width / 100, sheetHeight * height / 100) ?? cut;
+            return <figure key={i} className="space-y-1">
               <figcaption className="text-center text-xs font-medium">{t("voiceSplit.page", { n: (first ?? 1) + i })}</figcaption>
-              <div className="relative mx-auto overflow-hidden rounded-sm bg-white shadow-md"
-                style={{ aspectRatio: ratio * width / height, maxWidth: 55 * ratio * width / height + "vh" }}>
-                <img alt={t("voiceSplit.page", { n: (first ?? 1) + i })} src={url} className="absolute max-w-none"
-                  style={{ width: 10000 / width + "%", left: -100 * left / width + "%", top: -100 * top / height + "%" }} />
+              <div className="mx-auto flex items-center justify-center overflow-hidden rounded-sm bg-white shadow-md"
+                style={{ aspectRatio: page, maxWidth: 55 * page + "vh" }}>
+                <div className="relative overflow-hidden" style={{ aspectRatio: cut, width: Math.min(100, 100 * cut / page) + "%" }}>
+                  <img alt={t("voiceSplit.page", { n: (first ?? 1) + i })} src={url} className="absolute max-w-none"
+                    style={{ width: 10000 / width + "%", left: -100 * left / width + "%", top: -100 * top / height + "%" }} />
+                </div>
               </div>
-            </figure>
-          ))}
+            </figure>;
+          })}
         </div>
       )}
     </>

@@ -88,7 +88,7 @@ export function moveFrame({ margins: { top, bottom, left, right } }: PageRule, d
   return { left: x, right: left + right - x, top: y, bottom: top + bottom - y };
 }
 
-const PAPER = { a4: [210, 297], a5: [148, 210], a6: [105, 148] } as const;
+const PAPER = { a3: [297, 420], a4: [210, 297], a5: [148, 210], a6: [105, 148] } as const;
 const MM = 72 / 25.4;
 
 /** The paper of a finished page. Same rule as page_format in the backend. */
@@ -96,7 +96,7 @@ export function pageFormat(width: number, height: number) {
   const [short, long] = [width / MM, height / MM].sort((a, b) => a - b);
   const fits = ([w, h]: readonly [number, number], tolerance: number) => short <= w * tolerance && long <= h * tolerance;
   const name = fits(PAPER.a6, 1.05) ? "a6" : fits(PAPER.a5, 1.05) ? "a5"
-    : !fits(PAPER.a4, 1.2) && fits([297, 420], 1.2) ? "a3" : "a4";
+    : !fits(PAPER.a4, 1.2) && fits(PAPER.a3, 1.2) ? "a3" : "a4";
   return { name, orientation: width > height ? "landscape" : "portrait" } as const;
 }
 
@@ -105,6 +105,16 @@ const turnedSize = ({ rotation }: PageRule, [width, height]: [number, number]) =
 
 /** The paper of the whole sheet as it is turned, before any cut. */
 export const sheetFormat = (rule: PageRule, size: [number, number]) => pageFormat(...turnedSize(rule, size));
+
+/** Width divided by height of an exported page, or nothing when it keeps its own size. Same rule as fit_to_page in the backend. */
+export function outputRatio(outputFormat: string, width: number, height: number) {
+  if (outputFormat === "As cropped") return undefined;
+  const { name, orientation } = pageFormat(width, height);
+  const [short, long] = outputFormat === "Automatic" ? PAPER[name] : outputFormat.startsWith("A5") ? PAPER.a5 : PAPER.a4;
+  // Without an orientation of its own, the format follows each page.
+  const landscape = outputFormat.includes(" ") ? outputFormat.endsWith("Landscape") : orientation === "landscape";
+  return landscape ? long / short : short / long;
+}
 
 /** The different papers of the pages cut from one sheet. */
 export function finishedFormats(rule: PageRule, size: [number, number]) {
@@ -119,7 +129,8 @@ export function finishedFormats(rule: PageRule, size: [number, number]) {
 export function paperFormats(rule: PageRule, size: [number, number]) {
   const [width, height] = turnedSize(rule, size);
   const { area } = regions({ ...rule, direction: "none", keep: "both" });
-  return Object.entries(PAPER).flatMap(([name, [short, long]]) =>
+  const { a4, a5, a6 } = PAPER;
+  return Object.entries({ a4, a5, a6 }).flatMap(([name, [short, long]]) =>
     ([["portrait", short, long], ["landscape", long, short]] as const).flatMap(([orientation, w, h]) => {
       // Scans are often a little narrower than their paper: up to a tenth may be missing on a side.
       if (width < w * MM * 0.9 || height < h * MM * 0.9) return [];

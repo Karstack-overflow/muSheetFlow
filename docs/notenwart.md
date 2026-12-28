@@ -38,10 +38,10 @@ Unter **Angaben zum Werk** trägst du Titel, Komponist, Arrangeur, Verlag und Ar
 Enthält jedes Blatt genau eine aufrechte Notenseite, überspringst du diesen Schritt.
 
 1. Oben das PDF wählen. Quer liegende Noten mit **Links** oder **Rechts** aufrichten.
-2. Bei zwei Notenseiten pro Blatt **Oben / unten** oder **Links / rechts** wählen und die Linie in der Vorschau verschieben. Unter **Zuschneiden** nimmst du störende Ränder weg. Liegen kleinere Noten auf einem grossen Scan, wählst du ihr Format, zum Beispiel **A5 quer**, und schiebst den Rahmen im Bild an die richtige Stelle. **Fertige Seite** zeigt, welche Grösse die Noten danach haben.
-3. Die Einstellung gilt für alle Blätter. Weicht eines ab, **zuerst** dorthin blättern und **Nur Blatt … anpassen** wählen, zum Beispiel **Nur oben** für ein letztes, halb leeres Blatt.
+2. Bei zwei Notenseiten pro Blatt **Oben / unten** oder **Links / rechts** wählen und die Linie in der Vorschau verschieben. Unter **Zuschneiden** nimmst du störende Ränder weg. Liegen kleinere Noten auf einem grossen Scan, wählst du Grösse und Ausrichtung, zum Beispiel **A5** und **Querformat**, und schiebst den Rahmen im Bild an die richtige Stelle. **Fertige Seite** zeigt, wie gross die Seiten im ZIP werden. Mit **Ändern** wählst du, auf welche Grösse die Noten vergrössert oder verkleinert werden. Dabei wird nichts abgeschnitten, jede Seite bleibt hoch oder quer, und die Wahl gilt für das ganze Projekt.
+3. Oben rechts steht, wofür die Einstellungen gelten. Normal ist **Alle Blätter**. Weicht eines ab, blätterst du dorthin und wählst **Nur dieses Blatt**, zum Beispiel für **Nur oben** bei einem letzten, halb leeren Blatt. Mit **Alle Blätter** gilt für das Blatt wieder dasselbe wie für die anderen.
 4. **Alle übereinander** zeigt sämtliche Blätter gleichzeitig. So siehst du, ob der Zuschnitt irgendwo Noten abschneidet.
-5. Unter **Ergebnis** Ausschnitte und Reihenfolge prüfen.
+5. Unter **Ergebnis** Ausschnitte, Seitengrösse und Reihenfolge prüfen.
 
 **Nur Querformat-Blätter teilen** lässt A4-Seiten in gemischten Sätzen ganz. **Auch für die … anderen PDFs übernehmen** überträgt die Einstellung. Bereits getrennte Stimmen ändern sich erst, wenn du den Satz erneut trennst.
 
@@ -109,7 +109,7 @@ Fehlt beim Speichern eine Stimme in der Liste oder passt ein PDF nicht zur Stimm
 
 Die Seitengrösse musst du nicht noch einmal einstellen. **Automatisch (wie vorbereitet)** übernimmt sie aus dem Schritt **Vorbereiten**: Ein halbes A3 wird A4, ein halbes A4 wird A5 quer. Etwas grössere Noten wie Konzertformat kommen auf A4.
 
-Unter **Darstellung der Noten** stellst du bei Bedarf Seitengrösse, Kontrast und Qualität ein. **Immer A4 hoch** oder **Immer A4 quer** vergrössert kleine Noten auf A4. **Genau wie zugeschnitten** übernimmt den Ausschnitt ohne Anpassung. Projekte aus früheren Versionen behalten ihre bisherige Einstellung. Mit **Neu verarbeiten** werden die Stimmen neu berechnet.
+Unter **Darstellung der Noten** stellst du bei Bedarf Seitengrösse, Kontrast und Qualität ein. **Immer A4** oder **Immer A5**, jeweils hoch oder quer, bringt alle Seiten in dieselbe Ausrichtung. **A4** und **A5** ohne Zusatz lassen jede Seite hoch oder quer, wie sie vorbereitet ist. **Genau wie zugeschnitten** übernimmt den Ausschnitt ohne Anpassung. Projekte aus früheren Versionen behalten ihre bisherige Einstellung. Mit **Neu verarbeiten** werden die Stimmen neu berechnet.
 
 Für digitale Vorlagen wähle **Genau wie zugeschnitten** und schalte alle Bildkorrekturen einschliesslich Leerseitenentfernung aus. Entferne gegebenenfalls alte Dreh-, Teilungs- und Zuschnitteinstellungen. Dadurch bleiben Vektoren, Text und Anmerkungen erhalten. Reine Scans erhalten in diesem Fall keine neue Textebene. Der Zuschnitt in der Vorbereitung kann Inhalte nur ausblenden. Verwende ihn nie zum Schwärzen vertraulicher Angaben. Bei aktiver Bildbearbeitung bleiben farbige Markierungen auch mit Auto-Kontrast farbig, werden aber ins Seitenbild eingebettet.
 
@@ -152,7 +152,7 @@ Die Erkennung schlägt höchstens einen waagerechten Schnitt je vorbereiteter Se
 
 Zuerst kommen Stücke ohne Titel, dann solche mit unsicheren Angaben, dann solche mit leeren Feldern. Unter einem unsicheren Feld steht der Grund. Manchmal steht dort auch eine zweite Möglichkeit, die du mit einem Klick übernimmst.
 
-- Der **Dateiname** hilft, Lesefehler im Titel zu finden: Liest die App „SCHONE ZEIT“ und die Datei heisst „Schöne Zeit.pdf“, fragt sie nach. Von selbst trägt sie den Dateinamen nie als Titel ein.
+- Der **Dateiname** hilft, Lesefehler im Titel zu finden: Liest die App „SCHONE ZEIT“ und die Datei heisst „Schöne Zeit.pdf“, fragt sie nach. Findet sie gar keinen Titel, bietet sie den Dateinamen zum Übernehmen an. Von selbst trägt sie ihn nie ein.
 - **Komponisten und Arrangeure**, die du schon bestätigt hast, schlägt die App beim Tippen wieder vor, auch aus anderen Projekten. Ist ein gelesener Name fast gleich, fragt sie nach. Löschst du das Stück oder das Projekt, ist auch sein Name nicht mehr in der Liste.
 
 - Ein Feld speichert, sobald du es verlässt oder die Eingabetaste drückst.
@@ -162,12 +162,31 @@ Zuerst kommen Stücke ohne Titel, dann solche mit unsicheren Angaben, dann solch
 
 Die App liest nur, was auf der Seite und in den Angaben des PDFs steht. Sie sucht nichts im Internet. Steht nichts Verlässliches da, bleibt das Feld leer. Auch ein Vorschlag ohne Hinweis kann falsch sein, vor allem bei verzierter Schrift, Handschrift und blassen Scans. Vergleiche ihn deshalb mit dem Bild.
 
+### Nummern und Inhaltsverzeichnis
+
+Unter **Nr. oder Seite** trägst du ein, wo das Stück in deiner Mappe steht, zum Beispiel `7` oder `2-3`. Die Nummer kommt vor den Dateinamen: `07 - Largo.pdf`. So bleiben die Stücke auch auf dem Tablet in der richtigen Reihenfolge.
+
+Hast du ein Inhaltsverzeichnis, musst du die Nummern nicht einzeln eintippen. Wähle **Mit Liste abgleichen** und füge die Liste ein oder lade sie als PDF mit Text oder als Textdatei. Pro Zeile stehen eine Nummer und ein Titel. Die App zeigt dann:
+
+- welche Stücke aus der Liste in deinen Noten fehlen
+- welche PDFs nicht in der Liste stehen
+- welche Nummer zu welchem PDF passt
+
+Nimm das Häkchen weg, wo die Zuordnung nicht stimmt. Erst mit dem Übernehmen ändert sich etwas. Sicher gelesene und bestätigte Titel bleiben, leere und unsichere kommen aus der Liste.
+
 ### Was im ZIP steht
 
 - Jedes Stück heisst wie sein Titel. Haben zwei Stücke den gleichen Titel, ergänzt die App das Instrument oder eine Nummer. Zeichen, die in Dateinamen nicht erlaubt sind, werden zu `_`.
 - Ohne Titel behält ein Stück seinen bisherigen Dateinamen.
 - Titel, Komponist und Arrangeur stehen in den PDF-Angaben. Programme wie MobileSheets können Titel und Komponist beim Import übernehmen. Für den Arrangeur gibt es in PDFs kein übliches Feld, darum zeigen ihn viele Programme nicht an.
 - Die Seiten bleiben, wie du sie hochgeladen und vorbereitet hast. Für schiefe oder blasse Scans setzt du das Häkchen bei **Seiten gerade richten und aufbereiten**. Das dauert länger.
+- **Gesamt-PDF dazulegen** ergänzt ein PDF mit allen Stücken hintereinander und einem Lesezeichen für jedes Stück. Nummerierte Stücke kommen zuerst.
+
+### Schmutzige Scans reinigen
+
+**Flecken entfernen und Noten glätten** hilft bei reinen Schwarz-Weiss-Scans mit Schmutz, Grieseln und ausgefransten Kanten. Du findest es im Schritt **ZIP** bei den Bildeinstellungen, bei Stücken erst nach **Seiten gerade richten und aufbereiten**. Es ist ausgeschaltet, bis du es wählst, und dauert einige Sekunden pro Seite. Farb- und Graustufen-Scans bleiben davon unberührt.
+
+Die App kann Schmutz und kleine Punkte nicht immer unterscheiden. War ein Stück stark verschmutzt, nennt die App es nach dem Erstellen. Ein Klick darauf zeigt den Scan und die gereinigte Seite im Wechsel. Vergleiche dort besonders Punktierungen und Staccato. Hast du das Papier noch, ist ein neuer Scan in Graustufen besser. Das Original bleibt immer unverändert.
 
 ## Später etwas korrigieren
 

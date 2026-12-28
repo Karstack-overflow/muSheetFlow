@@ -291,6 +291,8 @@ class PieceProjectTests(unittest.TestCase):
         self.assertEqual(entries["100 - Evening.pdf"].metadata["title"], "Evening")
         self.enter(second, title="")
         self.assertEqual(self.pieces()[second]["export_name"], "100 - Kirchenbuch Seite 100.pdf")
+        self.enter(second, number="12")
+        self.assertEqual(self.pieces()[second]["export_name"], "012 - Kirchenbuch Seite 12.pdf")
         self.assertEqual((self.project / "Book.pdf").read_bytes(), original)
 
     def test_numbered_book_accepts_one_page_and_respects_preparation(self):
@@ -305,6 +307,43 @@ class PieceProjectTests(unittest.TestCase):
         self.assertEqual(self.client.post(path + "/split-book", json=plan).status_code, 409)
         updated = self.client.post(path + "/analyze-book?numbered=true").json()
         self.assertEqual(updated["numbers"], [1, 2])
+
+    def test_numbers_go_before_the_title_and_one_pdf_can_hold_everything(self):
+        self.create()
+        self.upload(a=piece(PART, title("Evening")), b=piece(PART, title("Morning"), pages=2), c=piece(PART, title("Noon")))
+        self.client.post("/projects/Trompete/pieces/recognition")
+        self.enter("a.pdf", number="10c")
+        self.assertEqual(self.client.put("/projects/Trompete/pieces", json={
+            "b.pdf": {"number": "2-3", "title": "Sunrise"}, "c.pdf": {"number": "7", "title": ""}}).status_code, 200)
+        self.assertEqual({name: item["export_name"] for name, item in self.pieces().items()}, {
+            "a.pdf": "10c - Evening.pdf", "b.pdf": "02-03 - Sunrise.pdf", "c.pdf": "07 - Trompete Seite 7.pdf"})
+        self.client.post("/projects/Trompete/files/a.pdf/piece/confirmation")
+        self.assertEqual(self.pieces()["a.pdf"]["number"], "10c")
+        for invalid in ("x", "1 - 2", "../1", "123456"):
+            self.assertEqual(self.client.put("/projects/Trompete/files/a.pdf/piece", json={"number": invalid}).status_code, 422)
+
+        entries = self.unzip(self.export(combined_pdf=True))
+        self.assertEqual(entries["07 - Trompete Seite 7.pdf"].metadata["title"], "Trompete Seite 7")
+        book = entries["Trompete komplett.pdf"]
+        self.assertEqual(book.get_toc(), [[1, "02-03 - Sunrise", 1], [1, "07 - Trompete Seite 7", 3], [1, "10c - Evening", 4]])
+        self.assertIn("Noon", book[2].get_text())
+        self.enter("a.pdf", number="")
+        self.assertEqual(self.pieces()["a.pdf"]["export_name"], "Evening.pdf")
+
+    def test_a_list_numbers_the_pieces_and_shows_what_is_missing(self):
+        self.create()
+        self.upload(a=piece(PART, title("Evening Song")), b=piece(PART, title("Winter Tale")))
+        self.client.post("/projects/Trompete/pieces/recognition")
+        listed = fitz.open()
+        listed.new_page().insert_text((50, 50), "1 Evening Song\n2 Lost March")
+        for content, expected in ((listed.tobytes(), 200), ("1 Grüße".encode("cp1252"), 200), (fitz.open().new_page().parent.tobytes(), 422)):
+            answer = self.client.post("/projects/Trompete/pieces/list-text", files={"file": ("list", content)})
+            self.assertEqual(answer.status_code, expected, answer.text)
+        match = self.client.post("/projects/Trompete/pieces/list", json={"text": "1 Evening Song\n2 Lost March"}).json()
+        self.assertEqual(match, {"entries": [
+            {"number": "1", "title": "Evening Song", "pieces": [{"filename": "a.pdf", "title": "Evening Song"}]},
+            {"number": "2", "title": "Lost March", "pieces": []}], "unlisted": ["b.pdf"]})
+        self.assertEqual(self.pieces()["a.pdf"]["number"], "")  # Comparing changes nothing.
 
     def test_book_and_loose_piece_share_one_review_and_zip(self):
         self.create()

@@ -50,6 +50,10 @@ test("a ZIP is outdated when details or the look of its pages changed", () => {
   assert.equal(zipOutdated(job, { ...settings, process_pages: true }, "a"), true);
   const drawn = { ...job, page_settings: { ...page_settings, process_pages: true } };
   assert.equal(zipOutdated(drawn, { ...settings, process_pages: true, jpeg_quality: 50 }, "a"), true);
+  assert.equal(zipOutdated(job, { ...settings, combined_pdf: true }, "a"), true);
+  // ZIPs made before the clean-up existed do not mention it.
+  assert.equal(zipOutdated(drawn, { ...settings, process_pages: true, clean_scans: false }, "a"), false);
+  assert.equal(zipOutdated(drawn, { ...settings, process_pages: true, clean_scans: true }, "a"), true);
 });
 
 test("only an explicitly outdated ZIP uses the previous version download", () => {

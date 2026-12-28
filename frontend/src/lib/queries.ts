@@ -175,10 +175,10 @@ export const piecesQueryOptions = (project: string) =>
 export const pieceSaveMutationOptions = (project: string, filename: string) =>
   mutationOptions({
     /** Fields to change, or "confirm" to accept all of them as they are. */
-    mutationFn: async (entry: Partial<Record<PieceField, string>> | "confirm") => {
+    mutationFn: async (entry: Partial<Record<PieceField | "number", string>> | "confirm") => {
       const path = `${voiceFilePath(project, filename)}/piece`;
-      return (await (entry === "confirm" ? api.post<Pick<Piece, PieceField>>(`${path}/confirmation`)
-        : api.put<Pick<Piece, PieceField>>(path, entry))).data;
+      return (await (entry === "confirm" ? api.post<Pick<Piece, PieceField | "number">>(`${path}/confirmation`)
+        : api.put<Pick<Piece, PieceField | "number">>(path, entry))).data;
     },
     // One after the other, so that a confirmation includes the text entered just before.
     scope: { id: `piece-${project}-${filename}` },

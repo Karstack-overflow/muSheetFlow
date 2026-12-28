@@ -31,6 +31,7 @@ class ExportJobRequest(BaseModel):
     auto_enhance: bool = True
     remove_white_pages: bool = False
     auto_tight_crop: bool = False
+    clean_scans: bool = False
     jpeg_quality: int = 70
     output_format: str = "A4 Portrait"
     # Started by the project itself. A newer run replaces it unless a ZIP was made from it.
@@ -38,12 +39,16 @@ class ExportJobRequest(BaseModel):
 
     def page_settings(self):
         """Everything that decides how the finished pages look."""
-        return self.model_dump(exclude={"automatic", "target_language"}) | {"rendering": _RENDERING}
+        # Left out unless used, so that pages of older versions count as unchanged.
+        unused = set() if self.clean_scans else {"clean_scans"}
+        return self.model_dump(exclude={"automatic", "target_language"} | unused) | {"rendering": _RENDERING}
 
 
 class PiecesExportRequest(ExportJobRequest):
     # Draw the pages again as the settings say. Otherwise they stay as uploaded and prepared.
     process_pages: bool = False
+    # One more PDF in the ZIP with all pieces and a bookmark for each.
+    combined_pdf: bool = False
 
 # Raise when the processing draws pages differently, so that older pages are not reused.
 _RENDERING = 3
@@ -224,7 +229,7 @@ def _reuse_finished_part(previous_dir, previous, confirmed, job_dir):
     return {**kept, **confirmed, "temp_file": f"{uid}.pdf", "assignment_source": "confirmed"}
 
 
-def _finished_pages(source_path, req, preparation, do_split):
+def _finished_pages(source_path, req, preparation, do_split, on_stained=None):
     return processor.process_pdf_document_pct(
         source_path,
         base_rotation=req.rotation,
@@ -237,9 +242,11 @@ def _finished_pages(source_path, req, preparation, do_split):
         auto_contrast=req.auto_enhance,
         remove_white_pages=req.remove_white_pages,
         auto_tight_crop=req.auto_tight_crop,
+        clean_scans=req.clean_scans,
         jpeg_quality=req.jpeg_quality,
         output_format=req.output_format,
         preparation=preparation,
+        on_stained=on_stained,
     )
 
 
@@ -419,6 +426,7 @@ def background_export_task(job_id: str, project_name: str, req: ExportJobRequest
 def pieces_export_task(job_id, project_path, req, entries):
     """Make the ZIP of a project where every PDF is a piece of its own. entries come from plan_pieces."""
     job = jobs_db[job_id]
+    stained = []
 
     def content(entry):
         path = Path(project_path) / entry["source"]
@@ -426,7 +434,8 @@ def pieces_export_task(job_id, project_path, req, entries):
         if source.revision != entry["revision"]:
             raise ValueError(f"{entry['source']} changed. Start the export again.")
         if req.process_pages:
-            return _finished_pages(str(path), req, source.plan, req.do_split and not source.plan.cuts())[0]
+            return _finished_pages(str(path), req, source.plan, req.do_split and not source.plan.cuts(),
+                                   on_stained=lambda: stained.append(entry["source"]))[0]
         return prepared_pdf(path, source.plan)
 
     def counted(contents):
@@ -439,11 +448,13 @@ def pieces_export_task(job_id, project_path, req, entries):
         zip_name = f"export-{job_id}.zip"
         with project_voice_lock(project_path), ThreadPoolExecutor(max_workers=_MAX_WORKERS) as pool:
             try:
-                write_pieces_zip(Path(OUTPUT_DIR) / zip_name, entries, counted(pool.map(content, entries)))
+                write_pieces_zip(Path(OUTPUT_DIR) / zip_name, entries, counted(pool.map(content, entries)),
+                                 combined=f"{Path(project_path).name} komplett" if req.combined_pdf else "")
             except Exception:
                 pool.shutdown(cancel_futures=True)
                 raise
-        job.update(status="completed", result_file=zip_name)
+        job.update(status="completed", result_file=zip_name,
+                   stained=[entry["source"] for entry in entries if entry["source"] in stained])
     except Exception as exc:
         job.update(status="failed", error=str(exc))
     finally:

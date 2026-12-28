@@ -13,6 +13,7 @@ from PIL import Image
 import io
 import pytesseract
 from core.mapping import standardize_name
+from core.scan_cleanup import STAINED, clean_page, is_bitonal
 import math
 
 Image.MAX_IMAGE_PIXELS = None
@@ -307,17 +308,19 @@ def page_format(width_mm, height_mm):
 def fit_to_page(image_pil, output_format, prepared_size=None):
     """Centre the image on its page, or keep its own size with "As cropped".
 
-    "Automatic" follows the size and orientation of the prepared page, in pixels, which
-    may be larger than the image when its empty margins were removed.
+    "Automatic" follows the size and orientation of the prepared page, "A4" and "A5" only
+    its orientation. The prepared page is given in pixels and may be larger than the image when its empty margins were removed.
     """
     if output_format.casefold() == "as cropped":
         return image_pil
-    paper, landscape = (210, 297), output_format == "A4 Landscape"
-    if output_format == "A5 Landscape":
-        paper, landscape = (148, 210), True
-    elif output_format == "Automatic":
+    paper, landscape = (210, 297), output_format in ("A4 Landscape", "A5 Landscape")
+    if output_format.startswith("A5"):
+        paper = (148, 210)
+    if output_format in ("Automatic", "A4", "A5"):
         width, height = prepared_size or image_pil.size
-        paper, landscape = page_format(width / DPI * 25.4, height / DPI * 25.4), width > height
+        landscape = width > height
+        if output_format == "Automatic":
+            paper = page_format(width / DPI * 25.4, height / DPI * 25.4)
     short, long = (int(side / 25.4 * DPI) for side in paper)
     page_w, page_h = (long, short) if landscape else (short, long)
     w, h = image_pil.size
@@ -357,22 +360,32 @@ def process_pdf_document_pct(
     jpeg_quality=70,
     output_format="A4 Portrait",
     auto_tight_crop=False,
+    clean_scans=False,
     preparation=None,
+    on_stained=None,
 ):
-    """Draw the finished pages of a PDF. Also returns its first page before any enhancement."""
+    """Draw the finished pages of a PDF. Also returns its first page before any enhancement.
+
+    on_stained is called once if a cleaned page was so soiled that it should be compared with the original."""
     first_page = None
     with fitz.open(pdf_path) as pdf_document, fitz.open() as output_pdf:
         if preparation:
             preparation.apply(pdf_document)
         if (output_format.casefold() == "as cropped" and (crop_x, crop_y, crop_w, crop_h) == (0, 0, 100, 100)
                 and not (base_rotation or do_split or auto_deskew_after or auto_contrast
-                         or remove_white_pages or auto_tight_crop)):
+                         or remove_white_pages or auto_tight_crop or clean_scans)):
             # The review still needs one rendered preview. Keep the actual pages and their text layers.
             first_page = pdf_page_to_image(pdf_document[0])
             return pdf_document.tobytes(garbage=3, deflate=True), first_page
 
         for page in pdf_document:
-            sheet = rotate_page(without_unused_color(pdf_page_to_image(page, dpi=DPI)), base_rotation)
+            sheet = without_unused_color(pdf_page_to_image(page, dpi=DPI))
+            if clean_scans and is_bitonal(page):
+                sheet, noise = clean_page(page, sheet.size)
+                if noise >= STAINED and on_stained:
+                    on_stained()
+                    on_stained = None
+            sheet = rotate_page(sheet, base_rotation)
             for image in split_image_vertically(sheet) if do_split and is_landscape(sheet) else [sheet]:
                 if remove_white_pages and is_blank_page(image):
                     continue

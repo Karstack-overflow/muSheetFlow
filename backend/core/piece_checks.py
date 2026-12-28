@@ -17,6 +17,8 @@ from core.title_recognition import Suggestion
 _SIMILAR = 0.84  # Of 1. One wrong letter in a name of seven, two in a longer one.
 _MIN_LETTERS = 6  # Shorter words resemble each other too easily.
 _WORD = re.compile(r"[^\W\d_]+|\d+")
+_FILE_WORDS = set("scan scans scanned image img page seite seiten dokument document unbenannt untitled kopie copy "
+                  "noten datei file".split())
 _PLAIN_UMLAUT = re.compile(r"(?<=[aou])e")
 
 
@@ -116,10 +118,19 @@ def similar_name(name, names):
     return known if similarity else ""
 
 
+def title_of_filename(stem):
+    """The file name as a title to choose, or an empty text for names given by a scanner."""
+    text = re.sub(r"\s*\(\d+\)$", "", _nfc(stem).replace("_", " ")).strip()
+    words = [word for word in _WORD.findall(text) if word.isalpha()]
+    return text if any(len(word) >= 4 and fold(word) not in _FILE_WORDS for word in words) else ""
+
+
 def check_field(field, suggestion, stem, names):
     """The suggestion as it is, or unsure with the other spelling as its alternative."""
     value = suggestion.value
     if not value:
+        if field == "title" and not suggestion.alternative and (offered := title_of_filename(stem)):
+            return suggestion.model_copy(update={"alternative": offered})  # Stays empty until the user takes it.
         return suggestion
     if field == "title":
         other, reason = title_in_filename(value, stem), "filename_differs"

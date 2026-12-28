@@ -20,9 +20,12 @@ import { NeutralBadge, SuccessBadge, WarningBadge } from "../StatusBadges";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Progress, ProgressLabel } from "../ui/progress";
+import PieceList from "./PieceList";
 import { useAssignmentOptions } from "./useAssignmentOptions";
 
 const NO_NAMES: string[] = [];
+/** Same rule as PieceEntry in the backend. */
+const NUMBER = /^(\d{1,5}[a-z]?(-\d{1,5}[a-z]?)?)?$/i;
 
 type Options = ReturnType<typeof useAssignmentOptions>;
 
@@ -78,6 +81,31 @@ function DetailInput({ field, detail, names, onSave }: {
           {t("pieces.useOther", { value: other })}
         </button>
       )}
+    </div>
+  );
+}
+
+/** Page or number in the collection. It stands before the title in the file name. */
+function NumberInput({ piece, onSave }: { piece: Piece; onSave: (value: string) => void }) {
+  const { t } = useTranslation();
+  const id = useId();
+  const [typed, setTyped] = useState<string | null>(null);
+  const invalid = typed !== null && !NUMBER.test(typed.trim());
+  const save = () => {
+    if (invalid) return;
+    if (typed !== null && typed.trim() !== piece.number) onSave(typed.trim());
+    setTyped(null);
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <label htmlFor={id} className="text-xs text-muted-foreground">{t("pieces.number")}</label>
+      <Input id={id} className="h-8 w-24" maxLength={20} value={typed ?? piece.number} aria-invalid={invalid}
+        placeholder={t("pieces.numberExample")} onChange={(event) => setTyped(event.target.value)} onBlur={save}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") save();
+          if (event.key === "Escape") setTyped(null);
+        }} />
+      <span className="min-w-0 text-xs text-muted-foreground wrap-anywhere">→ {piece.export_name}</span>
     </div>
   );
 }
@@ -152,6 +180,7 @@ function PieceRow({ project, piece, names, common, options }: {
           </span>
         </button>
         <div className="space-y-2">
+          <NumberInput piece={piece} onSave={(number) => save({ number })} />
           {PIECE_FIELDS.map((field) => (
             <DetailInput key={field} field={field} detail={piece[field]} names={field === "title" ? NO_NAMES : names}
               onSave={(value) => save({ [field]: value })} />
@@ -232,13 +261,14 @@ export default function PieceReview({ project, settings, onContinue }: {
           </span>
         </Progress>
       )}
-      <div className="flex gap-1" role="group" aria-label={t("pieces.filter")}>
+      <div className="flex flex-wrap gap-1" role="group" aria-label={t("pieces.filter")}>
         <Button size="sm" variant={onlyOpen ? "outline" : "default"} aria-pressed={!onlyOpen} onClick={() => filter(false)}>
           {t("pieces.all", { count: pieces.length })}
         </Button>
         <Button size="sm" variant={onlyOpen ? "default" : "outline"} aria-pressed={onlyOpen} onClick={() => filter(true)}>
           {t("pieces.open", { count: openCount })}
         </Button>
+        <PieceList project={project} pieces={pieces} disabled={waiting.length > 0} />
       </div>
       {shown.length === 0 ? <p className="text-muted-foreground">{t("pieces.nothingOpen")}</p> : (
         <ul className="divide-y rounded-xl border bg-card">

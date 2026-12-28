@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
   ArrowRight, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Columns2, CopyCheck, File, Loader2,
-  RotateCcw, RotateCw, Rows2, Undo2,
+  RectangleHorizontal, RectangleVertical, RotateCcw, RotateCw, Rows2, Undo2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, API_BASE_URL, serverMessage } from "@/lib/api";
@@ -24,18 +24,51 @@ const directions = { none: File, horizontal: Rows2, vertical: Columns2 } as cons
 const views = ["cut", "together", "result"] as const;
 const sides = ["top", "bottom", "left", "right"] as const;
 
-function RuleEditor({ rule, size, outputFormat, change }: {
+function useFormatName() {
+  const { t } = useTranslation();
+  return ({ name, orientation }: { name: string; orientation: "portrait" | "landscape" }) =>
+    `${name.toUpperCase()} ${t(`preparation.${orientation}`)}`;
+}
+
+type Orientation = "portrait" | "landscape";
+
+function OrientationButtons({ value, available, onChange }: {
+  value?: Orientation;
+  available: Orientation[];
+  onChange: (orientation: Orientation) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div role="group" aria-label={t("preparation.orientation")} className="grid grid-cols-2 gap-1">
+      {(["portrait", "landscape"] as const).map((orientation) => (
+        <Button key={orientation} size="sm" variant={orientation === value ? "default" : "outline"}
+          aria-pressed={orientation === value} disabled={!available.includes(orientation)}
+          onClick={() => onChange(orientation)}>
+          {orientation === "portrait" ? <RectangleVertical /> : <RectangleHorizontal />}
+          {t(`preparation.${orientation}Format`)}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+function RuleEditor({ rule, size, change }: {
   rule: PageRule;
   size: [number, number];
-  outputFormat: string;
   change: (next: PageRule) => void;
 }) {
   const { t } = useTranslation();
   const formats = paperFormats(rule, size);
-  const formatName = ({ name, orientation }: { name: string; orientation: "portrait" | "landscape" }) =>
-    `${name.toUpperCase()} ${t(`preparation.${orientation}`)}`;
-  const chosen = OUTPUT_FORMATS.find(({ value }) => value === outputFormat && value !== "Automatic");
+  const names = [...new Set(formats.map(({ name }) => name))];
+  const active = formats.find((format) => format.active);
+  const sheet = sheetFormat(rule, size);
+  const crop = (name: string, orientation: Orientation) => {
+    const fitting = formats.filter((format) => format.name === name);
+    const { margins } = fitting.find((format) => format.orientation === orientation) ?? fitting[0];
+    change({ ...rule, margins });
+  };
   const trimmed = Object.values(rule.margins).some(Boolean);
+  const [sliders, setSliders] = useState(trimmed && !active);
   return (
     <>
       <fieldset className="space-y-2">
@@ -98,44 +131,91 @@ function RuleEditor({ rule, size, outputFormat, change }: {
         <legend className="float-left mb-2 w-full font-medium">{t("preparation.trim")}</legend>
         <div className="clear-both flex flex-wrap gap-1">
           <Button size="sm" variant={trimmed ? "outline" : "default"} aria-pressed={!trimmed}
-            onClick={() => change({ ...rule, margins: wholePage.margins })}>{t("preparation.wholeSheet")} ({formatName(sheetFormat(rule, size))})</Button>
-          {formats.map(({ name, orientation, margins, active }) => (
-            <Button key={name + orientation} size="sm" variant={active ? "default" : "outline"} aria-pressed={active}
-              onClick={() => change({ ...rule, margins })}>
-              {formatName({ name, orientation })}
+            onClick={() => change({ ...rule, margins: wholePage.margins })}>{t("preparation.wholeSheet")} ({sheet.name.toUpperCase()})</Button>
+          {names.map((name) => (
+            <Button key={name} size="sm" variant={name === active?.name ? "default" : "outline"} aria-pressed={name === active?.name}
+              onClick={() => crop(name, active?.orientation ?? sheet.orientation)}>
+              {name.toUpperCase()}
             </Button>
           ))}
         </div>
-        <p className="py-1" role="status">
-          {t("preparation.finished")}{" "}
-          <strong className="font-medium">
-            {chosen ? t(chosen.label) : finishedFormats(rule, size).map(formatName).join(", ")}
-          </strong>
-          {chosen && <span className="text-muted-foreground"> · {t("preparation.finishedFixed")}</span>}
-        </p>
+        <OrientationButtons value={trimmed ? active?.orientation : sheet.orientation}
+          available={formats.filter(({ name }) => name === active?.name).map(({ orientation }) => orientation)}
+          onChange={(orientation) => { if (active) crop(active.name, orientation); }} />
+        {!trimmed && <p className="text-xs text-muted-foreground">{t("preparation.sheetOrientation")}</p>}
         {trimmed && <p className="text-xs text-muted-foreground">{t("preparation.moveFrame")}</p>}
-        {sides.map((side) => (
-          <label key={side} className="mt-3 grid grid-cols-[4rem_1fr_3rem] items-center gap-1 text-xs">
-            {t(`preparation.${side}`)}
-            <input type="range" className="w-full min-w-0 accent-teal-600" min={0} max={maxMargin(rule, side)} step={0.5}
-              value={rule.margins[side]} onChange={(e) => change({
-                ...rule, margins: { ...rule.margins, [side]: e.target.valueAsNumber },
-              })} />
-            <span className="text-right tabular-nums">{rule.margins[side]} %</span>
-          </label>
-        ))}
+        <details open={sliders} onToggle={(event) => setSliders(event.currentTarget.open)}>
+          <summary className="cursor-pointer text-muted-foreground">{t("preparation.margins")}</summary>
+          {sides.map((side) => (
+            <label key={side} className="mt-3 grid grid-cols-[4rem_1fr_3rem] items-center gap-1 text-xs">
+              {t(`preparation.${side}`)}
+              <input type="range" className="w-full min-w-0 accent-teal-600" min={0} max={maxMargin(rule, side)} step={0.5}
+                value={rule.margins[side]} onChange={(e) => change({
+                  ...rule, margins: { ...rule.margins, [side]: e.target.valueAsNumber },
+                })} />
+              <span className="text-right tabular-nums">{rule.margins[side]} %</span>
+            </label>
+          ))}
+        </details>
       </fieldset>
     </>
   );
 }
 
+/** What the finished pages will be. The size only needs a choice if it should differ from the cut. */
+function PageSize({ rule, size, outputFormat, change }: {
+  rule: PageRule;
+  size: [number, number];
+  outputFormat: string;
+  change: (outputFormat: string) => void;
+}) {
+  const { t } = useTranslation();
+  const formatName = useFormatName();
+  // Projects may still fix the orientation of all pages, which the ZIP step offers.
+  const fixed = OUTPUT_FORMATS.find(({ value }) => value === outputFormat && /^A\d /.test(value));
+  const items: { value: string; label: string }[] = [
+    { value: "Automatic", label: t("preparation.automaticSize") },
+    { value: "A4", label: t("preparation.allOn", { size: "A4" }) },
+    { value: "A5", label: t("preparation.allOn", { size: "A5" }) },
+    ...(fixed ? [{ value: fixed.value, label: t(fixed.label) }] : []),
+    { value: "As cropped", label: t("export.asCropped") },
+  ];
+  const [open, setOpen] = useState(false);
+  const finished = [...new Set(finishedFormats(rule, size).map((format) => {
+    const [name, orientation] = outputFormat.toLowerCase().split(" ");
+    return outputFormat === "Automatic" ? formatName(format)
+      : formatName({ name, orientation: (orientation as Orientation | undefined) ?? format.orientation });
+  }))].join(", ");
+  return (
+    <div className="space-y-2 border-t pt-3">
+      <div className="flex items-center justify-between gap-2">
+        <p><span className="font-medium">{t("preparation.finished")}</span>{" "}
+          {outputFormat === "As cropped" ? t("preparation.ownSize") : finished}</p>
+        <Button variant="ghost" size="sm" aria-expanded={open} aria-controls="page-size-choice"
+          onClick={() => setOpen(!open)}>{t(open ? "preparation.closeSize" : "preparation.changeSize")}</Button>
+      </div>
+      {open && <div id="page-size-choice" className="space-y-2">
+      <label htmlFor="page-size" className="sr-only">{t("preparation.pageSize")}</label>
+      <Select id="page-size" value={outputFormat} items={items} onValueChange={(value) => { if (value) change(value); }}>
+        <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          {items.map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+        </SelectContent>
+      </Select>
+      <p className="text-xs text-muted-foreground">{t("preparation.pageSizeHint")}</p>
+      </div>}
+    </div>
+  );
+}
+
 /** Changes are saved by themselves; the last one is sent when the editor closes. */
-function Editor({ project, file, others, outputFormat, onBook }: {
+function Editor({ project, file, others, outputFormat, onOutputFormat, onBook }: {
   project: string;
   file: FileInfo;
   others: FileInfo[];
   onBook?: (mode: "pieces" | "numbered") => void;
   outputFormat: string;
+  onOutputFormat: (outputFormat: string) => void;
 }) {
   const { t } = useTranslation();
   const client = useQueryClient();
@@ -145,6 +225,8 @@ function Editor({ project, file, others, outputFormat, onBook }: {
   const [edited, setEdited] = useState<Preparation>();
   const [view, setView] = useState<(typeof views)[number]>("cut");
   const [discard, setDiscard] = useState(false);
+  // Going back to all sheets and returning restores what was set for the single sheet.
+  const [setAside, setSetAside] = useState<Preparation["exceptions"]>({});
   const { data, error, refetch } = useQuery({
     queryKey,
     queryFn: async () => (await api.get<PreparationInfo>(path + "/preparation")).data,
@@ -293,44 +375,62 @@ function Editor({ project, file, others, outputFormat, onBook }: {
           </div>
           <div key={url} className="flex min-h-0 flex-1 items-center-safe justify-center overflow-auto p-3">
             <SheetPreview url={url} rule={ruleForSheet(rule, data.sizes[shown])} result={view === "result"}
+              outputFormat={outputFormat} size={data.sizes[shown]}
               first={together ? undefined : first} onPosition={(position) => update(setRule(plan, shown, { ...rule, position }))}
               onMove={(margins) => update(setRule(plan, shown, { ...rule, margins }))} />
           </div>
         </div>
 
-        <fieldset disabled={locked} className="min-w-0 space-y-4 text-sm disabled:opacity-50">
-          <div className="rounded-lg border bg-muted/30 p-3">
-            <p className="mb-2 font-medium">{exception
-              ? t("preparation.local", { n: page + 1 }) : t(Object.keys(plan.exceptions).length ? "preparation.global" : "preparation.all")}</p>
-            {!together && <Button variant="outline" size="sm" className="w-full" onClick={() => {
-              const exceptions = { ...plan.exceptions };
-              if (exception) delete exceptions[page];
-              else exceptions[page] = rule;
-              update({ ...plan, exceptions });
-            }}>
-              {exception ? t("preparation.revert") : t("preparation.custom", { n: page + 1 })}
-            </Button>}
-            {!!Object.keys(plan.exceptions).length && (
-              <div className="mt-2 flex flex-wrap items-center gap-1 text-xs">
-                {t("preparation.exceptions")}
-                {Object.keys(plan.exceptions).map(Number).map((i) => (
-                  <Button key={i} size="xs" variant={!together && page === i ? "default" : "outline"}
-                    onClick={() => { setPage(i); if (together) setView("cut"); }}>{i + 1}</Button>
+        <div className="min-w-0 space-y-4 text-sm">
+          <fieldset disabled={locked} className="min-w-0 space-y-4 disabled:opacity-50">
+            {count > 1 && <div className="rounded-lg border bg-muted/30 p-3">
+              <p id="applies-to" className="mb-2 font-medium">{t("preparation.appliesTo")}</p>
+              <div role="group" aria-labelledby="applies-to" className="grid grid-cols-2 gap-1">
+                {[false, true].map((single) => (
+                  <Button key={String(single)} size="sm" variant={single === !!exception ? "default" : "outline"}
+                    aria-pressed={single === !!exception} disabled={single && together} onClick={() => {
+                      if (single === !!exception) return;
+                      const exceptions = { ...plan.exceptions };
+                      if (single) exceptions[page] = setAside[page] ?? rule;
+                      else {
+                        setSetAside({ ...setAside, [page]: exceptions[page] });
+                        delete exceptions[page];
+                      }
+                      update({ ...plan, exceptions });
+                    }}>
+                    {t(single ? "preparation.thisSheet" : "preparation.allSheets")}
+                  </Button>
                 ))}
               </div>
-            )}
-          </div>
-          <RuleEditor rule={rule} size={data.sizes[shown]} outputFormat={outputFormat} change={(next) => update(setRule(plan, shown, next))} />
-          <Button variant="ghost" size="sm" onClick={() => update({ standard: wholePage, exceptions: {} })}>
-            <Undo2 />{t("preparation.reset")}
-          </Button>
-          {others.length > 0 && (
-            <Button variant="outline" className="h-auto w-full whitespace-normal" disabled={applyToAll.isPending}
-              onClick={() => applyToAll.mutate(plan)}>
-              <CopyCheck />{t("preparation.applyToAll", { count: others.length })}
+              <p className="mt-2 text-xs text-muted-foreground">
+                {t(exception ? "preparation.local" : separate.length ? "preparation.global" : "preparation.all", { n: page + 1 })}
+              </p>
+              {!!Object.keys(plan.exceptions).length && (
+                <div className="mt-2 flex flex-wrap items-center gap-1 text-xs">
+                  {t("preparation.exceptions")}
+                  {Object.keys(plan.exceptions).map(Number).map((i) => (
+                    <Button key={i} size="xs" variant={!together && page === i ? "default" : "outline"}
+                      onClick={() => { setPage(i); if (together) setView("cut"); }}>{i + 1}</Button>
+                  ))}
+                </div>
+              )}
+            </div>}
+            <RuleEditor rule={rule} size={data.sizes[shown]} change={(next) => update(setRule(plan, shown, next))} />
+          </fieldset>
+          {/* Not part of the plan of this PDF, so a review draft does not lock it. */}
+          <PageSize rule={rule} size={data.sizes[shown]} outputFormat={outputFormat} change={onOutputFormat} />
+          <fieldset disabled={locked} className="min-w-0 space-y-4 disabled:opacity-50">
+            <Button variant="ghost" size="sm" onClick={() => update({ standard: wholePage, exceptions: {} })}>
+              <Undo2 />{t("preparation.reset")}
             </Button>
-          )}
-        </fieldset>
+            {others.length > 0 && (
+              <Button variant="outline" className="h-auto w-full whitespace-normal" disabled={applyToAll.isPending}
+                onClick={() => applyToAll.mutate(plan)}>
+                <CopyCheck />{t("preparation.applyToAll", { count: others.length })}
+              </Button>
+            )}
+          </fieldset>
+        </div>
       </div>
       <p className="text-sm text-muted-foreground" role="status">
         {t("preparation.sheets", { count })} → {t("preparation.pages", { count: total })}
@@ -379,17 +479,6 @@ export default function PrepareStep({ project, files, selected, onSelect, settin
         <Button className="ml-auto" onClick={onContinue}>{continueLabel ?? t("preparation.continue")}<ArrowRight /></Button>
       </div>
       <p className="text-sm text-muted-foreground">{t("preparation.optional")}</p>
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <Button size="sm" variant={settings.output_format === "A5 Landscape" ? "default" : "outline"}
-          aria-pressed={settings.output_format === "A5 Landscape"}
-          onClick={() => onSettingsChange({
-            output_format: settings.output_format === "A5 Landscape" ? "As cropped" : "A5 Landscape",
-            ...(settings.workflow === "pieces" && { process_pages: settings.output_format !== "A5 Landscape" }),
-          })}>
-          {t("export.outputFormat")} · {t("export.a5Landscape")}
-        </Button>
-        <span className="text-muted-foreground">{t("export.fitA5")}</span>
-      </div>
       {former.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500 p-3 text-sm">
           <p>{t("preparation.former", { settings: former.join(", ") })}</p>
@@ -400,7 +489,12 @@ export default function PrepareStep({ project, files, selected, onSelect, settin
       )}
       <Editor key={file.filename} project={project} file={file} others={preparedTogether(files, file)}
         onBook={settings.workflow === "pieces" && !file.source ? setBook : undefined}
-        outputFormat={settings.output_format} />
+        outputFormat={settings.output_format || "Automatic"}
+        onOutputFormat={(output_format) => onSettingsChange({
+          output_format,
+          // Only pages that are drawn again can change their size.
+          ...(settings.workflow === "pieces" && { process_pages: output_format !== "As cropped" }),
+        })} />
     </div>
   );
 }
