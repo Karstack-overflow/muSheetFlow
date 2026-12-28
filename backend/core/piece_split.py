@@ -11,6 +11,7 @@ from core.header_lines import readable, words_of
 from core.pdf_preparation import crop_page
 from core.processor import OCR_SLOTS
 from core.project_files import split_source_marker
+from core.title_search import find_titles, page_lines
 
 
 class BookPage(BaseModel):
@@ -111,12 +112,28 @@ def _cut_in_gap(ink, start, end):
     return round(float(row) * 100 / len(ink), 2)
 
 
-def suggest_boundary(page, first=False):
+def _listed_boundary(ink, bands, heights):
+    """The boundary at a title of the list that stands on this page, or None if none begins a piece here."""
+    for height in sorted(heights):
+        row = height * len(ink)
+        above = [index for index, (top, bottom) in enumerate(bands) if (top + bottom) / 2 < row]
+        # No staff fits above a title at the top. What looks like one there is dirt or the rest of a cut page.
+        if height < 0.12 or not above:
+            return BookPage(start=True)
+        if above[-1] + 1 < len(bands):
+            cut = _cut_in_gap(ink, bands[above[-1]][1], bands[above[-1] + 1][0])
+            return BookPage(start=False, cut=round(min(95, max(5, min(cut, height * 100 - 0.5))), 2))
+    return None
+
+
+def suggest_boundary(page, first=False, listed=()):
+    """listed are the heights, from 0 to 1, at which titles of the user's list begin on the page."""
     scale = min(3, 3000 / max(page.rect.width, page.rect.height))
     pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), colorspace=fitz.csGRAY)
     gray = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width)
     ink = (gray < 150).astype(np.uint8)
     bands = _staff_bands(ink)
+    known = _listed_boundary(ink, bands, listed)
     lines = []
     for x0, y0, x1, y1, word, *_ in page.get_text("words"):
         rect = fitz.Rect(x0, y0, x1, y1) * page.rotation_matrix
@@ -126,9 +143,11 @@ def suggest_boundary(page, first=False):
     # A continuation often starts directly with a staff. A generous heading area with
     # damaged print stays separate for review rather than silently losing a piece.
     top = bands[0][0] if bands else pix.height // 4
-    start = first or bool(bands and top > pix.height * 0.045 and ink[:top].mean() > 0.008)
+    start = first or bool(known and known.start) or bool(bands and top > pix.height * 0.045 and ink[:top].mean() > 0.008)
     if not start:
         start = _heading(gray, lines, 0, top)
+    if known and known.cut:
+        return BookPage(start=start, cut=known.cut)
     gaps = [(a, b) for (_, a), (b, _) in zip(bands, bands[1:])]
     if gaps:
         staff = median(b - a for a, b in bands)
@@ -143,7 +162,8 @@ def suggest_boundary(page, first=False):
     return BookPage(start=start)
 
 
-def analyze_book(path, source, report, *, numbered=False):
+def analyze_book(path, source, report, *, numbered=False, titles=()):
+    """titles of the user's list show where a piece begins, even if its heading looks like any other text."""
     try:
         previous = BookSplit.model_validate_json(split_source_marker(path.parent, path.name).read_bytes())
         if previous.revision == source.revision and numbered == (previous.numbers is not None):
@@ -156,8 +176,12 @@ def analyze_book(path, source, report, *, numbered=False):
             return BookSplit(revision=source.revision, pages=[BookPage(start=True) for _ in range(count)],
                              numbers=list(range(1, count + 1)))
         source.plan.apply(doc)
-        pages = []
+        pages, seen = [], set()
         for index, page in enumerate(doc):
             report(index, len(doc))
-            pages.append(suggest_boundary(page, first=index == 0))
+            # Later finds of a title are lyrics or a second page.
+            found = find_titles(page_lines(page), titles) if titles else {}
+            listed = [height for entry, height in found.items() if entry not in seen]
+            seen.update(found)
+            pages.append(suggest_boundary(page, first=index == 0, listed=listed))
         return BookSplit(revision=source.revision, pages=pages)

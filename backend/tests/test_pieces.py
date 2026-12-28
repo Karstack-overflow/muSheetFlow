@@ -345,6 +345,21 @@ class PieceProjectTests(unittest.TestCase):
             {"number": "2", "title": "Lost March", "pieces": []}], "unlisted": ["b.pdf"]})
         self.assertEqual(self.pieces()["a.pdf"]["number"], "")  # Comparing changes nothing.
 
+    def test_listed_titles_are_found_on_later_pages_and_used_to_split(self):
+        self.create()
+        with piece(PART, title("Evening Song")) as pdf:
+            page = pdf.new_page()
+            page.insert_text((60, 40), "Quiet Harbour as sung by all", fontsize=9)
+            page.insert_text((60, 700), "Written by nobody", fontsize=9)
+            self.upload(a=pdf)
+        path = "/projects/Trompete/files/a.pdf"
+        found = self.client.post(path + "/find-titles", json={"titles": ["Lost March", "Quiet Harbour"]})
+        self.assertEqual(found.json(), [{"title": "Quiet Harbour", "pages": [2]}])
+        settings = self.client.get("/projects/Trompete/settings").json()
+        self.client.put("/projects/Trompete/settings", json={**settings, "piece_list": "1 Evening Song\n2 Quiet Harbour"})
+        pages = self.client.post(path + "/analyze-book").json()["pages"]
+        self.assertEqual([page["start"] for page in pages], [True, True])
+
     def test_book_and_loose_piece_share_one_review_and_zip(self):
         self.create()
         book = piece(PART, title("Morning"), pages=2, metadata={"title": "Collection"})
