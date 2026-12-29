@@ -38,7 +38,7 @@ Unter **Angaben zum Werk** trägst du Titel, Komponist, Arrangeur, Verlag und Ar
 Enthält jedes Blatt genau eine aufrechte Notenseite, überspringst du diesen Schritt.
 
 1. Oben das PDF wählen. Quer liegende Noten mit **Links** oder **Rechts** aufrichten.
-2. Bei zwei Notenseiten pro Blatt **Oben / unten** oder **Links / rechts** wählen und die Linie in der Vorschau verschieben. Unter **Zuschneiden** nimmst du störende Ränder weg. Liegen kleinere Noten auf einem grossen Scan, wählst du Grösse und Ausrichtung, zum Beispiel **A5** und **Querformat**, und schiebst den Rahmen im Bild an die richtige Stelle. **Fertige Seite** zeigt, wie gross die Seiten im ZIP werden. Mit **Ändern** wählst du, auf welche Grösse die Noten vergrössert oder verkleinert werden. Dabei wird nichts abgeschnitten, jede Seite bleibt hoch oder quer, und die Wahl gilt für das ganze Projekt.
+2. Bei zwei Notenseiten pro Blatt **Oben / unten** oder **Links / rechts** wählen und die Linie in der Vorschau verschieben. Unter **Zuschneiden** nimmst du störende Ränder weg. Liegen kleinere Noten auf einem grossen Scan, wählst du Grösse und Ausrichtung, zum Beispiel **A5** und **Querformat**, und schiebst den Rahmen im Bild an die richtige Stelle. **Fertige Seite** zeigt, wie gross die Seiten im ZIP werden. Mit **Ändern** wählst du, auf welche Grösse die Noten vergrössert oder verkleinert werden. Dabei wird nichts abgeschnitten, jede Seite bleibt hoch oder quer, und die Wahl gilt für das ganze Projekt. Bei einer festen Grösse wie A4 oder A5 machst du die Noten mit **Grösse der Noten** wie beim Drucken kleiner oder grösser. 100 % füllt die Seite. Vergrössert wird nur in leere Ränder hinein, und mindestens 3 mm bleiben frei.
 3. Oben rechts steht, wofür die Einstellungen gelten. Normal ist **Alle Blätter**. Weicht eines ab, blätterst du dorthin und wählst **Nur dieses Blatt**, zum Beispiel für **Nur oben** bei einem letzten, halb leeren Blatt. Mit **Alle Blätter** gilt für das Blatt wieder dasselbe wie für die anderen.
 4. **Alle übereinander** zeigt sämtliche Blätter gleichzeitig. So siehst du, ob der Zuschnitt irgendwo Noten abschneidet.
 5. Unter **Ergebnis** Ausschnitte, Seitengrösse und Reihenfolge prüfen.
@@ -58,7 +58,7 @@ In der Stimmenliste wählst du eine Gruppe aus. Auf schmalen Bildschirmen kannst
 1. Vergleiche die Kopfzeile mit den Angaben. Mit **+** und **−** zoomst du, ein Klick auf die Prozentzahl stellt die Seitenbreite wieder her. Blättere bei mehrseitigen Stimmen oder wähle **Seiten vergleichen**. Der farbige Rahmen zeigt die aktive Seite. Die Aktionen darunter gelten für diese Seite. Das Symbol unten rechts öffnet die Grossansicht.
 2. **Instrument**, **Stimme**, **Stimmung** und **Notenschlüssel** korrigieren. Du kannst aus der Liste wählen oder eigene Werte tippen. Was nicht auf den Noten steht, bleibt leer.
 3. **Bestätigen & weiter** prüft genau diese Zuordnung und springt zur nächsten offenen Stimme. Die letzte bestätigst du mit **Stimme bestätigen**. Ohne Instrument bleibt die Zuordnung offen. Mit **Erneut prüfen** kannst du eine Bestätigung zurücknehmen.
-4. **… Stimmen erstellen**. Sind noch Stimmen offen, zeigt die App die betroffenen Seiten und Zuordnungen. Wähle **Zurück zur Prüfung** für Korrekturen oder **Bestätigen und erstellen**, wenn die Liste stimmt. Eine Stimme ohne Instrument bleibt unbestätigt. Im Schritt **ZIP** erhältst du dafür einen Vorschlag.
+4. **… Stimmen erstellen**. Sind noch Stimmen offen, zeigt die App die betroffenen Seiten und Zuordnungen. Wähle **Zurück zur Prüfung** für Korrekturen oder **Bestätigen und erstellen**, wenn die Liste stimmt. Heissen zwei Stimmen gleich, sind sie in der Liste als **doppelt** markiert und werden vor dem Erstellen noch einmal genannt. Oft ist dann eine Nummer falsch gelesen. Eine Stimme ohne Instrument bleibt unbestätigt. Im Schritt **ZIP** erhältst du dafür einen Vorschlag.
 
 Nach der Auswahl in der Liste wechselst du mit **↑** und **↓** die Stimme und mit **←** und **→** die Seite. **Enter** bestätigt die aktive offene Stimme, wenn ein Instrument eingetragen ist und der Prüfbereich den Tastaturfokus hat. In Eingabefeldern und Auswahllisten dienen die Tasten weiterhin der Eingabe. Das Aufteilen löst du immer separat aus.
 
@@ -140,7 +140,7 @@ Für einen Ordner mit allen Noten eines Instruments, zum Beispiel alles für die
 
 ### Eine Mappe trennen
 
-Drehe die Seiten bei Bedarf zuerst und teile nebeneinander liegende Seiten mit **Links/rechts**. **Stücke erkennen** untersucht die vorbereiteten Seiten und schlägt eine Aufteilung vor. Alle Seiten bleiben in Lesereihenfolge.
+Drehe die Seiten bei Bedarf zuerst und teile nebeneinander liegende Seiten mit **Links/rechts**. **Stücke erkennen** untersucht die vorbereiteten Seiten und schlägt eine Aufteilung vor. In der Liste steht bei jeder Seite der gelesene Titel. Er dient nur der Übersicht, bei Scans kann er falsch sein. Alle Seiten bleiben in Lesereihenfolge.
 
 - Beginnt die Seite ein Stück, bleibt **Neues Stück** angehakt. Nimm das Häkchen weg, wenn die Seite zum vorigen Stück gehört.
 - Stehen zwei Stücke untereinander, wähle **Unten beginnt ein weiteres Stück**. Ziehe die Linie in den Zwischenraum über dem zweiten Titel oder nutze den Schieberegler. Der obere Teil darf auch eine Folgeseite sein.
@@ -148,7 +148,11 @@ Drehe die Seiten bei Bedarf zuerst und teile nebeneinander liegende Seiten mit *
 
 Bei digital gesetzten Noten erkennt die App Folgeseiten auch dann, wenn oben noch einmal klein der Titel steht, zum Beispiel „Alte Kameraden 2/2“. Tempoangaben und Zwischentitel, die kleiner gedruckt sind als der Titel, trennen dort kein Stück.
 
-Die Erkennung schlägt höchstens einen waagerechten Schnitt je vorbereiteter Seite vor. Fehlende Kopfzeilen, Liedtexte oder schiefe Scans können zu falschen Vorschlägen führen. Die Grenzen werden erst beim Erstellen übernommen. Das Original bleibt im Projekt und fehlt bewusst im ZIP. Mit **Aufteilung prüfen** öffnest du die zuletzt übernommenen Grenzen, solange sich die Vorbereitung nicht geändert hat. Beim erneuten Trennen ersetzt die App die bisherigen Stücke. Die Angaben identischer Stücke am selben Platz bleiben erhalten. Prüfe geänderte Stücke erneut.
+Hat das PDF Lesezeichen, übernimmt die App daraus Anfänge, Titel und Nummern, zum Beispiel `02-03 - Alte Kameraden`.
+
+Die Aufteilung wird automatisch gespeichert. Mit **Aufteilung fortsetzen** machst du dort weiter, auch an einem anderen Tag. Drehst, teilst oder schneidest du die Seiten danach anders, beginnt sie von vorne. **Neu erkennen** verwirft deine Änderungen und liest die Seiten noch einmal.
+
+Die Erkennung schlägt höchstens einen waagerechten Schnitt je vorbereiteter Seite vor. Fehlende Kopfzeilen, Liedtexte oder schiefe Scans können zu falschen Vorschlägen führen. Die einzelnen Stücke entstehen erst beim Erstellen. Das Original bleibt im Projekt und fehlt bewusst im ZIP. Mit **Aufteilung prüfen** öffnest du die zuletzt übernommenen Grenzen, solange sich die Vorbereitung nicht geändert hat. Beim erneuten Trennen ersetzt die App die bisherigen Stücke. Die Angaben identischer Stücke am selben Platz bleiben erhalten. Prüfe geänderte Stücke erneut.
 
 ### Angaben prüfen
 
@@ -159,7 +163,8 @@ Zuerst kommen Stücke ohne Titel, dann solche mit unsicheren Angaben, dann solch
 
 - Ein Feld speichert, sobald du es verlässt oder die Eingabetaste drückst.
 - **Stimmt so** bestätigt alle drei Felder. Auch ein leeres Feld gilt dann als geprüft.
-- **Offen** zeigt nur, was noch zu prüfen ist.
+- **Offen** zeigt nur, was noch zu prüfen ist. Fehlt bloss Komponist oder Arrangeur, zählt das Stück nicht dazu.
+- **Mehrere bestätigen** zeigt alle Stücke mit sicher gelesenem Titel in einer Liste. Unsichere Namen sind darin markiert. Stimmt alles, bestätigst du sie auf einmal.
 - Über den Stift oben rechts änderst du Instrument und Stimme für dieses eine Stück.
 
 Die App liest nur, was auf der Seite und in den Angaben des PDFs steht. Sie sucht nichts im Internet. Steht nichts Verlässliches da, bleibt das Feld leer. Auch ein Vorschlag ohne Hinweis kann falsch sein, vor allem bei verzierter Schrift, Handschrift und blassen Scans. Vergleiche ihn deshalb mit dem Bild.
@@ -184,6 +189,7 @@ Die Liste bleibt im Projekt gespeichert. Auch **Stücke erkennen** sucht ab dann
 
 - Jedes Stück heisst wie sein Titel. Haben zwei Stücke den gleichen Titel, ergänzt die App das Instrument oder eine Nummer. Zeichen, die in Dateinamen nicht erlaubt sind, werden zu `_`.
 - Ohne Titel behält ein Stück seinen bisherigen Dateinamen.
+- **In der Reihenfolge des Buchs nummerieren** stellt `01`, `02`, `03` und so weiter vor die Dateinamen, ohne dass du Nummern eintragen musst. Eingetragene Nummern stehen dann nicht im Dateinamen.
 - Titel, Komponist und Arrangeur stehen in den PDF-Angaben. Programme wie MobileSheets können Titel und Komponist beim Import übernehmen. Für den Arrangeur gibt es in PDFs kein übliches Feld, darum zeigen ihn viele Programme nicht an.
 - Die Seiten bleiben, wie du sie hochgeladen und vorbereitet hast. Für schiefe oder blasse Scans setzt du das Häkchen bei **Seiten gerade richten und aufbereiten**. Das dauert länger.
 - **Gesamt-PDF dazulegen** ergänzt ein PDF mit allen Stücken hintereinander und einem Lesezeichen für jedes Stück. Nummerierte Stücke kommen zuerst.
@@ -213,6 +219,7 @@ Alles liegt im Datenverzeichnis `data` auf deinem Server. Eine Datenbank gibt es
 | Bestätigte Stimmen (Instrument, Stimme, Stimmung, Notenschlüssel) | `uploads/<Projekt>/.voice-assignments/` | Teil der Sicherung |
 | Titel, Komponist und Arrangeur bei **Eine Stimme, viele Stücke** | `uploads/<Projekt>/.piece-details/` | Teil der Sicherung |
 | Entwürfe der Prüfung | `uploads/<Projekt>/.voice-drafts/` | Teil der Sicherung |
+| Angefangene Aufteilungen von Mappen | `uploads/<Projekt>/.book-drafts/` | Teil der Sicherung |
 | Zuordnungen der fertigen Noten | `exports/<ID>/results.json` | **Stimmenliste** (CSV für Excel oder LibreOffice), `manifest.json` im ZIP |
 | Schreibweisen der Instrumente | `instrument_mapping.json` | Datei kopieren |
 | Auswahl der Stimmungen und Schlüssel | `part_options.json` | Datei kopieren |

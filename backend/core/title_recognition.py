@@ -83,6 +83,7 @@ _REMARK = re.compile(
     r"^(?:grade|grad|stufe)\b", re.IGNORECASE)
 # "5ind" for "Sind", but not "80er" or "2nd".
 _DIGIT_IN_WORD = re.compile(r"[^\W\d_]\d|\d(?!(?:er|st|nd|rd|th|te|ter)\b)[^\W\d_]", re.IGNORECASE)
+_UNFINISHED = re.compile(r"\b(?:de[rsmn]|die|das|und|von|vom|zu[mr]?|im|am|an|in|the|of|and)$", re.IGNORECASE)
 _METRONOME = re.compile(r"[♩♪=]\s*(?:ca\.?\s*)?\d{2,3}")
 
 
@@ -310,7 +311,11 @@ class _Reader:
         best, first = ranked[0]
         if len(ranked) == 1 and best.center > 0.6 and self.is_name(first):
             return _empty("only_name"), []
-        used, texts = self._whole_title(best, first, ranked[1:])
+        others = ranked[1:]
+        if _UNFINISHED.search(first):  # The next line belongs to it, even if "Großen" looks like the name of a part.
+            known = [line for line, _ in ranked]
+            others = others + [(line, line.text) for line in lines if line not in known]
+        used, texts = self._whole_title(best, first, others)
         if self._score(best, first) < self._MIN_SCORE:
             return _empty("nothing_stands_out"), used
         text = re.sub(r"\s+", " ", " ".join(texts))

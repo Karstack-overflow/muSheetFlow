@@ -292,6 +292,9 @@ def _apply_bookmarks(pages, layout, bookmarks):
         if page.cut is not None and len(found) <= 2:
             # A single bookmark names both pieces of the page.
             page.cut_number = found[-1][0]
+            titles = found[0][1].split(" + ")
+            if len(found) == 1 and len(titles) == 2:
+                page.title, page.cut_title = (title[:200] for title in titles)
     return set(range(1, len(pages))) - marked.keys() if 2 * len(marked) >= len(pages) else set()
 
 
@@ -319,7 +322,7 @@ def _read_titles(doc, pages, continuations):
             current = boundary.title
         if boundary.cut is not None:
             crop_page(page, (0, boundary.cut / 100, 1, 1))
-            current = boundary.cut_title = label(page)
+            current = boundary.cut_title = boundary.cut_title or label(page)
 
 
 def analyze_book(path, source, report, *, numbered=False, titles=(), fresh=False):

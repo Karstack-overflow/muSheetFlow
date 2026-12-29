@@ -16,6 +16,7 @@ import api
 import api_jobs
 from core.mapping import DEFAULT_MAPPING
 from core.piece_export import plan_pieces
+from core.piece_split import BookPage, _apply_bookmarks
 from core.score_metadata import read_score_metadata
 from core.title_recognition import PieceSuggestion, Suggestion
 from synthetic_pieces import PART, piece, right, title
@@ -406,6 +407,11 @@ class PieceProjectTests(unittest.TestCase):
                          [(True, "Abendlied", "2-3"), (False, "", ""), (True, "Morgenlied", "10a"), (True, "Waldfest", "")])
         self.assertEqual(self.client.post(path + "/split-book", json=review).status_code, 200)
         self.assertEqual([piece["number"] for piece in self.pieces().values()], ["2-3", "10a", ""])
+
+    def test_a_bookmark_can_name_both_pieces_of_a_page(self):
+        pages = [BookPage(start=True), BookPage(start=True, cut=50)]
+        _apply_bookmarks(pages, [(0, 0), (1, 0)], {0: [("1", "Waldfest")], 1: [("2", "Abendlied + Morgenlied")]})
+        self.assertEqual((pages[1].title, pages[1].cut_title, pages[1].cut_number), ("Abendlied", "Morgenlied", "2"))
 
     def test_a_single_bookmark_does_not_join_the_other_pages(self):
         path = self.book("Abendlied", "Morgenlied", "Waldfest", bookmarks=[("Scan", 1)])
