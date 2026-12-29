@@ -146,6 +146,8 @@ Drehe die Seiten bei Bedarf zuerst und teile nebeneinander liegende Seiten mit *
 - Stehen zwei Stücke untereinander, wähle **Unten beginnt ein weiteres Stück**. Ziehe die Linie in den Zwischenraum über dem zweiten Titel oder nutze den Schieberegler. Der obere Teil darf auch eine Folgeseite sein.
 - Kontrolliere besonders die markierten Folgeseiten, Schnitte und schlecht lesbaren Blätter. Mit **Stücke erstellen** übernimmst du alle Grenzen zusammen und wechselst zur Titelprüfung. Ein einzelnes Stück kannst du über **Vorbereiten** und **Weiter zum Prüfen** ungeteilt lassen.
 
+Bei digital gesetzten Noten erkennt die App Folgeseiten auch dann, wenn oben noch einmal klein der Titel steht, zum Beispiel „Alte Kameraden 2/2“. Tempoangaben und Zwischentitel, die kleiner gedruckt sind als der Titel, trennen dort kein Stück.
+
 Die Erkennung schlägt höchstens einen waagerechten Schnitt je vorbereiteter Seite vor. Fehlende Kopfzeilen, Liedtexte oder schiefe Scans können zu falschen Vorschlägen führen. Die Grenzen werden erst beim Erstellen übernommen. Das Original bleibt im Projekt und fehlt bewusst im ZIP. Mit **Aufteilung prüfen** öffnest du die zuletzt übernommenen Grenzen, solange sich die Vorbereitung nicht geändert hat. Beim erneuten Trennen ersetzt die App die bisherigen Stücke. Die Angaben identischer Stücke am selben Platz bleiben erhalten. Prüfe geänderte Stücke erneut.
 
 ### Angaben prüfen

@@ -1,4 +1,6 @@
 """Find and review piece boundaries on the prepared pages of a part book."""
+from dataclasses import dataclass
+import re
 from statistics import median
 
 import cv2
@@ -7,11 +9,22 @@ from pydantic import BaseModel, Field
 import pymupdf as fitz
 import pytesseract
 
-from core.header_lines import readable, words_of
+from core.header_lines import _text_lines, readable, words_of
 from core.pdf_preparation import crop_page
 from core.processor import OCR_SLOTS
 from core.project_files import split_source_marker
 from core.title_search import find_titles, page_lines
+
+
+# A second title on a page may be a little smaller than the first. Tempo marks are smaller.
+_TITLE_SHARE = 0.85
+
+
+@dataclass(frozen=True)
+class PrintedLine:
+    text: str
+    top: float  # Share of the page height.
+    size: float  # In points.
 
 
 class BookPage(BaseModel):
@@ -126,8 +139,46 @@ def _listed_boundary(ink, bands, heights):
     return None
 
 
-def suggest_boundary(page, first=False, listed=()):
-    """listed are the heights, from 0 to 1, at which titles of the user's list begin on the page."""
+def _printed_lines(page):
+    """Readable lines of a digital page. The text layer of a scan has no reliable letter sizes."""
+    if any((fitz.Rect(image["bbox"]) & page.rect).get_area() > 0.5 * page.rect.get_area()
+           for image in page.get_image_info()):
+        return []
+    return [PrintedLine(line.text, line.y0, line.size * page.rect.height)
+            for line in _text_lines(page, 1, lambda text: False) if readable(line.text)]
+
+
+def _largest(lines):
+    return max(lines, key=lambda line: line.size, default=None)
+
+
+def _repeats_title(page, header, title):
+    """A running head: the title of the current piece again, in smaller print or with a counter such as 2/3."""
+    wanted = words_of(title.text)
+    line = next((line for line in header if words_of(line.text) == wanted), None)
+    if line is None:
+        return False
+    if line.size < 0.9 * title.size:
+        return True
+    # The counter may stand at the other edge of the same row.
+    row = " ".join(word for _, y0, _, y1, word, *_ in (
+        (*(fitz.Rect(w[:4]) * page.rotation_matrix), w[4]) for w in page.get_text("words"))
+        if y0 / page.rect.height - 0.01 < line.top < y1 / page.rect.height)
+    counter = re.search(r"(?<![\d/])(\d{1,2}) ?/ ?(\d{1,2})(?![\d/])", row)
+    return bool(counter) and 2 <= int(counter[1]) <= int(counter[2])
+
+
+def suggest_boundary(page, first=False, listed=(), title=None):
+    """Only the boundary of find_boundary, for a page on its own."""
+    return find_boundary(page, first, listed, title)[0]
+
+
+def find_boundary(page, first=False, listed=(), title=None):
+    """The boundary, and the printed title of the piece that is open at the end of the page.
+
+    listed are the heights, from 0 to 1, at which titles of the user's list begin on the page.
+    title is the printed title of the piece on the page before, if it is known.
+    """
     scale = min(3, 3000 / max(page.rect.width, page.rect.height))
     pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), colorspace=fitz.csGRAY)
     gray = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width)
@@ -146,20 +197,35 @@ def suggest_boundary(page, first=False, listed=()):
     start = first or bool(known and known.start) or bool(bands and top > pix.height * 0.045 and ink[:top].mean() > 0.008)
     if not start:
         start = _heading(gray, lines, 0, top)
+    printed = _printed_lines(page)
+    header = [line for line in printed if line.top * pix.height < top]
+    if not first and title and _repeats_title(page, header, title):
+        start = False
+    if start:
+        title = _largest(header)
+
+    def below(cut):
+        """The title under a cut."""
+        return _largest([line for line in printed if cut / 100 <= line.top < cut / 100 + 0.15])
+
     if known and known.cut:
-        return BookPage(start=start, cut=known.cut)
+        return BookPage(start=start, cut=known.cut), below(known.cut)
     gaps = [(a, b) for (_, a), (b, _) in zip(bands, bands[1:])]
     if gaps:
         staff = median(b - a for a, b in bands)
         typical = median(b - a for a, b in gaps)
         for a, b in sorted(gaps, key=lambda gap: gap[1] - gap[0], reverse=True):
-            if b - a < max(24, staff * 1.25, min(typical * 1.45, staff * 2)):
+            sized = bool(printed and title)
+            if not sized and b - a < max(24, staff * 1.25, min(typical * 1.45, staff * 2)):
                 break
             if a < pix.height * 0.05 or b > pix.height * 0.95:
                 continue
-            if _heading(gray, lines, a, b):
-                return BookPage(start=start, cut=_cut_in_gap(ink, a, b))
-    return BookPage(start=start)
+            # Where the size of a title is known, tempo marks and names of sections are not one.
+            if (any(a < line.top * pix.height < b and line.size >= _TITLE_SHARE * title.size for line in printed)
+                    if sized else _heading(gray, lines, a, b)):
+                cut = _cut_in_gap(ink, a, b)
+                return BookPage(start=start, cut=cut), below(cut)
+    return BookPage(start=start), title
 
 
 def analyze_book(path, source, report, *, numbered=False, titles=()):
@@ -176,12 +242,13 @@ def analyze_book(path, source, report, *, numbered=False, titles=()):
             return BookSplit(revision=source.revision, pages=[BookPage(start=True) for _ in range(count)],
                              numbers=list(range(1, count + 1)))
         source.plan.apply(doc)
-        pages, seen = [], set()
+        pages, seen, title = [], set(), None
         for index, page in enumerate(doc):
             report(index, len(doc))
             # Later finds of a title are lyrics or a second page.
             found = find_titles(page_lines(page), titles) if titles else {}
             listed = [height for entry, height in found.items() if entry not in seen]
             seen.update(found)
-            pages.append(suggest_boundary(page, first=index == 0, listed=listed))
+            boundary, title = find_boundary(page, first=index == 0, listed=listed, title=title)
+            pages.append(boundary)
         return BookSplit(revision=source.revision, pages=pages)
