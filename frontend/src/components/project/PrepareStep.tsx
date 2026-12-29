@@ -163,11 +163,13 @@ function RuleEditor({ rule, size, change }: {
 }
 
 /** What the finished pages will be. The size only needs a choice if it should differ from the cut. */
-function PageSize({ rule, size, outputFormat, change }: {
+function PageSize({ rule, size, outputFormat, percent, change, changePercent }: {
   rule: PageRule;
   size: [number, number];
   outputFormat: string;
+  percent: number;
   change: (outputFormat: string) => void;
+  changePercent: (percent: number) => void;
 }) {
   const { t } = useTranslation();
   const formatName = useFormatName();
@@ -204,18 +206,33 @@ function PageSize({ rule, size, outputFormat, change }: {
       </Select>
       <p className="text-xs text-muted-foreground">{t("preparation.pageSizeHint")}</p>
       </div>}
+      {outputFormat === "As cropped" ? <p className="text-xs text-muted-foreground">{t("preparation.scaleNeedsSize")}</p> : (
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <label htmlFor="page-scale" className="font-medium">{t("preparation.scale")}</label>
+            <span className="ml-auto tabular-nums">{percent} %</span>
+            <Button variant="ghost" size="icon-sm" disabled={percent === 100} aria-label={t("preparation.scaleReset")}
+              title={t("preparation.scaleReset")} onClick={() => changePercent(100)}><RotateCcw /></Button>
+          </div>
+          <input id="page-scale" type="range" min={50} max={150} step={1} value={percent}
+            className="block w-full accent-teal-600" onChange={(event) => changePercent(event.target.valueAsNumber)} />
+          <p className="text-xs text-muted-foreground">{t("preparation.scaleHint")}</p>
+        </div>
+      )}
     </div>
   );
 }
 
 /** Changes are saved by themselves; the last one is sent when the editor closes. */
-function Editor({ project, file, others, outputFormat, onOutputFormat, onBook }: {
+function Editor({ project, file, others, outputFormat, onOutputFormat, percent, onPercent, onBook }: {
   project: string;
   file: FileInfo;
   others: FileInfo[];
   onBook?: (mode: "pieces" | "numbered") => void;
   outputFormat: string;
   onOutputFormat: (outputFormat: string) => void;
+  percent: number;
+  onPercent: (percent: number) => void;
 }) {
   const { t } = useTranslation();
   const client = useQueryClient();
@@ -331,12 +348,12 @@ function Editor({ project, file, others, outputFormat, onOutputFormat, onBook }:
       )}
       {onBook && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3 text-sm">
-          <p className="max-w-2xl">{t(file.split_source ? "book.replace" : "book.offer")}</p>
+          <p className="max-w-2xl">{t(data.book_drafts?.length ? "book.resumeHint" : file.split_source ? "book.replace" : "book.offer")}</p>
           <Button variant="outline" onClick={() => onBook("numbered")} disabled={saving || applyToAll.isPending || !!edited}>
             <File />{t("book.church")}
           </Button>
           <Button variant="outline" onClick={() => onBook("pieces")} disabled={saving || applyToAll.isPending || !!edited}>
-            <Rows2 />{t(file.split_source ? "book.reopen" : "book.detect")}
+            <Rows2 />{t(data.book_drafts?.includes("pieces") ? "book.resume" : file.split_source ? "book.reopen" : "book.detect")}
           </Button>
         </div>
       )}
@@ -375,7 +392,7 @@ function Editor({ project, file, others, outputFormat, onOutputFormat, onBook }:
           </div>
           <div key={url} className="flex min-h-0 flex-1 items-center-safe justify-center overflow-auto p-3">
             <SheetPreview url={url} rule={ruleForSheet(rule, data.sizes[shown])} result={view === "result"}
-              outputFormat={outputFormat} size={data.sizes[shown]}
+              outputFormat={outputFormat} percent={percent} size={data.sizes[shown]}
               first={together ? undefined : first} onPosition={(position) => update(setRule(plan, shown, { ...rule, position }))}
               onMove={(margins) => update(setRule(plan, shown, { ...rule, margins }))} />
           </div>
@@ -418,7 +435,8 @@ function Editor({ project, file, others, outputFormat, onOutputFormat, onBook }:
             <RuleEditor rule={rule} size={data.sizes[shown]} change={(next) => update(setRule(plan, shown, next))} />
           </fieldset>
           {/* Not part of the plan of this PDF, so a review draft does not lock it. */}
-          <PageSize rule={rule} size={data.sizes[shown]} outputFormat={outputFormat} change={onOutputFormat} />
+          <PageSize rule={rule} size={data.sizes[shown]} outputFormat={outputFormat} change={onOutputFormat}
+            percent={percent} changePercent={(next) => { onPercent(next); setView("result"); }} />
           <fieldset disabled={locked} className="min-w-0 space-y-4 disabled:opacity-50">
             <Button variant="ghost" size="sm" onClick={() => update({ standard: wholePage, exceptions: {} })}>
               <Undo2 />{t("preparation.reset")}
@@ -490,6 +508,8 @@ export default function PrepareStep({ project, files, selected, onSelect, settin
       <Editor key={file.filename} project={project} file={file} others={preparedTogether(files, file)}
         onBook={settings.workflow === "pieces" && !file.source ? setBook : undefined}
         outputFormat={settings.output_format || "Automatic"}
+        percent={settings.page_scale ?? 100}
+        onPercent={(page_scale) => onSettingsChange({ page_scale })}
         onOutputFormat={(output_format) => onSettingsChange({
           output_format,
           // Only pages that are drawn again can change their size.

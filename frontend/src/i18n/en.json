@@ -160,7 +160,11 @@
     "ownSize": "as large as the crop",
     "changeSize": "Change",
     "closeSize": "Close",
-    "allOn": "All pages on {{size}}"
+    "allOn": "All pages on {{size}}",
+    "scale": "Size of the notes",
+    "scaleReset": "Reset to 100 %",
+    "scaleHint": "100 % fills the page. Notes are enlarged only until print would be cut off. If that is not enough, trim the margins first. Applies to the whole project.",
+    "scaleNeedsSize": "To enlarge or reduce the notes, first choose a page size such as A4 or A5 under “Change”."
   },
   "files": {
     "empty": "Drop a scanned set, single parts or a ZIP here. The originals stay unchanged.",
@@ -345,7 +349,13 @@
     "confirmHint": "This confirms the assignments below. If an instrument is missing, the ZIP step will suggest one.",
     "noInstrument": "No instrument",
     "backToReview": "Back to review",
-    "acceptAndCreate": "Confirm and create"
+    "acceptAndCreate": "Confirm and create",
+    "confirmDoubles": "Create parts with the same name?",
+    "doublesHint": "All parts are checked, but some have the same name.",
+    "doublesTitle": "These parts have the same name. Often a number was misread:",
+    "doublePages": "{{name}}: pages {{pages}}",
+    "double": "duplicate",
+    "sameName": "Page {{pages}} has the same label. Compare the part number with the sheet."
   },
   "review": {
     "include": "Include in ZIP",
@@ -581,7 +591,13 @@
     "apply": "Create {{count}} pieces",
     "replace": "Splitting again keeps reviews of identical pieces in the same position. Replaced versions are archived with their corrections.",
     "split_one": "{{count}} piece",
-    "split_other": "{{count}} pieces"
+    "split_other": "{{count}} pieces",
+    "restart": "Detect again",
+    "restartHint": "Discards your changes to the split and reads the pages again.",
+    "autosaved": "The split is saved automatically.",
+    "draftError": "The split could not be saved.",
+    "resume": "Resume split",
+    "resumeHint": "Your unfinished split is saved. It is lost if you turn, cut or trim the pages here."
   },
   "pieces": {
     "step": "Check",
@@ -589,7 +605,7 @@
     "commonPart": "Instrument and part of all PDFs",
     "commonPartHint": "Applies to all pieces. You can change it for single pieces in the “Check” step.",
     "toReview": "Continue to check",
-    "description": "Compare title, composer and arranger with the heading. Uncertain and empty fields come first. Changes are saved automatically.",
+    "description": "Compare title, composer and arranger with the heading. Uncertain details come first. A piece that only lacks a composer or arranger does not count as open. Changes are saved automatically.",
     "confirmed": "Checked",
     "recognized": "Recognized",
     "check": "Please check",
@@ -678,6 +694,14 @@
       "hint": "Untick what is assigned wrongly. Titles read reliably or confirmed stay, uncertain and empty ones come from the list."
     },
     "stained": "These scans were heavily soiled. Compare them with the original, because small dots may be missing. A new scan in grayscale is better.",
-    "beforeAfter": "Before and after in turn: first the scan, then the cleaned page."
+    "beforeAfter": "Before and after in turn: first the scan, then the cleaned page.",
+    "confirmAll": "Confirm several",
+    "confirmAllTitle": "Confirm {{count}} pieces?",
+    "confirmAllHint": "These details then count as checked, including empty fields. A question mark follows uncertain names. Pieces with an uncertain or missing title are not included.",
+    "confirmAllBack": "Back to review",
+    "confirmAllApply": "Confirm {{count}} pieces",
+    "confirmError": "The pieces could not be confirmed",
+    "inOrder": "Number in the order of the book",
+    "inOrderHint": "File names start with 01, 02, 03 and so on. In the file name this replaces the numbers and pages you entered."
   }
 }

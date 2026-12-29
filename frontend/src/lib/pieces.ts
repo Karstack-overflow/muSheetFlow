@@ -13,8 +13,8 @@ export function pieceRank(piece: Piece) {
   return PIECE_FIELDS.every((field) => status(field) === "confirmed") ? 5 : 4;
 }
 
-/** Fields are uncertain or empty and nobody has confirmed them. */
-export const isOpen = (rank: number) => rank < 4;
+/** The title is missing, or something was read that may be wrong. Many pieces simply name no arranger. */
+export const isOpen = (rank: number) => rank < 3;
 
 /** Something that is written into the ZIP may be wrong. */
 export const isUncertain = (piece: Piece) => PIECE_FIELDS.some((field) => piece[field].status === "unsure");

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ArrowRight, Check, Loader2, Pencil, ZoomIn } from "lucide-react";
+import { ArrowRight, Check, CheckCheck, Loader2, Pencil, ZoomIn } from "lucide-react";
 import { toast } from "sonner";
 
 import { api, API_BASE_URL, serverMessage } from "@/lib/api";
@@ -18,6 +18,7 @@ import PartAssignmentFields from "../PartAssignmentFields";
 import SuggestionList from "../SuggestionList";
 import { NeutralBadge, SuccessBadge, WarningBadge } from "../StatusBadges";
 import { Button } from "../ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Progress, ProgressLabel } from "../ui/progress";
 import PieceList from "./PieceList";
@@ -174,7 +175,7 @@ function PieceRow({ project, piece, names, common, options }: {
         <button type="button" onClick={() => setPreview(true)} aria-label={t("pieces.enlarge", { name: piece.filename })}
           className="relative block w-full self-start overflow-hidden rounded-md border bg-white outline-none hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50">
           <img key={piece.revision} src={`${path}/0?region=header`} alt={t("parts.header")} loading="lazy"
-            className="min-h-24 w-full" />
+            className="min-h-24 w-full object-contain" />
           <span className="absolute right-2 bottom-2 rounded-md bg-primary p-1 text-primary-foreground" aria-hidden="true">
             <ZoomIn className="size-4" />
           </span>
@@ -198,6 +199,54 @@ function PieceRow({ project, piece, names, common, options }: {
           onClose={() => setPreview(false)} />
       )}
     </li>
+  );
+}
+
+/** Confirm many pieces at once, after a look at what is entered for them. */
+function ConfirmAll({ project, pieces }: { project: string; pieces: Piece[] }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const confirm = useMutation({
+    mutationFn: () => api.put(`/projects/${encodeURIComponent(project)}/pieces`, Object.fromEntries(pieces.map((piece) =>
+      [piece.filename, Object.fromEntries(PIECE_FIELDS.map((field) => [field, piece[field].value]))]))),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["pieces", project] });
+      setOpen(false);
+    },
+    onError: (error) => toast.error(t("pieces.confirmError"), { description: serverMessage(error) }),
+  });
+  return (
+    <>
+      <Button size="sm" variant="outline" className="ml-auto" onClick={() => setOpen(true)}>
+        <CheckCheck />{t("pieces.confirmAll")}
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[90vh] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{t("pieces.confirmAllTitle", { count: pieces.length })}</DialogTitle>
+            <DialogDescription>{t("pieces.confirmAllHint")}</DialogDescription>
+          </DialogHeader>
+          <ul className="divide-y overflow-y-auto text-sm">
+            {pieces.map((piece) => (
+              <li key={piece.filename} className="py-1.5 wrap-anywhere">
+                <span className="font-medium">{piece.title.value}</span>
+                {(["composer", "arranger"] as const).filter((field) => piece[field].value).map((field) => (
+                  <span key={field} className={piece[field].status === "unsure" ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground"}>
+                    {" · "}{field === "arranger" && "Arr. "}{piece[field].value}{piece[field].status === "unsure" && " (?)"}
+                  </span>
+                ))}
+              </li>
+            ))}
+          </ul>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)}>{t("pieces.confirmAllBack")}</Button>
+            <Button disabled={confirm.isPending} onClick={() => confirm.mutate()}>
+              {confirm.isPending ? <Loader2 className="animate-spin" /> : <Check />}{t("pieces.confirmAllApply", { count: pieces.length })}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -245,6 +294,8 @@ export default function PieceReview({ project, settings, onSettingsChange, onSpl
     setOnlyOpen(open);
     setRanks(Object.fromEntries(pieces.filter((piece) => piece.recognized).map((piece) => [piece.filename, pieceRank(piece)])));
   };
+  // Confirmed exactly as listed in the dialog. A title that is missing or uncertain needs a look of its own.
+  const ready = shown.filter((piece) => piece.recognized && pieceRank(piece) >= 2 && pieceRank(piece) !== 5);
   const common = { ...EMPTY_ASSIGNMENT, ...settings.part };
   return (
     <div className="space-y-4">
@@ -270,6 +321,7 @@ export default function PieceReview({ project, settings, onSettingsChange, onSpl
         <Button size="sm" variant={onlyOpen ? "default" : "outline"} aria-pressed={onlyOpen} onClick={() => filter(true)}>
           {t("pieces.open", { count: openCount })}
         </Button>
+        {ready.length > 1 && <ConfirmAll project={project} pieces={ready} />}
         <PieceList project={project} pieces={pieces} disabled={waiting.length > 0} list={settings.piece_list ?? ""}
           onListChange={(piece_list) => onSettingsChange({ piece_list })} onSplit={onSplit} />
       </div>

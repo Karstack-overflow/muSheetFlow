@@ -192,7 +192,7 @@ def book(page):
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.set_viewport_size({"width": 1280, "height": 720})
-    button(queue, "3 New piece").click()
+    button(queue, "3 Summer").click()
     cut = page.get_by_role("checkbox", name="Another piece starts below")
     cut.click()
     expect(page.get_by_role("slider")).to_be_visible()

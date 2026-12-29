@@ -1,6 +1,6 @@
 import unittest
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 from core.processor import fit_to_page, page_format
 
@@ -12,6 +12,28 @@ class PageFormatTests(unittest.TestCase):
                                     ("A5 Portrait", (1748, 2480)), ("A5 Landscape", (2480, 1748)), ("As cropped", (900, 600)), ("As Cropped", (900, 600)), ("", (2480, 3507))):
             with self.subTest(output_format=output_format):
                 self.assertEqual(fit_to_page(image, output_format).size, size)
+
+    def test_notes_grow_and_shrink_on_the_page_without_losing_print(self):
+        def print_size(image, percent):
+            page = fit_to_page(image, "A4 Portrait", percent=percent)
+            self.assertEqual(page.size, (2480, 3507))
+            left, top, right, bottom = ImageOps.invert(page).point(lambda v: 255 if v > 128 else 0).getbbox()
+            return right - left, bottom - top
+
+        page = Image.new("L", (2480, 3507), "white")
+        page.paste(0, (480, 700, 2000, 2800))  # Wide white margins
+        width, height = print_size(page, 100)
+        self.assertAlmostEqual(print_size(page, 50)[0], width / 2, delta=3)
+        self.assertAlmostEqual(print_size(page, 120)[1], height * 1.2, delta=3)
+        grown = print_size(page, 150)
+        self.assertGreater(grown[0], width * 1.4)
+        self.assertLess(grown[0], 2480)
+        full = Image.new("L", (2480, 3507), "white")
+        full.paste(0, (20, 20, 2460, 3487))
+        self.assertEqual(print_size(full, 150), print_size(full, 100))
+        aside = Image.new("L", (2480, 3507), "white")
+        aside.paste(0, (20, 1000, 1500, 2000))  # Print near one edge
+        self.assertEqual(print_size(aside, 150), print_size(aside, 100))
 
     def test_paper_without_orientation_follows_each_page(self):
         for output_format, prepared, size in (("A5", (900, 600), (2480, 1748)), ("A5", (600, 900), (1748, 2480)),

@@ -10,7 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pymupdf as fitz
-from pydantic import BaseModel, StrictBool
+from pydantic import BaseModel, Field, StrictBool
 
 from core import processor
 from core.project_files import pdf_filename, project_voice_lock, split_source_marker
@@ -34,13 +34,14 @@ class ExportJobRequest(BaseModel):
     clean_scans: bool = False
     jpeg_quality: int = 70
     output_format: str = "A4 Portrait"
+    page_scale: int = Field(default=100, ge=50, le=150)  # Percent of the size that fills the page.
     # Started by the project itself. A newer run replaces it unless a ZIP was made from it.
     automatic: bool = False
 
     def page_settings(self):
         """Everything that decides how the finished pages look."""
         # Left out unless used, so that pages of older versions count as unchanged.
-        unused = set() if self.clean_scans else {"clean_scans"}
+        unused = {name for name, default in (("clean_scans", False), ("page_scale", 100)) if getattr(self, name) == default}
         return self.model_dump(exclude={"automatic", "target_language"} | unused) | {"rendering": _RENDERING}
 
 
@@ -245,6 +246,7 @@ def _finished_pages(source_path, req, preparation, do_split, on_stained=None):
         clean_scans=req.clean_scans,
         jpeg_quality=req.jpeg_quality,
         output_format=req.output_format,
+        page_scale=req.page_scale,
         preparation=preparation,
         on_stained=on_stained,
     )

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   copyTargets, groupsForSplit, isExported, isHiddenCopy, isOpenForReview, joinAsCopy, keptPages, matchingOptions,
-  needsReview, removeVoiceGroup, reviewQueue, splitVoiceGroup, toReviewGroups, toggleSkipped,
+  needsReview, removeVoiceGroup, reviewQueue, splitVoiceGroup, toReviewGroups, toggleSkipped, sameNamed,
 } from "../src/lib/voiceReview.ts";
 
 const group = (page) => ({ pages: [{ page }], reviewed: true });
@@ -210,4 +210,16 @@ test("hidden copies never take focus and independent open copies can be reviewed
   parts[1].reviewed = false;
   parts[1].review = true;
   assert.equal(reviewQueue(parts, new Set(), 0, true).active, 1);
+});
+
+test("parts of the same name are found, but not copies, other clefs or excluded parts", () => {
+  const part = (voice, more = {}) => ({
+    name: voice, pages: [{ page: 0 }], assignment: { instrument: "Trompete", voice, key: "", clef: "Violinschlüssel" }, ...more,
+  });
+  const [first, second, other] = [part("1"), part("1"), part("2")];
+  const bass = part("2", { assignment: { ...other.assignment, clef: "Bassschlüssel" } });
+  const copies = [part("3", { copySet: 1 }), part("3", { copySet: 1 })];
+  const found = sameNamed([first, second, other, bass, ...copies, part("2", { excluded: true })]);
+  assert.deepEqual([...found.keys()], [first, second]);
+  assert.deepEqual(found.get(first), [second]);
 });

@@ -41,7 +41,9 @@ from core.piece_list import match_list, parse_list
 from core.piece_recognition import (
     claim_recognition, is_recognized, piece_pdfs, recognition_running, recognize_pieces,
 )
-from core.piece_split import BookSplit, analyze_book
+from core.piece_split import (
+    BookDraft, BookSplit, analyze_book, book_draft_path, delete_book_drafts, load_book_draft,
+)
 from core.scan_cleanup import clean_page, is_bitonal
 from core.project_files import pdf_filename, project_voice_lock, split_source_marker
 from core.score_import import import_files, source_path
@@ -114,6 +116,9 @@ class ProjectSettings(WorkDetails):
     part: ConfirmedAssignment = ConfirmedAssignment()
     process_pages: bool = False
     combined_pdf: bool = False
+    # Number the PDFs in the ZIP in the order of the project, instead of the pages entered for them.
+    number_pieces: bool = False
+    page_scale: int = Field(default=100, ge=50, le=150)
     # The table of contents as entered by the user. It tells what to look for.
     piece_list: str = Field(default="", max_length=100_000)
 
@@ -268,6 +273,8 @@ def get_preparation(project_name: str, filename: str):
             "page_count": len(doc), "revision": source.revision, "plan": source.plan,
             "sizes": [(page.rect.width, page.rect.height) for page in doc],
             "has_draft": load_voice_draft(path, source.revision) is not None,
+            "book_drafts": [mode for mode, numbered in (("pieces", False), ("numbered", True))
+                            if (draft := load_book_draft(path, source.revision, numbered)) and draft.edited],
         }
 
 
@@ -313,6 +320,7 @@ def save_preparation(project_name: str, filename: str, request: PreparationReque
                 else:
                     write_job_json(preparation_path(path), {"digest": updated.digest, "plan": updated.plan.saved_form()})
                 voice_draft_path(path).unlink(missing_ok=True)
+                delete_book_drafts(path)
             return {"revision": updated.revision, "page_count": len(layout)}
     except BlockingIOError:
         raise HTTPException(409, "Wait for the current export or split to finish")
@@ -502,6 +510,7 @@ async def delete_files(project_name: str, files: List[str] = Body(...)):
                     delete_confirmed_assignment(project_path, file)
                     source_path(project_path, file).unlink(missing_ok=True)
                     voice_draft_path(Path(file_path)).unlink(missing_ok=True)
+                    delete_book_drafts(Path(file_path))
                     preparation_path(Path(file_path)).unlink(missing_ok=True)
                     piece_details_path(file_path).unlink(missing_ok=True)
                     deleted_files.append(file)
@@ -523,7 +532,9 @@ def _pieces_project(project_name: str) -> Path:
 
 
 @app.post("/projects/{project_name}/files/{filename}/analyze-book")
-def analyze_piece_book(project_name: str, filename: str, progress_id: UUID | None = None, numbered: bool = False):
+def analyze_piece_book(project_name: str, filename: str, progress_id: UUID | None = None, numbered: bool = False,
+                       fresh: bool = False):
+    """The boundaries as last left, otherwise as recognized. fresh starts again from the recognition."""
     _pieces_project(project_name)
     path = _project_pdf(project_name, filename)
     key = (project_name, filename, progress_id)
@@ -534,9 +545,27 @@ def analyze_piece_book(project_name: str, filename: str, progress_id: UUID | Non
 
     try:
         titles = [] if numbered else [entry["title"] for entry in parse_list(_saved_settings(project_name).get("piece_list", ""))]
-        return analyze_book(path, ReviewSource.load(path), report, numbered=numbered, titles=titles)
+        source = ReviewSource.load(path)
+        book = analyze_book(path, source, report, numbered=numbered, titles=titles, fresh=fresh)
+        with project_voice_lock(path.parent):
+            # Changed in another window meanwhile: that draft counts, not this reading.
+            draft = load_book_draft(path, source.revision, numbered)
+            if path.is_file() and ReviewSource.load(path).revision == source.revision and (fresh or not draft or not draft.edited):
+                write_job_json(book_draft_path(path, numbered), BookDraft(book=book, titles=titles).model_dump())
+        return book
     finally:
         _voice_progress.pop(key, None)
+
+
+@app.put("/projects/{project_name}/files/{filename}/book-draft")
+def save_book_draft(project_name: str, filename: str, book: BookSplit):
+    _pieces_project(project_name)
+    path = _project_pdf(project_name, filename)
+    with project_voice_lock(path.parent):
+        if book.revision != ReviewSource.load(path).revision:
+            raise HTTPException(409, "The book or preparation changed. Check the boundaries again.")
+        write_job_json(book_draft_path(path, book.numbers is not None), BookDraft(book=book, edited=True).model_dump())
+    return {"status": "success"}
 
 
 @app.post("/projects/{project_name}/files/{filename}/split-book")
@@ -558,7 +587,8 @@ def split_piece_book(project_name: str, filename: str, book: BookSplit):
 
 
 def _plan_project_pieces(project: Path):
-    common = normalize_assignment(_saved_settings(project.name).get("part"))
+    settings = _saved_settings(project.name)
+    common = normalize_assignment(settings.get("part"))
     pieces = []
     for path in piece_pdfs(project):
         details = load_piece_details(path)
@@ -573,7 +603,7 @@ def _plan_project_pieces(project: Path):
             "instrument": part.get("instrument", ""), "voice": part.get("voice", ""),
             **{name: details.value(name) for name in ("title", "composer", "arranger")},
         })
-    return plan_pieces(pieces)
+    return plan_pieces(pieces, in_order=settings.get("number_pieces") is True)
 
 
 @app.get("/projects/{project_name}/pieces")

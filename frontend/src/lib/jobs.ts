@@ -33,6 +33,7 @@ export function processingRequest(settings: ProjectSettings) {
     auto_tight_crop: settings.auto_tight_crop ?? false,
     clean_scans: settings.clean_scans ?? false,
     jpeg_quality: settings.jpeg_quality ?? 70,
+    page_scale: settings.page_scale ?? 100,
   };
 }
 
@@ -41,7 +42,7 @@ export function settingsChanged(job: Job, settings: ProjectSettings) {
   const request: Record<string, unknown> = processingRequest(settings);
   if (job.target_language !== settings.target_language) return true;
   const { crop, ...rest } = job.page_settings ?? {};
-  const before = { clean_scans: false, ...rest, ...(crop as Record<string, unknown> | undefined) };
+  const before = { clean_scans: false, page_scale: 100, ...rest, ...(crop as Record<string, unknown> | undefined) };
   const now = { ...request, ...(request.crop as Record<string, unknown>) };
   return Object.entries(now).some(([name, value]) => name in before && before[name as keyof typeof before] !== value);
 }

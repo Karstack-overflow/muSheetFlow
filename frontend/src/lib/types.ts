@@ -188,6 +188,9 @@ export type ProjectSettings = WorkDetails & {
   part?: VoiceAssignment
   process_pages?: boolean
   combined_pdf?: boolean
+  number_pieces?: boolean
+  /** Percent of the size that fills the page. */
+  page_scale?: number
   /** The user's table of contents. It tells what to look for when a file is split. */
   piece_list?: string
 }

@@ -83,6 +83,7 @@ _REMARK = re.compile(
     r"^(?:grade|grad|stufe)\b", re.IGNORECASE)
 # "5ind" for "Sind", but not "80er" or "2nd".
 _DIGIT_IN_WORD = re.compile(r"[^\W\d_]\d|\d(?!(?:er|st|nd|rd|th|te|ter)\b)[^\W\d_]", re.IGNORECASE)
+_UNFINISHED = re.compile(r"\b(?:de[rsmn]|die|das|und|von|vom|zu[mr]?|im|am|an|in|the|of|and)$", re.IGNORECASE)
 _METRONOME = re.compile(r"[♩♪=]\s*(?:ca\.?\s*)?\d{2,3}")
 
 
@@ -276,9 +277,11 @@ class _Reader:
     def _whole_title(self, best, text, others):
         """The best line together with parts of the same title: beside it after a wide gap, or below it."""
         lines, texts = [best], [text]
-        if text != best.text:
+        # A number before the title may be left out, but not a name or role after it.
+        shortened = text != best.text
+        if shortened and not best.text.rstrip(" .,;:-–|_*“”\"'").endswith(text):
             return lines, texts
-        for line, other in sorted(others, key=lambda c: abs(c[0].center - best.center)):
+        for line, other in [] if shortened else sorted(others, key=lambda c: abs(c[0].center - best.center)):
             gap = max(line.x0 - max(k.x1 for k in lines), min(k.x0 for k in lines) - line.x1)
             if (other == line.text and abs(line.y1 - best.y1) < 0.3 * best.size
                     and 0.85 < line.size / best.size < 1.18 and gap < 0.08):
@@ -308,7 +311,11 @@ class _Reader:
         best, first = ranked[0]
         if len(ranked) == 1 and best.center > 0.6 and self.is_name(first):
             return _empty("only_name"), []
-        used, texts = self._whole_title(best, first, ranked[1:])
+        others = ranked[1:]
+        if _UNFINISHED.search(first):  # The next line belongs to it, even if "Großen" looks like the name of a part.
+            known = [line for line, _ in ranked]
+            others = others + [(line, line.text) for line in lines if line not in known]
+        used, texts = self._whole_title(best, first, others)
         if self._score(best, first) < self._MIN_SCORE:
             return _empty("nothing_stands_out"), used
         text = re.sub(r"\s+", " ", " ".join(texts))
@@ -488,6 +495,17 @@ class _Reader:
                                           alternative=value)
             elif not _same(value, filename):
                 result[name] = Suggestion(value=value, status="unsure", reasons=["metadata_only"])
+
+
+def title_reader():
+    """Reads the title at the top of a page in one pass, as a label for lists. It is not checked further."""
+    reader = _Reader(load_mapping())
+
+    def read(page):
+        header = read_header(page, reader.is_part, quick=True)
+        return reader.title(header.readings[0])[0].value[:200]
+
+    return read
 
 
 def suggest_piece(path, preparation=None):

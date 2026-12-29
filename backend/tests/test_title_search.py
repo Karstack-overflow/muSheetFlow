@@ -2,7 +2,7 @@ import unittest
 
 import pymupdf as fitz
 
-from core.piece_split import suggest_boundary
+from core.piece_split import BookPage, suggest_boundary
 from core.title_search import find_titles, page_lines
 
 
@@ -30,7 +30,7 @@ class TitleSearchTests(unittest.TestCase):
             page = pdf.new_page()
             staves(page, 100, 170, 240, 310, 380)
             page.insert_text((60, 304), "Quiet Harbour", fontsize=9)
-            self.assertEqual(suggest_boundary(page).model_dump(), {"start": False, "cut": None})
+            self.assertEqual(suggest_boundary(page), BookPage(start=False))
             height = find_titles([("Quiet Harbour", 296 / page.rect.height)], ["Quiet Harbour"])[0]
             boundary = suggest_boundary(page, listed=[height])
             self.assertFalse(boundary.start)

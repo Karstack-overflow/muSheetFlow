@@ -5,7 +5,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory, mkdtemp
 
 from core.pdf_preparation import Preparation, ReviewSource, StaleReview, preparation_path
-from core.piece_details import load_piece_details, number_book_page, piece_details_path
+from core.piece_details import PieceEntry, load_piece_details, number_book_page, piece_details_path, save_piece_entry
+from core.piece_split import delete_book_drafts
 from core.voice_drafts import voice_draft_path
 from core.project_files import mark_split_source, pdf_filename, project_voice_lock, split_source_marker
 from core.voice_assignments import load_voice_record, voice_assignment_path
@@ -69,6 +70,10 @@ def replace_voice_split(project_path, source, groups, *, source_revision=None, b
             for name, number in zip(created, book.numbers, strict=True):
                 prior = load_piece_details(project / name) if name in unchanged else None
                 number_book_page(staging / name, number, width, prior)
+        elif book:
+            for name, number in zip(created, book.piece_numbers(), strict=True):
+                if number and name not in unchanged:
+                    save_piece_entry(staging / name, PieceEntry(number=number))
 
         archived = []
         published = []
@@ -92,7 +97,7 @@ def replace_voice_split(project_path, source, groups, *, source_revision=None, b
 
             voice_assignment_path(project, source).parent.mkdir(exist_ok=True)
             for filename in created:
-                if numbered:
+                if piece_details_path(staging / filename).is_file():
                     target = piece_details_path(project / filename)
                     target.parent.mkdir(exist_ok=True)
                     if target.exists():
@@ -125,4 +130,5 @@ def replace_voice_split(project_path, source, groups, *, source_revision=None, b
                 shutil.rmtree(archive, ignore_errors=True)
             raise
         voice_draft_path(project / source).unlink(missing_ok=True)
+        delete_book_drafts(project / source)
         return created

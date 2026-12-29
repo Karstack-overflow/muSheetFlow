@@ -320,6 +320,8 @@ titles for identical pages at the same position.
 It enables page processing in the pieces workflow. Pages are scaled proportionally
 to the paper with white padding, independently of the scan width. Review the
 other processing options before export, especially automatic cropping.
+`page_scale` (50 to 150, default 100) shrinks or enlarges the music on every fixed or automatic paper
+size. An enlargement stops where print, plus a margin of 3 mm, would reach the edge of the page.
 
 **Books** (`core/piece_split.py`). In Prepare, `POST /projects/{p}/files/{f}/analyze-book`
 applies the current preparation to an in-memory copy. Horizontal strokes locate staves.
@@ -327,6 +329,14 @@ The detector checks the heading area and wide gaps between systems for a new hea
 using the text layer or local OCR. It proposes a start flag and an optional horizontal
 cut percentage per prepared page. The first page always starts a piece. The section
 below a cut starts another. Each section belongs to exactly one piece in reading order.
+If at least two pages have PDF bookmarks, these start pieces and supply titles and numbers. If at
+least half of the pages have one, a page without a bookmark continues the piece before it unless
+its title differs. The other titles come from one quick reading and are only labels for the review.
+
+The boundaries are kept in `.book-drafts/<file>.pieces.json` (`numbered.json` for church books),
+bound to the preparation revision. `PUT /projects/{p}/files/{f}/book-draft` saves the changes of the
+user. `analyze-book` returns the draft, then the last accepted split, and otherwise analyzes the
+book; `fresh=true` always analyzes it. A new preparation, a split and deleting the file remove the draft.
 
 `POST /projects/{p}/files/{f}/split-book` accepts the reviewed pages and source revision.
 It validates coverage and the revision before replacing the split. The existing split
@@ -382,7 +392,8 @@ one PDF per piece. By default the pages are only cut and turned as prepared; wit
 `{title}.pdf`; equal names get the instrument and part, then a number. A piece without a title
 keeps the name of its PDF. Title and composer are written as PDF title and author, the arranger
 as XMP metadata (`msf:arranger`), because PDF has no common field for it. Empty fields clear
-leftovers such as the name of a scanner. A number becomes a prefix with at least two digits. With
+leftovers such as the name of a scanner. A number becomes a prefix with at least two digits.
+With the project setting `number_pieces` the position in the book replaces these numbers in the file names. With
 `combined_pdf` the ZIP also gets one PDF with all pieces and a bookmark for each.
 
 ## Local voice-analysis benchmark

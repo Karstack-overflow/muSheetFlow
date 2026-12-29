@@ -16,6 +16,7 @@ import api
 import api_jobs
 from core.mapping import DEFAULT_MAPPING
 from core.piece_export import plan_pieces
+from core.piece_split import BookPage, _apply_bookmarks
 from core.score_metadata import read_score_metadata
 from core.title_recognition import PieceSuggestion, Suggestion
 from synthetic_pieces import PART, piece, right, title
@@ -359,6 +360,73 @@ class PieceProjectTests(unittest.TestCase):
         self.client.put("/projects/Trompete/settings", json={**settings, "piece_list": "1 Evening Song\n2 Quiet Harbour"})
         pages = self.client.post(path + "/analyze-book").json()["pages"]
         self.assertEqual([page["start"] for page in pages], [True, True])
+
+    def book(self, *names, bookmarks=()):
+        self.create()
+        with fitz.open() as book:
+            for name in names:
+                book.insert_pdf(piece(PART, title(name, 22, 45), right("Ida Kurz", 80)))
+            if bookmarks:
+                book.set_toc([[1, text, page] for text, page in bookmarks])
+            self.upload(Mappe=book)
+        return "/projects/Trompete/files/Mappe.pdf"
+
+    def test_an_unfinished_split_is_kept_until_it_is_done_or_the_layout_changes(self):
+        path = self.book("Abendlied", "Morgenlied", "Waldfest")
+        review = self.client.post(path + "/analyze-book").json()
+        self.assertEqual([page["title"] for page in review["pages"]], ["Abendlied", "Morgenlied", "Waldfest"])
+        with patch("api.analyze_book", side_effect=api.analyze_book), patch("core.piece_split.suggest_boundary") as read:
+            self.assertEqual(self.client.post(path + "/analyze-book").json(), review)
+            read.assert_not_called()  # Reopening does not read the pages again.
+        self.assertEqual(self.client.get(path + "/preparation").json()["book_drafts"], [])
+
+        review["pages"][1]["start"] = False
+        self.assertEqual(self.client.put(path + "/book-draft", json=review).status_code, 200)
+        self.assertEqual(self.client.post(path + "/analyze-book").json(), review)
+        self.assertEqual(self.client.get(path + "/preparation").json()["book_drafts"], ["pieces"])
+        self.assertIsNotNone(self.client.post(path + "/analyze-book?numbered=true").json()["numbers"])
+        self.assertTrue(self.client.post(path + "/analyze-book?fresh=true").json()["pages"][1]["start"])
+
+        self.assertEqual(self.client.put(path + "/book-draft", json={**review, "revision": "old"}).status_code, 409)
+        self.client.put(path + "/book-draft", json=review)
+        self.assertEqual(self.client.post(path + "/split-book", json=review).status_code, 200)
+        self.assertEqual(list((self.project / ".book-drafts").iterdir()), [])
+        self.assertEqual(self.client.post(path + "/analyze-book").json(), review)
+
+        revision = self.client.get(path + "/preparation").json()["revision"]
+        self.client.put(path + "/book-draft", json=review)
+        turned = {"standard": {"rotation": 180}, "exceptions": {}}
+        self.assertEqual(self.client.put(path + "/preparation", json={"revision": revision, "plan": turned}).status_code, 200)
+        self.assertEqual(self.client.get(path + "/preparation").json()["book_drafts"], [])
+
+    def test_bookmarks_give_boundaries_titles_and_numbers(self):
+        path = self.book("Abendlied", "Abendlied", "Morgenlied", "Waldfest",
+                         bookmarks=[("02-03 - Abendlied", 1), ("10a Morgenlied", 3), ("Waldfest", 4)])
+        review = self.client.post(path + "/analyze-book").json()
+        self.assertEqual([(page["start"], page["title"], page["number"]) for page in review["pages"]],
+                         [(True, "Abendlied", "2-3"), (False, "", ""), (True, "Morgenlied", "10a"), (True, "Waldfest", "")])
+        self.assertEqual(self.client.post(path + "/split-book", json=review).status_code, 200)
+        self.assertEqual([piece["number"] for piece in self.pieces().values()], ["2-3", "10a", ""])
+
+    def test_a_bookmark_can_name_both_pieces_of_a_page(self):
+        pages = [BookPage(start=True), BookPage(start=True, cut=50)]
+        _apply_bookmarks(pages, [(0, 0), (1, 0)], {0: [("1", "Waldfest")], 1: [("2", "Abendlied + Morgenlied")]})
+        self.assertEqual((pages[1].title, pages[1].cut_title, pages[1].cut_number), ("Abendlied", "Morgenlied", "2"))
+
+    def test_a_single_bookmark_does_not_join_the_other_pages(self):
+        path = self.book("Abendlied", "Morgenlied", "Waldfest", bookmarks=[("Scan", 1)])
+        self.assertTrue(all(page["start"] for page in self.client.post(path + "/analyze-book").json()["pages"]))
+
+    def test_files_can_be_numbered_in_the_order_of_the_book(self):
+        path = self.book("Waldfest", "Abendlied", "Morgenlied", bookmarks=[("7 Waldfest", 1), ("9 Abendlied", 2)])
+        self.client.post(path + "/split-book", json=self.client.post(path + "/analyze-book").json())
+        names = {"Mappe_001.pdf": "Waldfest", "Mappe_002.pdf": "Abendlied", "Mappe_003.pdf": "Morgenlied"}
+        self.client.put("/projects/Trompete/pieces", json={name: {"title": text} for name, text in names.items()})
+        self.assertEqual(self.pieces()["Mappe_001.pdf"]["export_name"], "07 - Waldfest.pdf")
+        settings = self.client.get("/projects/Trompete/settings").json()
+        self.client.put("/projects/Trompete/settings", json={**settings, "number_pieces": True})
+        self.assertEqual([piece["export_name"] for piece in self.pieces().values()],
+                         ["01 - Waldfest.pdf", "02 - Abendlied.pdf", "03 - Morgenlied.pdf"])
 
     def test_book_and_loose_piece_share_one_review_and_zip(self):
         self.create()

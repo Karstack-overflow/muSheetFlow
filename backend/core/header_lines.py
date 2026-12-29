@@ -268,11 +268,11 @@ def _ocr_lines(header, page_height, layout, is_part):
     return [_line(segment, header.width, page_height) for row in rows.values() for segment in _segments(row, is_part)]
 
 
-def _ocr(image, is_part):
+def _ocr(image, is_part, layouts=_OCR_LAYOUTS):
     upright = auto_deskew_cropped(image)
     end = _header_end(np.array(upright))
     header = upright.crop((0, 0, upright.width, max(60, int(upright.height * end))))
-    return [_ocr_lines(header, upright.height, layout, is_part) for layout in _OCR_LAYOUTS]
+    return [_ocr_lines(header, upright.height, layout, is_part) for layout in layouts]
 
 
 def _legible(readings, layouts):
@@ -280,13 +280,17 @@ def _legible(readings, layouts):
                if line.confidence > 80 and readable(line.text) and word_quality(line.text) > 0.8)
 
 
-def read_header(page, is_part):
-    """Lines above the first staff. is_part tells whether a text only names an instrument and its part."""
+def read_header(page, is_part, quick=False):
+    """Lines above the first staff. is_part tells whether a text only names an instrument and its part.
+
+    quick reads a scan only once and as it lies."""
     dpi = _DPI if max(page.rect.width, page.rect.height) < 1300 else _DPI // 2
     image = pdf_page_to_image(page, dpi).convert("L")
     lines = _text_lines(page, _header_end(np.array(image)), is_part)
     if _usable(lines):
         return HeaderText("text", [lines])
+    if quick:
+        return HeaderText("ocr", _ocr(image, is_part, _OCR_LAYOUTS[:1]))
     readings = _ocr(image, is_part)
     if not _legible(readings, len(readings)):
         # Scanned sideways or upside down: the direction with the most legible text wins.

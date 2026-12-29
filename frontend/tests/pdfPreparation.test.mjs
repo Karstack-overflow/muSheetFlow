@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cutPosition, finishedFormats, maxMargin, moveFrame, outputRatio, paperFormats, regions, rotateRule, ruleForSheet, setRule, sheetFormat, sheetNumbers, wholePage } from "../src/lib/pdfPreparation.ts";
+import { cutPosition, finishedFormats, maxMargin, moveFrame, outputRatio, pageScale, paperFormats, regions, rotateRule, ruleForSheet, setRule, sheetFormat, sheetNumbers, wholePage } from "../src/lib/pdfPreparation.ts";
 
 const upright = (count) => Array(count).fill([300, 400]);
 const horizontal = { ...wholePage, direction: "horizontal" };
@@ -114,4 +114,16 @@ test("moving the frame keeps its size and stays on the sheet", () => {
   assert.deepEqual(moveFrame(rule, 5.2, 10), { left: 15, right: 15, top: 10, bottom: 30 });
   assert.deepEqual(moveFrame(rule, -50, 90), { left: 0, right: 30, top: 40, bottom: 0 });
   assert.equal(maxMargin(rule, "top"), 50);
+});
+
+test("notes grow on the page only as far as their print fits", () => {
+  const a4 = 210 / 297;
+  const centred = { left: 0.2, right: 0.8, top: 0.2, bottom: 0.8 };
+  assert.equal(pageScale(70, a4, a4, centred), 0.7);
+  assert.equal(pageScale(130, a4, a4, centred), 1.3);
+  assert.equal(pageScale(150, a4, a4, { ...centred, left: 0.1 }), 1.25);
+  assert.equal(pageScale(150, a4, a4, { left: 0, right: 1, top: 0, bottom: 1 }), 1);
+  assert.equal(pageScale(150, a4, a4), 1);
+  // Half as wide as the paper, so there is room at the sides.
+  assert.equal(pageScale(150, a4, a4 / 2, { left: 0, right: 1, top: 0.2, bottom: 0.8 }), 1.5);
 });

@@ -119,6 +119,17 @@ export function splitVoiceGroup(groups: ReviewGroup[], index: number, pageIndex:
 const label = ({ assignment: a }: ReviewGroup) =>
   [a.instrument, a.voice, a.key].map((value) => value.trim().toLowerCase()).join("|");
 
+/** Exported parts that would get the same name, by group. Copies of one print and other clefs are meant to. */
+export function sameNamed(groups: ReviewGroup[]) {
+  const parts = groups.filter((group) => isExported(group) && hasInstrument(group.assignment));
+  return new Map(parts.flatMap((group) => {
+    const clef = group.assignment.clef.trim();
+    const others = parts.filter((other) => other !== group && label(other) === label(group)
+      && !inSet(other, group.copySet) && (!clef || !other.assignment.clef.trim() || other.assignment.clef.trim() === clef));
+    return others.length ? [[group, others] as const] : [];
+  }));
+}
+
 const inSet = (group: ReviewGroup, copySet: number | undefined) =>
   copySet !== undefined && group.copySet === copySet;
 

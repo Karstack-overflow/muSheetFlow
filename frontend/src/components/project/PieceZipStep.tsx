@@ -84,6 +84,14 @@ export default function PieceZipStep({ project, settings, onSettingsChange, onRe
             <span className="block text-muted-foreground">{t("pieces.combinedHint")}</span>
           </span>
         </label>
+        <label className="flex items-start gap-2 text-sm">
+          <Checkbox className="mt-0.5" checked={!!settings.number_pieces}
+            onCheckedChange={(checked) => onSettingsChange({ number_pieces: checked === true })} />
+          <span>
+            <span className="font-medium">{t("pieces.inOrder")}</span>
+            <span className="block text-muted-foreground">{t("pieces.inOrderHint")}</span>
+          </span>
+        </label>
         {settings.process_pages && <ProcessingOptions settings={settings} onChange={onSettingsChange} />}
       </section>
       <details className="rounded-xl border px-4 py-3 text-sm">
