@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import pymupdf as fitz
 
-from core.piece_split import BookPage, BookSplit, suggest_boundary
+from core.piece_split import BookPage, BookSplit, find_boundary, suggest_boundary
 
 
 def sheet(document, heading="", second="", lyrics=False):
@@ -55,3 +55,41 @@ class PieceSplitTests(unittest.TestCase):
             page = sheet(doc, "Morning Sun", "Evening Wind")
             self.assertIsNotNone(suggest_boundary(page).cut)
             ocr.assert_not_called()
+
+    def boundaries(self, doc):
+        pages, title = [], None
+        for index, page in enumerate(doc):
+            boundary, title = find_boundary(page, index == 0, title=title)
+            pages.append(boundary)
+        return pages
+
+    def running_head(self, doc, text, size=9, counter="", second=""):
+        page = sheet(doc, second=second)
+        page.insert_text((35, 40), text, fontsize=size)
+        if counter:
+            page.insert_text((340, 40), counter, fontsize=size)
+        return page
+
+    def test_running_head_continues_the_piece(self):
+        with fitz.open() as doc:
+            sheet(doc, "Alte Freunde")
+            self.running_head(doc, "Alte Freunde", counter="2/3")
+            self.running_head(doc, "Alte Freunde", size=18, counter="3/3", second="Abendlied")
+            self.running_head(doc, "Abendlied")
+            pages = self.boundaries(doc)
+        self.assertEqual([p.start for p in pages], [True, False, False, False])
+        self.assertEqual([p.cut is not None for p in pages], [False, False, True, False])
+
+    def test_other_or_equally_large_titles_start_a_piece(self):
+        with fitz.open() as doc:
+            sheet(doc, "Alte Freunde")
+            self.running_head(doc, "Neue Freunde", counter="2/2")
+            sheet(doc, "Neue Freunde")
+            sheet(doc, "Neue Freunde")
+            self.assertEqual([p.start for p in self.boundaries(doc)], [True] * 4)
+
+    def test_small_text_between_digital_staves_is_not_a_title(self):
+        with fitz.open() as doc:
+            page = sheet(doc, "Sommermorgen")
+            page.insert_text((90, 255), "Andante cantabile", fontsize=11)
+            self.assertIsNone(suggest_boundary(page).cut)
