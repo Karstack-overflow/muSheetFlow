@@ -11,8 +11,10 @@ export function partTitle(group: ReviewGroup, t: TFunction) {
   return !group.name || isUnknown(group.name) ? t("voiceSplit.noInstrument") : group.name;
 }
 
-export default function VoiceQueue({ groups, rows, active, filtered, openCount, onFilter, onSelect }: {
+export default function VoiceQueue({ groups, doubles, rows, active, filtered, openCount, onFilter, onSelect }: {
   groups: ReviewGroup[];
+  /** Parts whose name occurs more than once. */
+  doubles: Map<ReviewGroup, unknown>;
   rows: number[];
   active: number;
   filtered: boolean;
@@ -69,6 +71,7 @@ export default function VoiceQueue({ groups, rows, active, filtered, openCount, 
                   {group.pages.length ? t("voiceSplit.page", { n: pageRange(group) }) : t("voiceSplit.noPages")}
                   <span aria-hidden="true">·</span>
                   <span className="truncate">{t(`voiceSplit.status.${status}`)}</span>
+                  {doubles.has(group) && <span className="shrink-0 font-medium text-amber-700 dark:text-amber-400">· {t("voiceSplit.double")}</span>}
                 </span>
               </span>
               {group.copy && <Copy className="ml-auto size-3.5 shrink-0" aria-hidden="true" />}

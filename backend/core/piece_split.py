@@ -1,4 +1,5 @@
 """Find and review piece boundaries on the prepared pages of a part book."""
+import re
 from statistics import median
 
 import cv2
@@ -10,14 +11,25 @@ import pytesseract
 from core.header_lines import readable, words_of
 from core.pdf_preparation import crop_page
 from core.processor import OCR_SLOTS
+from core.piece_list import NUMBER, split_number
 from core.project_files import split_source_marker
+from core.title_recognition import title_reader
 from core.title_search import find_titles, page_lines
+
+
+NUMBER_OR_EMPTY = rf"^(?:{NUMBER}(?:-{NUMBER})?)?$"
 
 
 class BookPage(BaseModel):
     start: bool
     # Percentage of the visible, prepared page. The lower section always starts a piece.
     cut: float | None = Field(default=None, ge=5, le=95)
+    # What the piece at the top and the one below the cut seem to be called. Only labels for the review.
+    title: str = Field(default="", max_length=200)
+    cut_title: str = Field(default="", max_length=200)
+    # Their page or number in the collection, from the bookmarks of the PDF.
+    number: str = Field(default="", pattern=NUMBER_OR_EMPTY)
+    cut_number: str = Field(default="", pattern=NUMBER_OR_EMPTY)
 
 
 class BookSplit(BaseModel):
@@ -48,6 +60,11 @@ class BookSplit(BaseModel):
         if len(groups) < 2:
             raise ValueError("Keep the original PDF for a single piece")
         return groups
+
+    def piece_numbers(self):
+        """The number of every piece in the order of groups, empty where none is known."""
+        return [number for page in self.pages for begins, number in (
+            (page.start, page.number), (page.cut is not None, page.cut_number)) if begins]
 
     def apply(self, doc, layout):
         """A second cut is relative to the prepared page. Keep coordinates in the original sheet."""
@@ -162,20 +179,106 @@ def suggest_boundary(page, first=False, listed=()):
     return BookPage(start=start)
 
 
-def analyze_book(path, source, report, *, numbered=False, titles=()):
-    """titles of the user's list show where a piece begins, even if its heading looks like any other text."""
+class BookDraft(BaseModel):
+    """The boundaries as last seen in the review. Reading them again takes minutes for a scan."""
+    book: BookSplit
+    edited: bool = False
+    titles: list[str] = Field(default_factory=list)  # Of the user's list, as they were searched.
+
+
+def book_draft_path(path, numbered=False):
+    return path.parent / ".book-drafts" / f"{path.name}.{'numbered' if numbered else 'pieces'}.json"
+
+
+def load_book_draft(path, revision, numbered=False):
     try:
-        previous = BookSplit.model_validate_json(split_source_marker(path.parent, path.name).read_bytes())
-        if previous.revision == source.revision and numbered == (previous.numbers is not None):
-            return previous
-    except (FileNotFoundError, ValueError):
-        pass  # New book or an older, empty split marker.
+        draft = BookDraft.model_validate_json(book_draft_path(path, numbered).read_bytes())
+    except (OSError, ValueError):
+        return None
+    return draft if draft.book.revision == revision else None
+
+
+def delete_book_drafts(path):
+    for numbered in (False, True):
+        book_draft_path(path, numbered).unlink(missing_ok=True)
+
+
+def _bookmarks(doc):
+    """Number and title of the bookmarks on every sheet."""
+    sheets = {}
+    for _, text, page in doc.get_toc():
+        text = re.sub(r"\s+", " ", text).strip()
+        if text and page > 0:
+            sheets.setdefault(page - 1, []).append(split_number(text))
+    return sheets
+
+
+def _apply_bookmarks(pages, layout, bookmarks):
+    """Bookmarks name the pieces and tell where one begins. Returns the pages that may be continuations,
+    because they have none although most pages do."""
+    sheets = [sheet for sheet, _ in layout]
+    # Nobody knows on which half of a cut sheet a bookmark lies.
+    marked = {index: bookmarks[sheet] for index, sheet in enumerate(sheets)
+              if sheet in bookmarks and sheets.count(sheet) == 1}
+    if len(marked) < 2:  # Such as the name of the scan on its first page
+        return set()
+    for index, found in marked.items():
+        page = pages[index]
+        page.start, page.number, page.title = True, found[0][0], found[0][1][:200]
+        if page.cut is not None and len(found) <= 2:
+            # A single bookmark names both pieces of the page.
+            page.cut_number = found[-1][0]
+    return set(range(1, len(pages))) - marked.keys() if 2 * len(marked) >= len(pages) else set()
+
+
+def _read_titles(doc, pages, continuations):
+    """Labels for the review. A page that cannot be read stays without one.
+
+    A possible continuation is one unless it has a title that differs from the piece before it."""
+    current = ""
+    read = title_reader()
+
+    def label(page):
+        try:
+            return read(page)
+        except (RuntimeError, OSError, ValueError):
+            return ""
+
+    for index, (page, boundary) in enumerate(zip(doc, pages, strict=True)):
+        if boundary.start and not boundary.title:
+            title = label(page)
+            if index in continuations and (not title or find_titles([(title, 0)], [current])):
+                boundary.start = False
+            else:
+                boundary.title = title
+        if boundary.start:
+            current = boundary.title
+        if boundary.cut is not None:
+            crop_page(page, (0, boundary.cut / 100, 1, 1))
+            current = boundary.cut_title = label(page)
+
+
+def analyze_book(path, source, report, *, numbered=False, titles=(), fresh=False):
+    """titles of the user's list show where a piece begins, even if its heading looks like any other text.
+
+    fresh ignores the last draft and the last accepted split."""
+    draft = None if fresh else load_book_draft(path, source.revision, numbered)
+    if draft and (draft.edited or draft.titles == list(titles)):
+        return draft.book
+    if not fresh:
+        try:
+            previous = BookSplit.model_validate_json(split_source_marker(path.parent, path.name).read_bytes())
+            if previous.revision == source.revision and numbered == (previous.numbers is not None):
+                return previous
+        except (FileNotFoundError, ValueError):
+            pass  # New book or an older, empty split marker.
     with fitz.open(path) as doc:
         if numbered:
             count = len(source.plan.layout(doc))
             return BookSplit(revision=source.revision, pages=[BookPage(start=True) for _ in range(count)],
                              numbers=list(range(1, count + 1)))
-        source.plan.apply(doc)
+        bookmarks = _bookmarks(doc)
+        layout = source.plan.apply(doc)
         pages, seen = [], set()
         for index, page in enumerate(doc):
             report(index, len(doc))
@@ -184,4 +287,5 @@ def analyze_book(path, source, report, *, numbered=False, titles=()):
             listed = [height for entry, height in found.items() if entry not in seen]
             seen.update(found)
             pages.append(suggest_boundary(page, first=index == 0, listed=listed))
+        _read_titles(doc, pages, _apply_bookmarks(pages, layout, bookmarks))
         return BookSplit(revision=source.revision, pages=pages)

@@ -22,6 +22,15 @@ def _numbers(number):
     return [int(digits) for digits in re.findall(r"\d+", number)]
 
 
+def split_number(text):
+    """"02-03 - Alte Kameraden" as "2-3" and the title. Without a number the first part is empty."""
+    match = _LEADING.match(text)
+    if not match:
+        return "", text
+    number = re.sub(r"\s*[-–/]\s*", "-", match["number"]).lower()
+    return re.sub(r"(?<!\d)0+(?=\d)", "", number), match["title"].strip()
+
+
 def _rows(lines):
     """Number and title of every entry, as "1 Title", "Title 1" or with the number on a line of its own."""
     alone = [i for i, line in enumerate(lines) if _NUMBER.fullmatch(line)]

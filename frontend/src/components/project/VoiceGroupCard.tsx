@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Info, Merge, RotateCcw } from "lucide-react";
 import type { partAssignmentOptions } from "@/lib/constants";
 import type { VoiceAssignment } from "@/lib/types";
-import { hasInstrument, isExported, isOpenForReview, type ReviewGroup } from "@/lib/voiceReview";
+import { hasInstrument, isExported, isOpenForReview, pageRange, type ReviewGroup } from "@/lib/voiceReview";
 import { partTitle } from "./VoiceQueue";
 import ReviewPages from "./ReviewPages";
 import PartAssignmentFields from "../PartAssignmentFields";
@@ -22,9 +22,10 @@ function GroupStatus({ group }: { group: ReviewGroup }) {
 }
 
 export default function VoiceGroupCard({
-  group, options, targetLanguage, copyActions, joinActions, urls, index, onSelect, onRename, onAssign, onUpdate, onRemove, ...pageActions
+  group, sameNamed, options, targetLanguage, copyActions, joinActions, urls, index, onSelect, onRename, onAssign, onUpdate, onRemove, ...pageActions
 }: {
   group: ReviewGroup;
+  sameNamed?: ReviewGroup[];
   options: ReturnType<typeof partAssignmentOptions>;
   targetLanguage: string;
   copyActions?: ReactNode;
@@ -86,6 +87,11 @@ export default function VoiceGroupCard({
         {instrument !== group.detectedInstrument && options.instrument.includes(instrument) && (
           <RememberTerm key={group.pages[0]?.page} hint={group.labelHint ?? ""}
             language={targetLanguage} instrument={instrument} />
+        )}
+        {!!sameNamed?.length && (
+          <p role="status" className="rounded-lg border border-amber-500 px-3 py-2 text-sm">
+            {t("voiceSplit.sameName", { pages: sameNamed.map(pageRange).join(", ") })}
+          </p>
         )}
         {isOpenForReview(group) && hints.length > 0 && (
           <div className="flex items-start gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">

@@ -305,11 +305,23 @@ def page_format(width_mm, height_mm):
     return 210, 297
 
 
-def fit_to_page(image_pil, output_format, prepared_size=None):
+def _largest_scale(image_pil, page_w, page_h):
+    """How far a centred image can grow before its print reaches the edge of the page."""
+    box = auto_tight_bbox(image_pil)
+    if box is None:
+        return 0
+    left, top, right, bottom = box
+    w, h = image_pil.size
+    return min(page_w / 2 / max(w / 2 - left, right - w / 2), page_h / 2 / max(h / 2 - top, bottom - h / 2))
+
+
+def fit_to_page(image_pil, output_format, prepared_size=None, percent=100):
     """Centre the image on its page, or keep its own size with "As cropped".
 
     "Automatic" follows the size and orientation of the prepared page, "A4" and "A5" only
     its orientation. The prepared page is given in pixels and may be larger than the image when its empty margins were removed.
+
+    percent enlarges or reduces the notes on the page as a printer does. White margins may be lost, print may not.
     """
     if output_format.casefold() == "as cropped":
         return image_pil
@@ -325,6 +337,10 @@ def fit_to_page(image_pil, output_format, prepared_size=None):
     page_w, page_h = (long, short) if landscape else (short, long)
     w, h = image_pil.size
     scale = min(page_w / w, page_h / h)
+    if percent > 100:
+        scale = max(scale, min(scale * percent / 100, _largest_scale(image_pil, page_w, page_h)))
+    else:
+        scale *= percent / 100
     size = max(1, int(w * scale)), max(1, int(h * scale))
     page = Image.new(image_pil.mode, (page_w, page_h), "white")
     page.paste(image_pil.resize(size, Image.Resampling.LANCZOS), ((page_w - size[0]) // 2, (page_h - size[1]) // 2))
@@ -361,6 +377,7 @@ def process_pdf_document_pct(
     output_format="A4 Portrait",
     auto_tight_crop=False,
     clean_scans=False,
+    page_scale=100,
     preparation=None,
     on_stained=None,
 ):
@@ -397,7 +414,7 @@ def process_pdf_document_pct(
                     image = auto_deskew_cropped(image)
                 if auto_tight_crop and (bbox := auto_tight_bbox(image)):
                     image = image.crop(bbox)
-                image = fit_to_page(image, output_format, prepared_size)
+                image = fit_to_page(image, output_format, prepared_size, page_scale)
                 stretched = enhance_contrast(image) if auto_contrast else image
                 # Pages whose tones are not stretched are stored as RGB, whether they use color or not.
                 image = image.convert("RGB") if stretched is image else stretched

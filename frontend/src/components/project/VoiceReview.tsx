@@ -21,7 +21,7 @@ import { queryClient } from "@/main";
 import { api, API_BASE_URL, serverMessage } from "@/lib/api";
 import {
   assignmentName, copyTargets, groupsForSplit, hasInstrument, isExported, isFurtherCopy, isHiddenCopy, isOpenForReview,
-  joinAsCopy, keptPages, pageRange, removeVoiceGroup, reviewQueue,
+  joinAsCopy, keptPages, pageRange, removeVoiceGroup, reviewQueue, sameNamed,
   splitVoiceGroup, toggleSkipped, toReviewGroups, type ReviewGroup,
 } from "@/lib/voiceReview";
 import type { VoiceAnalysis, VoiceAssignment, VoiceReviewDraft } from "@/lib/types";
@@ -276,8 +276,9 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
     return { ok: true, message: "" };
   }, [groups, pageCount, t]);
 
+  const doubles = useMemo(() => sameNamed(groups), [groups]);
   const handleSplit = (acceptOpen = false) => {
-    const selected = groupsForSplit(groups, acceptOpen);
+    const selected = !acceptOpen && doubles.size ? null : groupsForSplit(groups, acceptOpen);
     if (!selected) {
       setConfirming(true);
       return;
@@ -322,12 +323,12 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
       </header>
       {!group ? <p className="py-8 text-center text-muted-foreground">{t("voiceSplit.noGroups")}</p> : (
         <div inert={isSplitting || (saveDraft.isPending && saveDraft.variables?.close)} className="grid gap-3 @3xl:grid-cols-[clamp(14rem,25%,20rem)_minmax(0,1fr)]">
-          <VoiceQueue groups={groups} rows={rows} active={active} filtered={filtered} openCount={open.length}
+          <VoiceQueue groups={groups} doubles={doubles} rows={rows} active={active} filtered={filtered} openCount={open.length}
             onFilter={() => {
               setOnlyOpen(!filtered);
               select(!filtered && !open.includes(active) ? open[0] : active);
             }} onSelect={select} />
-          <VoiceGroupCard key={active} group={group} options={assignmentOptions} targetLanguage={targetLanguage}
+          <VoiceGroupCard key={active} group={group} sameNamed={doubles.get(group)} options={assignmentOptions} targetLanguage={targetLanguage}
             urls={urls} index={pageIndex} onSelect={setPage}
             canMoveBack={visibleNeighbour(active, -1) >= 0} canMoveOn={visibleNeighbour(active, 1) >= 0}
             onRename={(name) => renameGroup(active, name)}
@@ -384,10 +385,22 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
       <Dialog open={confirming} onOpenChange={setConfirming}>
         <DialogContent className="max-h-[90vh] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{t("voiceSplit.confirmOpen", { count: openGroups.length })}</DialogTitle>
-            <DialogDescription>{t("voiceSplit.confirmHint")}</DialogDescription>
+            <DialogTitle>{openGroups.length ? t("voiceSplit.confirmOpen", { count: openGroups.length }) : t("voiceSplit.confirmDoubles")}</DialogTitle>
+            <DialogDescription>{t(openGroups.length ? "voiceSplit.confirmHint" : "voiceSplit.doublesHint")}</DialogDescription>
           </DialogHeader>
-          <ul className="space-y-1 overflow-y-auto">
+          <div className="space-y-3 overflow-y-auto">
+          {doubles.size > 0 && (
+            <div className="rounded-lg border border-amber-500 bg-amber-500/10 p-3 text-sm" role="alert">
+              <p className="font-medium">{t("voiceSplit.doublesTitle")}</p>
+              <ul>
+                {[...doubles].filter(([group, others]) => others.every((other) => groups.indexOf(other) > groups.indexOf(group)))
+                  .map(([group, others]) => <li key={pageRange(group)} className="wrap-anywhere">
+                    {t("voiceSplit.doublePages", { name: assignmentName(group.assignment), pages: [group, ...others].map(pageRange).join(", ") })}
+                  </li>)}
+              </ul>
+            </div>
+          )}
+          <ul className="space-y-1">
             {openGroups.map((group) => {
               const pages = keptPages(group).map(({ page }) => page + 1);
               const { assignment } = group;
@@ -400,6 +413,7 @@ function Review({ project, filename, targetLanguage, onClose, analysis }: Review
               );
             })}
           </ul>
+          </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirming(false)}>{t("voiceSplit.backToReview")}</Button>
             <Button onClick={() => handleSplit(true)} disabled={splitDisabled}>{t("voiceSplit.acceptAndCreate")}</Button>

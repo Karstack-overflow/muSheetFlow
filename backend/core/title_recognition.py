@@ -276,9 +276,11 @@ class _Reader:
     def _whole_title(self, best, text, others):
         """The best line together with parts of the same title: beside it after a wide gap, or below it."""
         lines, texts = [best], [text]
-        if text != best.text:
+        # A number before the title may be left out, but not a name or role after it.
+        shortened = text != best.text
+        if shortened and not best.text.rstrip(" .,;:-–|_*“”\"'").endswith(text):
             return lines, texts
-        for line, other in sorted(others, key=lambda c: abs(c[0].center - best.center)):
+        for line, other in [] if shortened else sorted(others, key=lambda c: abs(c[0].center - best.center)):
             gap = max(line.x0 - max(k.x1 for k in lines), min(k.x0 for k in lines) - line.x1)
             if (other == line.text and abs(line.y1 - best.y1) < 0.3 * best.size
                     and 0.85 < line.size / best.size < 1.18 and gap < 0.08):
@@ -488,6 +490,17 @@ class _Reader:
                                           alternative=value)
             elif not _same(value, filename):
                 result[name] = Suggestion(value=value, status="unsure", reasons=["metadata_only"])
+
+
+def title_reader():
+    """Reads the title at the top of a page in one pass, as a label for lists. It is not checked further."""
+    reader = _Reader(load_mapping())
+
+    def read(page):
+        header = read_header(page, reader.is_part, quick=True)
+        return reader.title(header.readings[0])[0].value[:200]
+
+    return read
 
 
 def suggest_piece(path, preparation=None):

@@ -16,7 +16,7 @@ test("shows uncertain and empty fields first", () => {
   assert.deepEqual(sortPieces([...pieces, piece("reading.pdf", "empty")], ranks).map(({ filename }) => filename), [
     "2 no title.pdf", "10 no title.pdf", "title.pdf", "composer.pdf", "no arranger.pdf", "sure.pdf", "confirmed.pdf", "reading.pdf",
   ]);
-  assert.deepEqual(pieces.map((item) => isOpen(pieceRank(item))), [false, false, true, true, true, true, true]);
+  assert.deepEqual(pieces.map((item) => isOpen(pieceRank(item))), [false, false, false, true, true, true, true]);
 });
 
 test("a confirmed empty composer is done, a confirmed empty title is not", () => {

@@ -14,11 +14,16 @@ from core.score_metadata import write_score_metadata
 from core.title_recognition import FIELDS
 
 
-def plan_pieces(pieces):
+def plan_pieces(pieces, in_order=False):
     """Give every piece a file name of its own. A piece without a title keeps the name of its PDF.
 
     Each piece has source, revision, title, composer, arranger, instrument and voice, and can have a
-    number and a label for a numbered page without a title."""
+    number and a label for a numbered page without a title. in_order numbers the files by the names of
+    their PDFs, which follow the book, instead of the numbers of the pieces."""
+    if in_order:
+        order = sorted(pieces, key=lambda piece: _reading_order(piece["source"]))
+        positions = {piece["source"]: str(index) for index, piece in enumerate(order, 1)}
+        pieces = [{**piece, "number": positions[piece["source"]]} for piece in pieces]
     digits = max([2, *(len(number) for piece in pieces for number in re.findall(r"\d+", piece.get("number", "")))])
     entries = []
     for piece in pieces:

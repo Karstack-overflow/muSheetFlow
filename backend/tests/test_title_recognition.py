@@ -66,6 +66,8 @@ class TitleRecognitionTests(unittest.TestCase):
              ("Unter Birken", "K. Astner", "")),
             ("spaced letters", [PART, title("W A L D  U N D  W I E S E", 20), right("Ernst Obst")],
              ("WALD UND WIESE", "Ernst Obst", "")),
+            ("two lines after a number", [PART, title("Nr. 2 Marsch der langen", 22, 45), title("Reise", 22, 70), right("Ida Kurz", 95)],
+             ("Marsch der langen Reise", "Ida Kurz", "")),
             ("two lines", [PART, title("Die lange Reise nach", 22, 45), title("Hinterwaldhausen", 22, 70), right("Ida Kurz", 95)],
              ("Die lange Reise nach Hinterwaldhausen", "Ida Kurz", "")),
         ):

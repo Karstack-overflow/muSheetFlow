@@ -13,6 +13,8 @@ export type PreparationInfo = {
   revision: string;
   page_count: number;
   has_draft: boolean;
+  /** Unfinished splits of a book that a change of the layout discards. */
+  book_drafts?: ("pieces" | "numbered")[];
   /** Width and height of the original sheets. */
   sizes: [number, number][];
   plan: Preparation;
@@ -114,6 +116,19 @@ export function outputRatio(outputFormat: string, width: number, height: number)
   // Without an orientation of its own, the format follows each page.
   const landscape = outputFormat.includes(" ") ? outputFormat.endsWith("Landscape") : orientation === "landscape";
   return landscape ? long / short : short / long;
+}
+
+/** How far a centred page can grow before its print reaches the edge of the paper, relative to the size that fills it.
+ *  Shares are those of the print on the page; ratios are width divided by height. Same rule as fit_to_page in the backend. */
+export function pageScale(percent: number, page: number, cut: number, print?: { left: number; top: number; right: number; bottom: number }) {
+  if (percent <= 100) return percent / 100;
+  if (!print) return 1;
+  // Size of the fitted page as shares of the paper.
+  const width = Math.min(1, cut / page);
+  const height = Math.min(1, page / cut);
+  const reach = (from: number, to: number) => 2 * Math.max(0.5 - from, to - 0.5);
+  return Math.max(1, Math.min(percent / 100,
+    1 / (width * reach(print.left, print.right)), 1 / (height * reach(print.top, print.bottom))));
 }
 
 /** The different papers of the pages cut from one sheet. */

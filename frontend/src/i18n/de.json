@@ -160,7 +160,11 @@
     "ownSize": "so gross wie der Ausschnitt",
     "changeSize": "Ändern",
     "closeSize": "Schliessen",
-    "allOn": "Alle Seiten auf {{size}}"
+    "allOn": "Alle Seiten auf {{size}}",
+    "scale": "Grösse der Noten",
+    "scaleReset": "Auf 100 % zurücksetzen",
+    "scaleHint": "100 % füllt die Seite. Vergrössert wird höchstens so weit, dass nichts Gedrucktes abgeschnitten wird. Reicht das nicht, schneide zuerst die Ränder weg. Gilt für das ganze Projekt.",
+    "scaleNeedsSize": "Zum Vergrössern oder Verkleinern der Noten wähle unter „Ändern“ zuerst eine Seitengrösse wie A4 oder A5."
   },
   "files": {
     "empty": "Ziehe einen gescannten Satz, einzelne Stimmen oder ein ZIP hierher. Die Originale bleiben unverändert.",
@@ -345,7 +349,13 @@
     "confirmHint": "Du bestätigst die folgenden Zuordnungen. Fehlt das Instrument, schlägt die App im Schritt ZIP eines vor.",
     "noInstrument": "Ohne Instrument",
     "backToReview": "Zurück zur Prüfung",
-    "acceptAndCreate": "Bestätigen und erstellen"
+    "acceptAndCreate": "Bestätigen und erstellen",
+    "confirmDoubles": "Stimmen mit gleichem Namen erstellen?",
+    "doublesHint": "Alle Stimmen sind geprüft, aber einige heissen gleich.",
+    "doublesTitle": "Diese Stimmen heissen gleich. Oft ist eine Nummer falsch gelesen:",
+    "doublePages": "{{name}}: Seiten {{pages}}",
+    "double": "doppelt",
+    "sameName": "Diese Bezeichnung gibt es auch auf Seite {{pages}}. Vergleiche die Stimmnummer mit den Noten."
   },
   "review": {
     "include": "Ins ZIP aufnehmen",
@@ -581,7 +591,13 @@
     "apply": "{{count}} Stücke erstellen",
     "replace": "Beim erneuten Aufteilen bleiben identische Stücke am selben Platz geprüft. Geänderte Fassungen werden mit ihren Korrekturen archiviert.",
     "split_one": "{{count}} Stück",
-    "split_other": "{{count}} Stücke"
+    "split_other": "{{count}} Stücke",
+    "restart": "Neu erkennen",
+    "restartHint": "Verwirft deine Änderungen an der Aufteilung und liest die Seiten noch einmal.",
+    "autosaved": "Die Aufteilung wird automatisch gespeichert.",
+    "draftError": "Die Aufteilung konnte nicht gespeichert werden.",
+    "resume": "Aufteilung fortsetzen",
+    "resumeHint": "Deine angefangene Aufteilung ist gespeichert. Sie geht verloren, wenn du hier drehst, teilst oder zuschneidest."
   },
   "pieces": {
     "step": "Prüfen",
@@ -589,7 +605,7 @@
     "commonPart": "Instrument und Stimme für alle PDFs",
     "commonPartHint": "Gilt für alle Stücke. Im Schritt „Prüfen“ kannst du es bei einzelnen Stücken ändern.",
     "toReview": "Weiter zum Prüfen",
-    "description": "Vergleiche Titel, Komponist und Arrangeur mit dem Notenkopf. Unsichere und leere Felder stehen zuerst. Änderungen werden automatisch gespeichert.",
+    "description": "Vergleiche Titel, Komponist und Arrangeur mit dem Notenkopf. Unsichere Angaben stehen zuerst. Fehlt nur Komponist oder Arrangeur, zählt das Stück nicht als offen. Änderungen werden automatisch gespeichert.",
     "confirmed": "Geprüft",
     "recognized": "Erkannt",
     "check": "Bitte prüfen",
@@ -678,6 +694,14 @@
       "hint": "Nimm das Häkchen weg, wo die Zuordnung nicht stimmt. Sicher gelesene und bestätigte Titel bleiben, unsichere und leere kommen aus der Liste."
     },
     "stained": "Diese Scans waren stark verschmutzt. Vergleiche sie mit dem Original, denn kleine Punkte können dort fehlen. Ein neuer Scan in Graustufen ist besser.",
-    "beforeAfter": "Vorher und nachher im Wechsel: erst der Scan, dann die gereinigte Seite."
+    "beforeAfter": "Vorher und nachher im Wechsel: erst der Scan, dann die gereinigte Seite.",
+    "confirmAll": "Mehrere bestätigen",
+    "confirmAllTitle": "{{count}} Stücke bestätigen?",
+    "confirmAllHint": "Diese Angaben gelten danach als geprüft, auch leere Felder. Ein Fragezeichen steht bei unsicheren Namen. Stücke mit unsicherem oder fehlendem Titel sind nicht dabei.",
+    "confirmAllBack": "Zurück zur Prüfung",
+    "confirmAllApply": "{{count}} Stücke bestätigen",
+    "confirmError": "Die Stücke konnten nicht bestätigt werden",
+    "inOrder": "In der Reihenfolge des Buchs nummerieren",
+    "inOrderHint": "Die Dateinamen beginnen mit 01, 02, 03 und so weiter. Im Dateinamen ersetzt das die eingetragenen Nummern und Seiten."
   }
 }
